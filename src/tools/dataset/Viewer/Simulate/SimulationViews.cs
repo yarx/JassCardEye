@@ -86,9 +86,10 @@ public sealed class SimulationFrameView : Control
 }
 
 /// <summary>
-/// The 2D generator's picture of the same deck, seed and pile - what the training data looks like today,
-/// next to the 3D frame. Rendered in process with the generator's own classes, from the camera tilt the 3D
-/// scene drew, so the two differ in how they were made and not in what they show.
+/// A 2D generator picture with the same deck, number of cards under the top card and camera tilt as the 3D
+/// scene - what the training data looks like today, next to the 3D frame. Rendered in process with the
+/// generator's own classes; the generator draws a scene of its own from the seed number, so the cards, their
+/// places and the light differ from the 3D scene.
 /// </summary>
 internal static class Counterpart2D
 {

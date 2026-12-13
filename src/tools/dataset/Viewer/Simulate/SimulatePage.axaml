@@ -4,14 +4,14 @@
              x:Class="JassCardEye.Dataset.Viewer.Simulate.SimulatePage">
 
     <!-- Simulate table: the parameters of a counting sequence on the left, the rendered 3D frame with its label
-         in the middle, the 2D generator's picture of the same deck and seed on the right, and the frames of
-         the sequence below. -->
+         in the middle, a 2D generator picture with the same deck, pile size and tilt on the right, and the
+         frames of the sequence below. -->
     <Grid RowDefinitions="Auto,*,Auto">
 
         <StackPanel Grid.Row="0" Classes="header">
             <TextBlock Text="Simulate table" Classes="title"/>
             <TextBlock Classes="subtitle" TextWrapping="Wrap"
-                       Text="A card laid onto a pile, rendered in 3D by Blender: hand, card in flight, hard shadows and a shaking phone. Every frame carries the label a dataset would get, next to the 2D generator's picture of the same deck and seed."/>
+                       Text="A card laid onto a pile, rendered in 3D by Blender: hand, card in flight, shadows, a lamp mirrored in glossy cards and a shaking phone. Every frame carries the label a dataset would get, next to a 2D generator picture with the same deck, pile size and tilt."/>
             <TextBlock Name="BlenderStatus" Classes="path" Margin="0,8,0,0"/>
         </StackPanel>
 
@@ -35,10 +35,13 @@
                             <ComboBoxItem Content="speckle"/>
                             <ComboBoxItem Content="checker"/>
                             <ComboBoxItem Content="tartan"/>
+                            <ComboBoxItem Content="wood"/>
+                            <ComboBoxItem Content="laminate"/>
                         </ComboBox>
                         <TextBlock Text="Light" Classes="field"/>
                         <ComboBox Name="LightBox" HorizontalAlignment="Stretch" SelectedIndex="0">
                             <ComboBoxItem Content="random"/>
+                            <ComboBoxItem Content="ceiling"/>
                             <ComboBoxItem Content="lamp"/>
                             <ComboBoxItem Content="diffuse"/>
                             <ComboBoxItem Content="hdri"/>
@@ -78,7 +81,7 @@
             </Grid>
 
             <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto" Margin="6,0,0,0">
-                <TextBlock Text="2D - the generator, same deck, seed and tilt" Classes="field" Margin="0,0,0,6"/>
+                <TextBlock Text="2D - the generator, same deck, pile size and tilt" Classes="field" Margin="0,0,0,6"/>
                 <Border Grid.Row="1" Background="#1b1b1b" CornerRadius="8">
                     <simulate:SimulationFrameView Name="CounterpartView"/>
                 </Border>

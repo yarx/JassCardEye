@@ -312,14 +312,16 @@ dataset. The renderer, its parameters and its rules are in
   **seed**, and the **renderer** - EEVEE, about ten times faster, or Cycles. `random` draws the value
   from the seed, so the same settings give the same scene again.
 - **Render** writes the scene into a job and starts Blender without a window; the progress counts the
-  frames, **Stop** ends it. Two seconds of counting - one card laid, 66 frames - take ten seconds with
-  EEVEE on an M4 Max. The frames land in `output/simulate/<scene>/`, and **Open a render…** shows one
-  again.
+  frames, **Stop** ends it. Two seconds of counting - one card laid, 66 frames - take about twelve
+  seconds with EEVEE on an M4 Max, a little more when many frames need the glare check. The frames land
+  in `output/simulate/<scene>/`, and **Open a render…** shows one again.
 - **In the middle** the 3D frame with its label: the top card's outline in green for a positive, red for
   a negative and amber for the ambiguous band a dataset leaves out, a dot on its first corner, and below
-  it why - how much of the card is visible, how it moves, whether a card is in the air.
-- **On the right** the 2D generator's picture of the same deck, seed and pile at the same camera tilt,
-  drawn in the tool by the generator itself.
+  it why - how much of the card is visible, how it moves, whether a card is in the air, and how much of
+  its face a mirrored lamp washes out.
+- **On the right** a picture the 2D generator draws in the tool with the same deck, the same number of
+  cards under the top card and the same camera tilt. It is a scene of its own, not the 3D scene redrawn:
+  the generator takes only the seed number, so the cards, where they lie and the light differ.
 - **Below** the frames of the sequence, on a slider or with ← and →, and what the sequence holds: how
   many positives, negatives and ambiguous frames, which renderer on which device, and how fast.
 

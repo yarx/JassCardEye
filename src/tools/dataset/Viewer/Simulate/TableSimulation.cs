@@ -23,7 +23,7 @@ internal sealed record SimulationParams(
 /// <summary>One rendered frame and its label, as <c>render_table.py</c> wrote it into frames.json.</summary>
 internal sealed record SimulatedFrame(
     int Frame, double Time, string Kind, string Reason, string? Card, Vector2[]? Corners, double? Visibility,
-    double? Travel, string? Motion, bool FlyingCard, string? ImagePath);
+    double? Travel, string? Motion, bool FlyingCard, string? ImagePath, double? Washed, double? Faint);
 
 /// <summary>A rendered counting sequence: its frames, what rendered them, and the scene they came from.</summary>
 internal sealed record SimulatedSequence(
@@ -43,11 +43,13 @@ internal sealed record SimulatedSequence(
                 ? c.EnumerateArray().Select(p => new Vector2(p[0].GetSingle(), p[1].GetSingle())).ToArray()
                 : null;
             string? image = f.TryGetProperty("image", out var i) ? Path.Combine(Path.GetDirectoryName(folder)!, i.GetString()!) : null;
+            bool glare = f.TryGetProperty("glare", out var g) && g.ValueKind == JsonValueKind.Object;
             frames.Add(new SimulatedFrame(
                 f.GetProperty("frame").GetInt32(), f.GetProperty("time").GetDouble(), f.GetProperty("kind").GetString()!,
                 f.GetProperty("reason").GetString()!, f.TryGetProperty("card", out var card) ? card.GetString() : null, corners,
                 Number(f, "visibility"), Number(f, "travel"), f.TryGetProperty("motion", out var m) ? m.GetString() : null,
-                f.TryGetProperty("flying_card", out var fly) && fly.GetBoolean(), image));
+                f.TryGetProperty("flying_card", out var fly) && fly.GetBoolean(), image,
+                glare ? Number(g, "washed") : null, glare ? Number(g, "faint") : null));
         }
         return new SimulatedSequence(
             folder, frames, root.GetProperty("device").GetString()!, root.GetProperty("engine").GetString()!,

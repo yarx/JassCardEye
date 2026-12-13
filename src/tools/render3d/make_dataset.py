@@ -1,18 +1,20 @@
 """Renders a dataset of 3D counting frames, in the layout the 2D generator writes.
 
-    python3 src/tools/render3d/make_dataset.py --count 3000 --out output/dataset3d
+    python3 src/tools/render3d/make_dataset.py --count 3000 --engine eevee --out output/dataset3d
 
 Each sequence is one card laid onto a pile, drawn from the seed: the deck (half the sequences French,
 half German, like the 2D generator's run), how many cards lie on the pile, table, light, whether a hand
-lays the card, and how the camera moves. A few frames of each sequence go into the dataset, chosen from
-the seed as well; frames in the ambiguous band are neither rendered nor written. The result is
+lays the card, and how the camera moves. One or two frames of each sequence go into the dataset, chosen
+from the seed as well; frames in the ambiguous band are neither rendered nor written. The result is
 `images/`, `detect/labels/`, `locate/labels/` and `classes.txt`, plus `render3d.jsonl` with what every
 frame was and how long it took; `rebuild` then derives the rest, exactly as for a generated dataset, so
 `src/training/train.py --train-data output/dataset3d` trains on it unchanged.
 
-Same seed and count, same scenes - but not the same pixels on another machine: CPU and GPU render
-differently, which the experiment allows (see "3D counting sequences" in
-context/architecture/data-pipeline.md).
+Same seed, same scenes in the same order - but not the same pixels on another machine, since CPU and
+GPU render differently, and not always the same labels: the glare check and the exposure are measured
+on renders, so near a limit a frame can be labelled differently, a frame in the ambiguous band is then
+left out or not, and which sequences fill the count can shift. The experiment allows that (see "3D
+counting sequences" in context/architecture/data-pipeline.md).
 
 Standard library only. Needs Blender 4.2 or newer: `--blender`, `$BLENDER`, the macOS app or `blender`
 on the path.
@@ -35,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scene as S  # noqa: E402
 
 BATCH = 20   # sequences per Blender process: one start-up, a fresh scene for each
+KEPT_SHARE = 0.85
 
 
 def find_blender(explicit: str | None) -> str:
@@ -58,7 +61,7 @@ def sequence_params(seed: int, index: int, frames_per_sequence: int) -> dict:
         seed=rng.randrange(1 << 30),
     )
     total = S.resolve(params)["frames"]
-    frames = sorted(rng.sample(range(total), min(frames_per_sequence, total)))
+    frames = sorted(rng.sample(range(total), min(rng.randint(1, frames_per_sequence), total)))
     return {"params": params.__dict__, "frames": frames, "stem": f"s{index:06d}"}
 
 
@@ -67,14 +70,15 @@ def main() -> int:
     parser.add_argument("--count", type=int, required=True, help="images to write")
     parser.add_argument("--out", type=Path, default=ROOT / "output/dataset3d")
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--frames-per-sequence", type=int, default=10)
-    parser.add_argument("--engine", choices=["cycles", "eevee"], default="cycles")
-    parser.add_argument("--samples", type=int, default=32)
+    parser.add_argument("--frames-per-sequence", type=int, default=2, help="at most this many frames of a sequence, at least one")
+    parser.add_argument("--engine", choices=["eevee", "cycles"], default="eevee")
+    parser.add_argument("--samples", type=int, default=None, help="per pixel; 16 for EEVEE and 32 for Cycles if not given")
     parser.add_argument("--blender", default=None)
     parser.add_argument("--keep", action="store_true", help="add to an existing output folder instead of replacing it")
     args = parser.parse_args()
 
     blender = find_blender(args.blender)
+    samples = args.samples or (16 if args.engine == "eevee" else 32)
     if args.out.exists() and not args.keep:
         shutil.rmtree(args.out)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -84,15 +88,15 @@ def main() -> int:
     index = 0
     written = 0
     while written < args.count:
-        # About three quarters of the chosen frames make it in (the rest are ambiguous and skipped), so
-        # the last batch is sized to what is still missing rather than rendering a full one for nothing.
+        # Most of the chosen frames make it in (the rest are ambiguous and skipped), so the last batch is
+        # sized to what is still missing rather than rendering a full one for nothing.
         missing = args.count - written
-        batch = max(1, min(BATCH, round(missing / (0.75 * args.frames_per_sequence)) + 1))
+        batch = max(1, min(BATCH, round(missing / (KEPT_SHARE * (1 + args.frames_per_sequence) / 2)) + 1))
         sequences = [sequence_params(args.seed, index + k, args.frames_per_sequence) for k in range(batch)]
         index += batch
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
             json.dump({"cards_root": str(ROOT / "data/cards"), "output": str(args.out), "mode": "dataset",
-                       "engine": args.engine, "samples": args.samples, "sequences": sequences}, handle)
+                       "engine": args.engine, "samples": samples, "sequences": sequences}, handle)
         result = subprocess.run([blender, "--background", "--factory-startup", "--python",
                                  str(Path(__file__).resolve().parent / "render_table.py"), "--", handle.name],
                                 capture_output=True, text=True)

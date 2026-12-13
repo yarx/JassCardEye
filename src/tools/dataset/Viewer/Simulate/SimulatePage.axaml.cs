@@ -15,8 +15,8 @@ namespace JassCardEye.Dataset.Viewer.Simulate;
 /// <summary>
 /// Simulate table: renders a counting sequence in 3D and shows every frame with the label a dataset would
 /// give it - the box of the top card, how much of it is visible, how it moves, and whether the frame is a
-/// positive, a negative or in the ambiguous band - next to the 2D generator's picture of the same deck and
-/// seed. Blender does the rendering in a process of its own (see src/tools/render3d/README.md); this page
+/// positive, a negative or in the ambiguous band - next to a 2D generator picture with the same deck, pile
+/// size and tilt. Blender does the rendering in a process of its own (see src/tools/render3d/README.md); this page
 /// writes what to render and shows what comes back.
 /// </summary>
 public partial class SimulatePage : UserControl
@@ -179,7 +179,10 @@ public partial class SimulatePage : UserControl
         var culture = CultureInfo.InvariantCulture;
         string visible = frame.Visibility is { } v ? string.Create(culture, $" Visible {v:P0}") : "";
         string motion = frame.Motion is { } m ? string.Create(culture, $", {m} (smear {frame.Travel:0.000} card heights)") : "";
-        FrameText.Text = $"{char.ToUpperInvariant(frame.Kind[0])}{frame.Kind[1..]}: {frame.Reason}.{visible}{motion}" +
+        string glare = frame.Washed is { } washed
+            ? string.Create(culture, $", glare washes out {washed:P0} and dims {frame.Faint ?? 0:P0} of the face")
+            : "";
+        FrameText.Text = $"{char.ToUpperInvariant(frame.Kind[0])}{frame.Kind[1..]}: {frame.Reason}.{visible}{motion}{glare}" +
                          (frame.FlyingCard ? ", a card in the air" : "") + string.Create(culture, $". {frame.Time:0.00} s into the sequence.");
     }
 
