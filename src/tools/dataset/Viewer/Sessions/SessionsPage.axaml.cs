@@ -31,11 +31,11 @@ public partial class SessionsPage : UserControl
     private const double AppThreshold = 0.6;
 
     private sealed record OpenSession(string VideoPath, SessionVideo Video, SessionAnalysis Analysis, SessionInfo? Info,
-        ReplaySettings? Recorded, string RecordedSource)
+        ReplaySettings? Recorded, string RecordedSource, IReadOnlyList<SessionLightFrame>? Light)
     {
         public override string ToString() => Path.GetFileName(VideoPath);
 
-        public ReportSession Report => new(Path.GetFileName(VideoPath), Analysis.Frames, Info, Recorded, RecordedSource);
+        public ReportSession Report => new(Path.GetFileName(VideoPath), Analysis.Frames, Info, Recorded, RecordedSource, Light);
     }
 
     private sealed record AnomalyItem(SessionAnomaly Anomaly)
@@ -133,8 +133,17 @@ public partial class SessionsPage : UserControl
                     {
                         problems.Add($"{Path.GetFileName(path)}: opened without its session info, which cannot be read ({error.Message}).");
                     }
+                    IReadOnlyList<SessionLightFrame>? light = null;
+                    try
+                    {
+                        light = await Task.Run(() => SessionLight.ReadBeside(path, frames.Count), cancellation);
+                    }
+                    catch (Exception error) when (error is IOException or FormatException)
+                    {
+                        problems.Add($"{Path.GetFileName(path)}: opened without its light log, which cannot be read ({error.Message}).");
+                    }
                     var (recorded, source) = await Task.Run(() => RecordedSettings(frames, info), cancellation);
-                    opened = new OpenSession(path, sessionVideo, new SessionAnalysis(frames), info, recorded, source);
+                    opened = new OpenSession(path, sessionVideo, new SessionAnalysis(frames), info, recorded, source, light);
                     _sessions.Add(opened);
                 }
                 catch (Exception error) when (error is not OperationCanceledException)
@@ -301,7 +310,8 @@ public partial class SessionsPage : UserControl
         FrameText.Text = string.Create(CultureInfo.InvariantCulture,
             $"Frame {frame + 1} of {session.Video.FrameCount} · {row.Milliseconds / 1000:0.000} s · ") +
             (row.Card is { } card ? string.Create(CultureInfo.InvariantCulture, $"{card.Display} {row.Confidence:0.000}") : "nothing") +
-            (row.Committed ? " · counted" : "");
+            (row.Committed ? " · counted" : "") +
+            (session.Light is { } light ? " · " + light[frame].Describe() : "");
         UpdateControls();
 
         // Stepping quickly asks for frames faster than ffmpeg delivers them: only the last one asked for is shown.

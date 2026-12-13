@@ -26,6 +26,7 @@ internal sealed record SessionInfo(
     int? StabilityFrames,
     string? Deck,
     string? CameraLens,
+    string? ColorCorrection,
     string? Discipline,
     string? StartedAt)
 {
@@ -56,6 +57,7 @@ internal sealed record SessionInfo(
         if (ModelRun is not null) parts.Add($"model {ModelVariant ?? "?"} {ModelRun}");
         if (Compute is not null) parts.Add(Compute);
         if (CameraLens is not null) parts.Add($"{CameraLens} lens");
+        if (ColorCorrection is not null) parts.Add($"colour correction {ColorCorrection}");
         return string.Join(" · ", parts);
     }
 }

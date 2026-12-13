@@ -13,12 +13,12 @@ import java.util.Locale
 // Port of src/app/ios/Sources/FrameCapture.swift.
 
 /**
- * Saves the square the model was actually given, for looking at afterwards.
+ * Saves the square the model was given, before its colour correction, for looking at afterwards.
  *
  * Real sessions throw up cards the detector will not name, and the useful evidence is not a photo of the
- * table: it is *what the model saw* - the centred square, at the resolution the camera delivered. That
- * square is the same thing a dataset image is, so a capture can go straight into the labelling tool and
- * become a validation case for the very situation that failed.
+ * table: it is *what the model saw* - the centred square, at the resolution and in the colours the camera
+ * delivered. That square is the same thing a dataset image is, so a capture can go straight into the
+ * labelling tool and become a validation case for the very situation that failed.
  *
  * Files land in **Pictures/JassCardEye** (recordings in Movies/JassCardEye, their recognition logs in
  * Documents/JassCardEye), written through MediaStore:

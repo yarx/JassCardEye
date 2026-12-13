@@ -21,6 +21,7 @@ struct SessionInfo: Encodable {
     var stabilityFrames: Int
     var deck: String
     var cameraLens: String
+    var colorCorrection: String
     var discipline: String
     var startedAt: String
 
@@ -31,6 +32,9 @@ struct SessionInfo: Encodable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(self)
     }
+
+    static let colorCorrectionOn = "on"
+    static let colorCorrectionOff = "off"
 
     static var platform: String {
         #if os(iOS)

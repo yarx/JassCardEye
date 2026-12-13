@@ -13,7 +13,7 @@ What the app does, on both platforms alike:
 - Demo and purchase - the blurred points and the one purchase
 - Settings - recognition model, lens, stability, feedback, purchase
 - About page - *Über*
-- Developer tools - *Bild* and *Session aufzeichnen*, shown by five taps on *Firma*
+- Developer tools - *Bild*, *Session aufzeichnen* and *Farbkorrektur*, shown by five taps on *Firma*
 
 This file is about *how* the Android app does it, and about every place where Android asked for a
 different translation.
@@ -41,8 +41,9 @@ one step. The Kotlin sources are in `app/src/main/java/ch/yarx/jasscardeye/`, th
 | - | `FrameSource` | camera or test video behind one type, chosen once at launch |
 | - | `TensorDecoding` | what Core ML's NMS stage does for iOS: the raw tensors, read and suppressed |
 | `CardRecognizer`, `RecognitionVariant`, `Detection` | same names | the recognisers behind one interface, and which variants are bundled |
+| `ColorCorrection`, `ColorCorrector` | same names | the colour correction before the model: white, gains and smoothing without Android types; the samples read out of the square and the gains as a `ColorMatrixColorFilter` |
 | `JassScoring`, `JassDeck`, `StabilityRule` | same names | the rules, as data |
-| `FrameCapture`, `SessionRecorder`, `SessionInfo`, `SessionArchive`, `FrameGeometry` | same names | *Bild*, *Session aufzeichnen* with its recognition log, session info and ZIP, the one crop |
+| `FrameCapture`, `SessionRecorder`, `SessionInfo`, `SessionArchive`, `FrameGeometry` | same names | *Bild*, *Session aufzeichnen* with its recognition log, light log, session info and ZIP, the one crop |
 | - | `RecordingSurface` | draws a recorded frame into the encoder with a presentation time of its own, by which the log is matched to the frames the encoder wrote |
 | `CameraLens`, `Haptics`, `CardSound`, `AppInfo` | same names | lens, feedback, version |
 | `ScoreRow`, `MultiplierBar`, `SuitMark` | same names | shared views |
@@ -50,8 +51,9 @@ one step. The Kotlin sources are in `app/src/main/java/ch/yarx/jasscardeye/`, th
 | - | `Form` | the grouped form of the settings and *Über* - SwiftUI's `Form`, written out |
 | `src/tools/check_scoring.swift` | `JassScoringTest` | the scoring invariants |
 | `src/tools/check_pile.swift` | `PileTrackerTest` | the stability rules and corrections |
+| `src/tools/check_color_correction.swift` | `ColorCorrectionTest` | the colour correction against the cases of `src/tools/color_correction_cases.txt`, whose expected values come from `src/tools/color_correction.py` |
 | `src/app/ios/Tests/StoreTests.swift` | - | no counterpart: the purchase is tested by hand with license testers |
-| `src/tools/check_recorder.swift` | `SessionRecorderTest`, `SessionInfoTest`, `SessionArchiveTest` | the rows of the recognition log, the keys of the session info, the layout of the ZIP; the recording itself is checked by hand on the emulator and a phone |
+| `src/tools/check_recorder.swift` | `SessionRecorderTest`, `SessionInfoTest`, `SessionArchiveTest` | the rows of the recognition log and the light log, the keys of the session info, the layout of the ZIP; the recording itself is checked by hand on the emulator and a phone |
 
 ## Where Android differs, and why
 
@@ -67,11 +69,13 @@ one step. The Kotlin sources are in `app/src/main/java/ch/yarx/jasscardeye/`, th
   the same contract, `capture_<timestamp>_<result or "nichts">_<mode>.jpg` and
   `session_<timestamp>_<mode>.mp4`. Two consequences: the files outlive an uninstall, and a session is
   an MP4 with H.264 rather than a QuickTime movie. The recognition log of a recording,
-  `session_<timestamp>_<mode>.csv`, and its session info (`.json`) cannot follow the video into Movies:
-  MediaStore takes a file that is neither picture, video nor audio only into Download or Documents. So when
-  a recording ends, `SessionArchive` packs all three into one `session_<timestamp>_<mode>.zip` in
-  `Documents/JassCardEye`, the layout iOS writes, and the loose files are discarded while still pending.
-  Should packing fail, they are published on their own: the video in Movies, log and info in Documents. Like everything about the developer tools, this stays out of user-facing texts.
+  `session_<timestamp>_<mode>.csv`, its light log (`.light.csv`) and its session info (`.json`) cannot
+  follow the video into Movies: MediaStore takes a file that is neither picture, video nor audio only into
+  Download or Documents. So when a recording ends, `SessionArchive` packs all four into one
+  `session_<timestamp>_<mode>.zip` in `Documents/JassCardEye`, the layout iOS writes, and the loose files
+  are discarded while still pending. Should packing fail, they are published on their own: the video in
+  Movies, logs and info in Documents. Like everything about the developer tools, this stays out of
+  user-facing texts.
 - **Sound and haptics.** The tick plays on the media stream, like the sound of a video: the volume
   buttons set it, silent or vibrate mode does not mute it, and because it takes no audio focus, music
   that is already playing keeps playing underneath - the counterpart of the iPhone's `.playback`
@@ -128,11 +132,24 @@ one step. The Kotlin sources are in `app/src/main/java/ch/yarx/jasscardeye/`, th
   all that one square, exactly the property the iOS viewfinder is built on. The camera is asked for
   1280 × 720, or 1920 × 1080 with the ultra-wide lens, where the card covers fewer pixels. CameraX
   treats the size as a request and may deliver another; which size a frame had is not recorded.
+- **Colour correction.** Before the model, the colour of the light is taken out of the square, with the
+  algorithm and constants of the iOS app (`context/architecture/recognition.md`, step 5;
+  `src/tools/color_correction.py` is the reference both are checked against). `ColorCorrector` reads a
+  64 × 64 grid of samples out of the square - one row of pixels per grid row - and turns the gains into a
+  `ColorMatrixColorFilter` on the paint that draws the square into the model input, so applying them
+  costs no pass of its own. iOS applies them to the full-resolution square before Vision scales it; here
+  they act on the 640 pixels after the bilinear scaling. Both are a multiplication per channel; on the
+  emulator the colour matrix gives round(v·g), or one less, where iOS's table gives round(v·g). Replayed
+  frame by frame through this code on the emulator, the recording of the warm session counts the same
+  cards as through the iOS code. The torch switching on or off - also by itself, when the camera reports
+  it - lets the gains catch up at once. On the emulator the correction costs 0.2 ms per frame; on a phone
+  it is not measured. *Bild* and *Session aufzeichnen* keep the square in the camera's colours, before
+  the correction.
 - **Same capture, same model output.** `src/tools/compare_capture.py` runs a capture through both model
   files; a capture saved by the Android app gives the same card at the same confidence on Core ML and
   LiteRT, the boxes equal to three decimals. It checks the models, not the apps: it runs on the CPU with
-  its own resizing and reads the best class's score, so Vision's scaling, the Neural Engine's FP16 and
-  each app's resampling are not part of it.
+  its own resizing and reads the best class's score, so Vision's scaling, the Neural Engine's FP16, the
+  colour correction and each app's resampling are not part of it.
 
 ### Speed (variant C)
 
@@ -263,7 +280,7 @@ lapsing. There is no automated counterpart of iOS's `StoreTests.swift`.
 | `app/src/main/java/ch/yarx/jasscardeye/` | the sources - see "Where the sources meet" |
 | `app/src/main/assets/models/` | `JassCardEye-<variant>.tflite` + `.labels.txt` + `models.json` (generated, not versioned) |
 | `app/src/main/res/` | suit marks, the tick sound, the launcher icon, the dark window theme |
-| `app/src/test/` | `JassScoringTest`, `PileTrackerTest`, `TensorDecodingTest`, `SuitMarkTest`, `SessionRecorderTest`, `SessionInfoTest`, `SessionArchiveTest` - plain JVM tests |
+| `app/src/test/` | `JassScoringTest`, `PileTrackerTest`, `ColorCorrectionTest`, `TensorDecodingTest`, `SuitMarkTest`, `SessionRecorderTest`, `SessionInfoTest`, `SessionArchiveTest` - plain JVM tests; `ColorCorrectionTest` reads its cases from `src/tools/` |
 | `app/proguard-rules.pro` | no rules of our own: LiteRT's AARs bring the ones its native code needs |
 | `store/` | Play Store icon, feature graphic, screenshots, and `listing.md` - what is entered in the Play Console |
 | `local.properties`, `keystore.properties` | the SDK path and the upload key of one machine, never committed |
@@ -341,14 +358,19 @@ the video source exists only on an emulator - so the same APK serves.
    bar. They belong in the table under "Speed", next to the iPhone's.
 4. **Session aufzeichnen.** Show the developer tools with five taps on *Firma* on the *Über* page.
    Switch recording on, count, *Fertig*. The log shows `Recording <side>x<side> with <encoder>` and
-   `Session recording: Saved(...)`; the ZIP in *Dokumente/JassCardEye* holds the MP4, which plays, the log
-   with as many rows as the note named frames, and the session info. A failure is logged
+   `Session recording: Saved(...)`; the ZIP in *Dokumente/JassCardEye* holds the MP4, which plays, the two
+   logs with as many rows as the note named frames, and the session info. A failure is logged
    with the encoder's refusal - the note under the viewfinder is gone once the session closes.
-5. **Ultra-wide lens.** On a phone that has one, *Einstellungen* shows *Kamera → Objektiv*; switching
+5. **Farbkorrektur.** Under a warm lamp, count the same pile twice with *Session aufzeichnen* on: once
+   as the app starts, once with *Farbkorrektur* off. The session info says `"color_correction" : "on"`
+   and `"off"`, the light log `on` and `off` in every row; the status bar's inference time includes the
+   correction, so the two runs also give its cost on this phone. Then record a count with the torch
+   switched on and off during it: the light log has the torch in the rows where it was on.
+6. **Ultra-wide lens.** On a phone that has one, *Einstellungen* shows *Kamera → Objektiv*; switching
    widens the picture and counting carries on.
-6. **Light** on a real flash, and *Bild* in *Bilder/JassCardEye* - the same checks as in the emulator,
+7. **Light** on a real flash, and *Bild* in *Bilder/JassCardEye* - the same checks as in the emulator,
    with a card under a real lens.
-7. **The purchase**, with a license tester and a build from the internal track - see "Demo and
+8. **The purchase**, with a license tester and a build from the internal track - see "Demo and
    purchase".
 
 On a Nexus 5X (Android 8.1, below the floor) a build with a lowered `minSdk` runs: LiteRT falls back to
@@ -513,10 +535,10 @@ French counterpart, trump lands on the right suit, each deck owns four suits wit
 the deck filter keeps exactly 36 of the 72 labels, each discipline counts with its table, and a full
 pile with the last trick writes 157, with the factor multiplying both sides. `PileTrackerTest` does the
 same for the stability rules and the corrections, next to `src/tools/check_pile.swift`, and
-`SessionRecorderTest`, `SessionInfoTest` and `SessionArchiveTest` hold the recognition log, the session
-info and the ZIP to the format iOS writes, next to `src/tools/check_recorder.swift`. Two checks are
-Android's own: `TensorDecodingTest` for the decoding
-above, and `SuitMarkTest`, which makes sure every suit has a drawn mark of its own.
+`SessionRecorderTest`, `SessionInfoTest` and `SessionArchiveTest` hold the recognition log, the light
+log, the session info and the ZIP to the format iOS writes, next to `src/tools/check_recorder.swift`.
+Two checks are Android's own: `TensorDecodingTest` for the decoding above, and `SuitMarkTest`, which
+makes sure every suit has a drawn mark of its own.
 
 CI (`.github/workflows/ci.yml`) runs the Swift checks and these tests on every pull request, so a rule
 changed on one platform and not the other fails there. It also builds the debug app and the release

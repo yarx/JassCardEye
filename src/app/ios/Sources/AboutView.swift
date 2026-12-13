@@ -53,7 +53,7 @@ struct AboutView: View {
                     Text("Herausgeber")
                 } footer: {
                     if toolsSwitched {
-                        Text("Bild und Session aufzeichnen sind \(developerTools ? "eingeblendet" : "ausgeblendet").")
+                        Text("Bild, Session aufzeichnen und Farbkorrektur sind \(developerTools ? "eingeblendet" : "ausgeblendet").")
                     }
                 }
 

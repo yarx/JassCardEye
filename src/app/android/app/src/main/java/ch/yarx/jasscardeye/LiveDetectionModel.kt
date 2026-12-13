@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.ColorMatrixColorFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -49,7 +50,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
     var pile by mutableStateOf<List<String>>(emptyList()); private set
     /** Analysed frames per second (the real rate - dropped frames don't count). */
     var fps by mutableDoubleStateOf(0.0); private set
-    /** Model inference time of the last frame, in milliseconds. */
+    /** Colour correction and model inference time of the last frame, in milliseconds. */
     var inferenceMs by mutableDoubleStateOf(0.0); private set
     /** Set when camera or model are unavailable. */
     var statusMessage by mutableStateOf<String?>(null); private set
@@ -68,7 +69,16 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
      * Whether the torch is on right now. Not persisted and not carried between sessions: a room that was
      * dark an hour ago says nothing about this one.
      */
-    var torchOn by mutableStateOf(false); private set
+    var torchOn: Boolean
+        get() = torchOnState
+        private set(value) {
+            if (value == torchOnState) return
+            torchOnState = value
+            updateSettings { it.copy(torch = value) }
+            synchronized(colorEstimate) { colorEstimate.lightChanged() }
+        }
+
+    private var torchOnState by mutableStateOf(false)
 
     /**
      * Switches the torch, and takes the device's word for the result: the camera reports the torch state
@@ -200,6 +210,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         captureNote = null
         val name = chosen.displayName(deck)
         updateSettings { it.copy(counting = true, modeName = name) }
+        synchronized(colorEstimate) { colorEstimate.reset() }
 
         // Only with the developer tools on: a switch nobody can see must not record.
         if (developerTools && recordSession) {
@@ -224,6 +235,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         stabilityFrames = requiredFrames,
         deck = deck.id,
         cameraLens = cameraLens.id,
+        colorCorrection = if (colorCorrection) SessionInfo.COLOR_CORRECTION_ON else SessionInfo.COLOR_CORRECTION_OFF,
         discipline = discipline,
         startedAt = SessionInfo.timestamp(),
     )
@@ -351,6 +363,8 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         val rule: StabilityRule = StabilityRule.RUN,
         val deck: JassDeck = JassDeck.FRENCH,
         val variant: RecognitionVariant = RecognitionVariant.C,
+        val colorCorrection: Boolean = true,
+        val torch: Boolean = false,
     )
 
     private val settings = AtomicReference(FrameSettings())
@@ -365,19 +379,31 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
     private var developerToolsState by mutableStateOf(false)
 
     /**
-     * Whether *Bild* and *Session aufzeichnen* are on screen. They are for looking into a wrong count, not for
-     * playing, so they stay hidden until someone taps *Firma* on the *Über* page five times - and hide again after
-     * five more. Persisted: whoever unlocked them wants them the next time the app opens as well.
+     * Whether *Bild*, *Session aufzeichnen* and *Farbkorrektur* are on screen. They are for looking into a wrong
+     * count, not for playing, so they stay hidden until someone taps *Firma* on the *Über* page five times - and
+     * hide again after five more. Persisted: whoever unlocked them wants them the next time the app opens as well.
      */
     var developerTools: Boolean
         get() = developerToolsState
         set(value) {
             developerToolsState = value
             prefs.edit { putBoolean(DEVELOPER_TOOLS_KEY, value) }
+            if (!value) colorCorrection = true
         }
 
     /** Whether the next session is recorded end to end. Chosen before starting, next to the start button. */
     var recordSession by mutableStateOf(false)
+
+    private var colorCorrectionState by mutableStateOf(true)
+
+    var colorCorrection: Boolean
+        get() = colorCorrectionState
+        set(value) {
+            colorCorrectionState = value
+            updateSettings { it.copy(colorCorrection = value) }
+        }
+
+    private val colorEstimate = ColorCorrection()
 
     /** The recorder of the running session, null when nothing is being recorded. */
     private val recorder = AtomicReference<SessionRecorder?>(null)
@@ -570,6 +596,8 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
     private var lastStatsPublished = 0L
     private var lastWasEmpty = true
     private var errorReported = false
+    private var colorErrorReported = false
+    private val colorCorrector = ColorCorrector()
 
     private fun process(square: Bitmap) {
         val frame = settings.get()
@@ -578,8 +606,23 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         val recognizer = loaded?.takeIf { it.variant == frame.variant }?.recognizer ?: return
 
         val started = SystemClock.elapsedRealtimeNanos()
+        var light = SessionRecorder.FrameLight(torch = frame.torch)
+        var colorFilter: ColorMatrixColorFilter? = null
+        if (frame.colorCorrection) {
+            try {
+                val gains = correctedGains(square)
+                colorFilter = colorCorrector.filter(gains)
+                light = light.copy(correction = SessionRecorder.FrameLight.Correction.ON, gains = gains)
+            } catch (error: Exception) {
+                light = light.copy(correction = SessionRecorder.FrameLight.Correction.FAILED)
+                if (!colorErrorReported) {
+                    colorErrorReported = true
+                    Log.e(TAG, "Colour correction failed, the frame is analysed uncorrected", error)
+                }
+            }
+        }
         var detections: List<Detection> = try {
-            recognizer.recognize(square, frame.confidence)
+            recognizer.recognize(square, frame.confidence, colorFilter)
         } catch (error: Throwable) {
             // Reported once instead of swallowed - a frame the model cannot read looks exactly like "no card".
             if (!errorReported) { errorReported = true; Log.e(TAG, "Erkennung fehlgeschlagen", error) }
@@ -592,7 +635,8 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         detections = detections.filter { CardLabel.parse(it.label)?.deck == frame.deck }
 
         // A requested save happens on this frame: the detections are known, so the name records what the model
-        // made of the very picture being written - including that it saw nothing.
+        // made of this frame - including that it saw nothing. The file keeps the camera's colours; with the colour
+        // correction on, the model saw them corrected.
         if (captureRequested.getAndSet(false)) {
             val top = detections.firstOrNull()
             val (note, saved) = try {
@@ -617,7 +661,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
             if (tracker.observe(best?.label, frame.rule, frame.frames, frame.counting)) tracker.snapshot else null
         }
 
-        recorder.get()?.append(square, SessionRecorder.FrameResult(best, committed != null))
+        recorder.get()?.append(square, SessionRecorder.FrameResult(best, committed != null), light)
 
         // Publish only what actually changed. The counters are read by a human, five times a second is plenty.
         val publishStats = now - lastStatsPublished >= STATS_INTERVAL_MS
@@ -632,6 +676,11 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
             if (boxChanged) current = best
             if (committed != null && show(committed)) cardCounted()
         }
+    }
+
+    private fun correctedGains(square: Bitmap): ColorGains {
+        val samples = colorCorrector.samples(square)
+        return synchronized(colorEstimate) { colorEstimate.observe(samples); colorEstimate.gains }
     }
 
     companion object {

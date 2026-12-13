@@ -1,10 +1,12 @@
 """Runs one capture through the iOS model (Core ML) or the Android model (LiteRT) and prints what it saw.
 
 The same capture file has to give the same detection in both apps. The captures carry the
-analysed square itself (see "Capture a situation" in src/app/ios/README.md), so a file saved on either phone
-is exactly what that app's model was given, and its name says what the app made of it. This script
-feeds the file to either model the way the apps do - the whole square scaled to 640 - and prints the top
-results, so the two can be set side by side. Each backend needs its own export environment, which is
+analysed square itself (see "Capture a situation" in src/app/ios/README.md), in the colours the camera
+delivered: with the colour correction on, the app's model was given the square multiplied by gains that
+are not saved with it, so the label and confidence in the file's name are what the app made of the
+corrected square, and the file run through a model need not reproduce them. This script feeds the file
+to either model the way the apps do - the whole square scaled to 640, without a colour correction - and
+prints the top results, so the two can be set side by side. Each backend needs its own export environment, which is
 why it is two runs rather than one:
 
     src/training/.venv-export/bin/python src/tools/compare_capture.py --backend coreml capture_….jpg

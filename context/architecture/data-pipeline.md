@@ -418,6 +418,13 @@ row per frame of the video, saying what the model made of that frame. The datase
 **Analyse sessions** reads both, shows the session as a timeline and hands a frame worth keeping to
 **Label photos** - the way a false alarm at a real table becomes a case in `data/real/val`.
 
+The video, like a still saved with *Bild*, holds the square in the colours the camera delivered, before
+the colour correction (`context/architecture/recognition.md`, step 5). A corrected video could not be
+taken back to the light it was filmed in; the camera's colours can be replayed with the correction and
+without it - in the simulator, or offline with the algorithm of `src/tools/color_correction.py` - and
+they are what a validation case should show. What the model was given instead is in the **light log**
+beside the recognition log (below): the gains of every frame, and the torch.
+
 ```
 frame,t_ms,label,confidence,x,y,w,h,committed
 0,0.000,,,,,,,0
@@ -447,6 +454,30 @@ Both apps keep these rules, and the tool refuses a log that breaks them rather t
 - The detection is the one the frame loop continued with, after cards of the other deck were dropped,
   so the log shows what the stability rule was given.
 
+Beside the recognition log both apps write the **light log**, `session_<time>_<discipline>.light.csv`,
+row n for frame n under the same rules: whether the torch was on and which colour correction the
+model's picture got.
+
+```
+frame,torch,correction,red,green,blue
+0,0,on,0.9299,0.9936,1.0890
+1,0,on,0.9301,0.9935,1.0887
+2,1,on,0.9620,0.9870,1.0510
+```
+
+| Column | Meaning |
+|---|---|
+| `frame` | as in the recognition log |
+| `torch` | 1 when the torch was on for this frame, as far as the app knows: iOS takes the torch's answer when it is switched, Android follows the camera's reports, which also catch a torch that a hot phone switches off by itself |
+| `correction` | `on`: the model was given the corrected square; `off`: *Farbkorrektur* was switched off; `failed`: the correction could not be made and the model was given the square uncorrected |
+| `red`, `green`, `blue` | the gains the frame was multiplied with, four decimals; 1 without a correction |
+
+The gains are those of the picture the model was given. Replayed from the compressed video they come
+out close to these, not equal, and a frame the encoder skipped still moved the app's estimate. The light
+log is a file of its own rather than more columns of the recognition log, because the tool reads that log
+strictly by its nine columns. The tool shows a frame's torch and gains beside the picture and sums them
+up per session; a session recorded before the light log existed opens without it.
+
 **The confidence is the best class's score on both platforms.** Android reads it from the model's
 output, as Ultralytics does. On iOS, Vision's `observation.confidence` is the *sum* of the box's class
 scores and its labels are those scores normalised to 1, so the app multiplies the two. Read directly,
@@ -466,15 +497,16 @@ sorted:
 | `confidence_threshold` | the live threshold detections were filtered with |
 | `stability_rule`, `stability_frames` | `run` or `majority`, and its number of frames |
 | `deck`, `camera_lens`, `discipline` | the deck in play, the lens, and the discipline being counted |
+| `color_correction` | `on` or `off`: whether the model was given the colour-corrected square; *Farbkorrektur* in the developer tools switches it, on by default. Missing in sessions recorded before the correction existed |
 | `started_at` | when the recording started, UTC ISO 8601 |
 
-When a recording ends, both apps pack its three files - `session_<time>_<discipline>.mov` (an `.mp4` on
-Android), `.csv` and `.json` - into **`session_<time>_<discipline>.zip`**, with a folder of that name
-inside that holds them. The ZIP lies in the iPhone app's Documents folder, and on Android in
+When a recording ends, both apps pack its four files - `session_<time>_<discipline>.mov` (an `.mp4` on
+Android), `.csv`, `.light.csv` and `.json` - into **`session_<time>_<discipline>.zip`**, with a folder of
+that name inside that holds them. The ZIP lies in the iPhone app's Documents folder, and on Android in
 `Documents/JassCardEye`, because MediaStore takes a file that is neither picture, video nor audio only
 into Download or Documents. One file per session is what gets copied off the phone; the dataset tool
 opens the ZIP and unpacks its folder beside it. If packing fails, the files are kept - on iOS together in
-that folder, on Android on their own, the video in `Movies/JassCardEye` and log and info in
+that folder, on Android on their own, the video in `Movies/JassCardEye` and logs and info in
 `Documents/JassCardEye` - and the note under the viewfinder says so.
 
 What the tool marks as an **anomaly** is a heuristic, not ground truth
@@ -496,11 +528,11 @@ What the tool marks as an **anomaly** is a heuristic, not ground truth
   touches the image border. It exits non-zero on any problem.
 - **`src/tools/check_run_plan.py`** checks that the tilt sweep is exact and that each deck holds half of
   it, for a set of awkward counts, by asking the CLI's `plan` command.
-- **`src/tools/dataset/Checks`** checks how the dataset tool reads a recognition log - what it
-  accepts and what it refuses - the anomaly rules, and the rules a label proposal follows: the corner
-  order of an oriented box, the way back from the stored square to the photo, and the thresholds. `src/tools/check_recorder.swift` checks on a Mac
-  that the iOS recorder's rows describe its frames; `SessionRecorderTest` holds the Android rows to the
-  same columns.
+- **`src/tools/dataset/Checks`** checks how the dataset tool reads a recognition log and a light log -
+  what it accepts and what it refuses - the anomaly rules, and the rules a label proposal follows: the
+  corner order of an oriented box, the way back from the stored square to the photo, and the thresholds.
+  `src/tools/check_recorder.swift` checks on a Mac that the iOS recorder's rows - in both logs - describe
+  its frames; `SessionRecorderTest` holds the Android rows to the same columns.
 - **CI** (`.github/workflows/ci.yml`, Ubuntu) builds the solution, generates 300 images with seed 1,
   rebuilds `data/real/val`, and runs both dataset checks on the generated dataset and on the real set,
   and the dataset tool's checks.

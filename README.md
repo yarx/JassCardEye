@@ -32,8 +32,8 @@ alike. Each part of the code has its own README for the details.
   results of a run (`fetch_run.py`). [README](src/training/README.md)
 - **`src/scripts`** - what a training pod runs, the sweep that removes orphaned pods, and the release
   scripts of both apps. [Training pipeline](src/training/pipeline.md)
-- **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep) and the generators of the icons and
-  the tick sound.
+- **`src/tools`** - checks (scoring, pile, colour correction, dataset, run plan, pod sweep), the
+  reference of the colour correction both apps apply, and the generators of the icons and the tick sound.
 - **`src/web`** - the website: Angular, every page prerendered. [README](src/web/README.md)
 - **`data/cards`** - the 72 card scans the training images are rendered from, 36 per deck.
 - **`data/real/val`** - labelled real photos and video frames: the validation set.
@@ -63,13 +63,16 @@ python3 src/tools/check_run_plan.py
 python3 src/tools/check_dataset.py output/dataset data/real/val
 python3 src/tools/test_sweep.py
 python3 src/tools/test_manifest.py
+python3 src/tools/color_correction.py
 dotnet run -c Release --project src/tools/dataset/Checks
 
-# The Jass scoring and the pile, with nothing but Foundation
+# The Jass scoring, the pile and the colour correction, with nothing but Foundation
 swiftc -o /tmp/check_scoring src/app/ios/Sources/JassScoring.swift src/app/ios/Sources/JassDeck.swift \
     src/tools/check_scoring.swift && /tmp/check_scoring
 swiftc -o /tmp/check_pile src/app/ios/Sources/PileTracker.swift src/app/ios/Sources/StabilityRule.swift \
     src/tools/check_pile.swift && /tmp/check_pile
+swiftc -o /tmp/check_color_correction src/app/ios/Sources/ColorCorrection.swift \
+    src/tools/check_color_correction.swift && /tmp/check_color_correction
 
 # The Android app: unit tests, a debug build and a release bundle without the upload key
 cd src/app/android

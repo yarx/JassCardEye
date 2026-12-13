@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Remove
@@ -219,6 +220,19 @@ private fun StartButton(model: LiveDetectionModel, locked: Boolean, onTap: () ->
                     // The iOS look: a white knob on a grey track, red when on - no outline.
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = JassColors.Red, checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
+                        uncheckedTrackColor = Color(0xFF39393D), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
+                    ),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Palette, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.size(8.dp))
+                Text("Farbkorrektur", style = JassType.callout, color = Color.White, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = model.colorCorrection,
+                    onCheckedChange = { model.colorCorrection = it },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = JassColors.Green, checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
                         uncheckedTrackColor = Color(0xFF39393D), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
                     ),
                 )

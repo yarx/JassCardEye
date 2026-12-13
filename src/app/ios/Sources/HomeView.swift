@@ -155,6 +155,11 @@ struct HomeView: View {
                         .font(.callout)
                 }
                 .tint(.red)
+                Toggle(isOn: $model.colorCorrection) {
+                    Label("Farbkorrektur", systemImage: "paintpalette")
+                        .font(.callout)
+                }
+                .tint(.green)
             }
 
             Button {

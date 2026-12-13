@@ -85,7 +85,7 @@ fun AboutSheet(developerTools: Boolean, onDeveloperToolsChange: (Boolean) -> Uni
 
             FormSection(
                 "Herausgeber",
-                footer = if (toolsSwitched) "Bild und Session aufzeichnen sind ${if (developerTools) "eingeblendet" else "ausgeblendet"}." else null,
+                footer = if (toolsSwitched) "Bild, Session aufzeichnen und Farbkorrektur sind ${if (developerTools) "eingeblendet" else "ausgeblendet"}." else null,
             ) {
                 ValueRow("Firma", About.PUBLISHER,
                     Modifier.clickable(interactionSource = null, indication = null, onClick = ::publisherTapped))

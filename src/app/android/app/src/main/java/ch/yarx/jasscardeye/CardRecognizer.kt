@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
@@ -33,7 +34,7 @@ import kotlin.math.min
  * Called from the analysis thread only: an interpreter is not safe to share across threads.
  */
 interface CardRecognizer : Closeable {
-    fun recognize(square: Bitmap, minConfidence: Float): List<Detection>
+    fun recognize(square: Bitmap, minConfidence: Float, colorFilter: ColorFilter?): List<Detection>
 
     /** Which hardware runs the model(s), for the report: "GPU" or "CPU". */
     val backend: String
@@ -102,8 +103,9 @@ class LiteRtModel private constructor(
      * iOS: a square image fills it, anything else is centred on black. The returned array is reused by
      * the next call.
      */
-    fun run(image: Bitmap): FloatArray {
+    fun run(image: Bitmap, colorFilter: ColorFilter?): FloatArray {
         canvas.drawColor(Color.BLACK)
+        paint.colorFilter = colorFilter
         val scale = min(inputSize.toFloat() / image.width, inputSize.toFloat() / image.height)
         val w = image.width * scale
         val h = image.height * scale
@@ -129,7 +131,8 @@ class LiteRtModel private constructor(
     }
 
     /** [run] with the result read as a head of `[1, channels, anchors]`. */
-    fun runAnchors(image: Bitmap): AnchorTensor = AnchorTensor(run(image), shape[1], shape[2])
+    fun runAnchors(image: Bitmap, colorFilter: ColorFilter?): AnchorTensor =
+        AnchorTensor(run(image, colorFilter), shape[1], shape[2])
 
     override fun close() {
         interpreter.close()
@@ -207,8 +210,8 @@ class DetectorRecognizer(private val model: LiteRtModel) : CardRecognizer {
 
     override val backend: String get() = model.backend
 
-    override fun recognize(square: Bitmap, minConfidence: Float): List<Detection> {
-        val candidates = TensorDecoding.detectorCandidates(model.runAnchors(square), CANDIDATE_FLOOR)
+    override fun recognize(square: Bitmap, minConfidence: Float, colorFilter: ColorFilter?): List<Detection> {
+        val candidates = TensorDecoding.detectorCandidates(model.runAnchors(square, colorFilter), CANDIDATE_FLOOR)
         return TensorDecoding.suppressPerClass(candidates, IOU_THRESHOLD, MAX_DETECTIONS)
             .filter { it.score >= minConfidence }
             .map { Detection(model.names[it.classIndex], it.score, it.box) }
@@ -239,8 +242,8 @@ class ClassifierRecognizer(private val model: LiteRtModel) : CardRecognizer {
 
     override val backend: String get() = model.backend
 
-    override fun recognize(square: Bitmap, minConfidence: Float): List<Detection> {
-        val scores = model.run(square)
+    override fun recognize(square: Bitmap, minConfidence: Float, colorFilter: ColorFilter?): List<Detection> {
+        val scores = model.run(square, colorFilter)
         val best = TensorDecoding.argmax(scores, model.names.size)
         val label = model.names[best]
         if (scores[best] < minConfidence || label == "none") return emptyList()
@@ -272,11 +275,11 @@ class TwoStageRecognizer(private val locator: LiteRtModel, private val classifie
 
     override val backend: String get() = "${locator.backend}+${classifier.backend}"
 
-    override fun recognize(square: Bitmap, minConfidence: Float): List<Detection> {
-        val card = TensorDecoding.mostConfidentCard(locator.runAnchors(square), LOCATE_FLOOR) ?: return emptyList()
+    override fun recognize(square: Bitmap, minConfidence: Float, colorFilter: ColorFilter?): List<Detection> {
+        val card = TensorDecoding.mostConfidentCard(locator.runAnchors(square, colorFilter), LOCATE_FLOOR) ?: return emptyList()
         val corners = card.corners(square.width.toFloat(), square.height.toFloat())
         val crop = rectify(square, corners) ?: return emptyList()
-        val scores = try { classifier.run(crop) } finally { crop.recycle() }
+        val scores = try { classifier.run(crop, colorFilter) } finally { crop.recycle() }
 
         val best = TensorDecoding.argmax(scores, classifier.names.size)
         if (scores[best] < minConfidence) return emptyList()

@@ -6,19 +6,21 @@ import Foundation
 /// Records a whole counting session as a square video.
 ///
 /// What it writes is not the camera stream but the **analysed square, frame by frame as the model
-/// received it** - same crop, including the frames dropped while an inference was running. Replayed
-/// later it therefore follows the run rather than the camera, which is what makes it usable as
-/// simulator input and as the basis of a test case. It is not a perfect copy: a frame the encoder
-/// is not ready for is skipped, and encoding costs time inside the frame loop, so a recorded
-/// session runs at a slightly lower analysis rate than the same session unrecorded.
+/// received it, before its colour correction** - same crop, including the frames dropped while an
+/// inference was running. Replayed later it therefore follows the run rather than the camera, which
+/// is what makes it usable as simulator input and as the basis of a test case. It is not a perfect
+/// copy: a frame the encoder is not ready for is skipped, and encoding costs time inside the frame
+/// loop, so a recorded session runs at a slightly lower analysis rate than the same session
+/// unrecorded.
 ///
 /// Next to the video it writes the **recognition log**, a CSV of the same name: one row
 /// per frame in the video, saying what the model made of it, row n for frame n. A row is written only
 /// once the writer has taken the frame, with that frame's presentation time, so a skipped frame leaves
-/// no row behind.
+/// no row behind. Beside it goes the **light log** (`.light.csv`), row n for frame n as well: whether
+/// the torch was on and which colour correction the model's picture got.
 ///
-/// When the session ends, video, log and session info are packed into one ZIP (`SessionArchive`), so
-/// one file per session is what gets copied off the phone.
+/// When the session ends, video, both logs and session info are packed into one ZIP
+/// (`SessionArchive`), so one file per session is what gets copied off the phone.
 ///
 /// Frames arrive on the camera queue and `finish()` is called from the main actor, so the little
 /// state there is guarded.
@@ -60,16 +62,35 @@ final class SessionRecorder: @unchecked Sendable {
             return head + ([label] + numbers + [flag]).joined(separator: ",") + "\n"
         }
 
-        private static func number(_ value: Double, digits: Int) -> String {
+        fileprivate static func number(_ value: Double, digits: Int) -> String {
             String(format: "%.\(digits)f", locale: Locale(identifier: "en_US_POSIX"), value)
         }
     }
 
+    struct FrameLight: Sendable {
+        enum Correction: String, Sendable {
+            case on, off, failed
+        }
+
+        static let header = "frame,torch,correction,red,green,blue\n"
+
+        var torch = false
+        var correction = Correction.off
+        var gains = ColorGains.identity
+
+        func row(index: Int) -> String {
+            let numbers = [gains.red, gains.green, gains.blue].map { FrameResult.number($0, digits: 4) }
+            return ([String(index), torch ? "1" : "0", correction.rawValue] + numbers).joined(separator: ",") + "\n"
+        }
+    }
+
     private var csvURL: URL { url.deletingPathExtension().appendingPathExtension("csv") }
+    private var lightURL: URL { url.deletingPathExtension().appendingPathExtension("light.csv") }
     private var infoURL: URL { url.deletingPathExtension().appendingPathExtension("json") }
     /// The session info (`SessionInfo`) as JSON, written beside the log when the recording starts.
     private let info: Data?
     private var csv: FileHandle?
+    private var lightLog: FileHandle?
     private var lastTime = CMTime.invalid
     private let url: URL
     private let context = CIContext(options: [.useSoftwareRenderer: false])
@@ -94,7 +115,7 @@ final class SessionRecorder: @unchecked Sendable {
     /// Appends the analysed square of this frame. Called on the camera queue; does nothing once the
     /// recording is closed or has failed, and skips a frame while the encoder is not ready - a
     /// dropped frame is far better than a stalled capture.
-    func append(_ buffer: CVPixelBuffer, region: CGRect, result: FrameResult = .init()) {
+    func append(_ buffer: CVPixelBuffer, region: CGRect, result: FrameResult = .init(), light: FrameLight = .init()) {
         lock.lock()
         defer { lock.unlock() }
         // A recording that has already broken must not keep paying for itself. This runs on the
@@ -151,8 +172,9 @@ final class SessionRecorder: @unchecked Sendable {
             return
         }
         do {
-            guard let csv else { throw CocoaError(.fileWriteUnknown) }
+            guard let csv, let lightLog else { throw CocoaError(.fileWriteUnknown) }
             try csv.write(contentsOf: Data(result.row(index: frameCount, time: presentation).utf8))
+            try lightLog.write(contentsOf: Data(light.row(index: frameCount).utf8))
         } catch {
             fail("Erkennungsprotokoll konnte nicht geschrieben werden: \(error.localizedDescription)", cancelling: writer)
             return
@@ -178,7 +200,10 @@ final class SessionRecorder: @unchecked Sendable {
         defer { lock.unlock() }
         guard !closed else { return nil }
         closed = true
-        do { try csv?.synchronize(); try csv?.close(); csv = nil }
+        do {
+            try csv?.synchronize(); try csv?.close(); csv = nil
+            try lightLog?.synchronize(); try lightLog?.close(); lightLog = nil
+        }
         catch { fail("Erkennungsprotokoll konnte nicht abgeschlossen werden: \(error.localizedDescription)", cancelling: writer) }
         return Closing(writer: writer, input: input, frames: frameCount, failure: failure)
     }
@@ -195,6 +220,7 @@ final class SessionRecorder: @unchecked Sendable {
             // Nothing recorded - leave no empty file behind.
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: csvURL)
+            try? FileManager.default.removeItem(at: lightURL)
             try? FileManager.default.removeItem(at: infoURL)
             return .nothingRecorded
         }
@@ -204,6 +230,7 @@ final class SessionRecorder: @unchecked Sendable {
         guard writer.status == .completed else {
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: csvURL)
+            try? FileManager.default.removeItem(at: lightURL)
             try? FileManager.default.removeItem(at: infoURL)
             return .failed(reason: writer.error.map {
                 "Aufnahme nicht abgeschlossen: \($0.localizedDescription)"
@@ -212,7 +239,7 @@ final class SessionRecorder: @unchecked Sendable {
         // One file per session to copy off the phone. A recording that cannot be packed is still a
         // recording: its files stay together in a folder, and the note says why.
         let name = url.deletingPathExtension().lastPathComponent
-        let files = [url, csvURL, infoURL].filter { FileManager.default.fileExists(atPath: $0.path) }
+        let files = [url, csvURL, lightURL, infoURL].filter { FileManager.default.fileExists(atPath: $0.path) }
         do {
             let archive = try SessionArchive.pack(files, name: name)
             return .saved(name: archive.lastPathComponent, frames: wrote, problem: nil)
@@ -234,7 +261,10 @@ final class SessionRecorder: @unchecked Sendable {
         adaptor = nil
         try? csv?.close()
         csv = nil
+        try? lightLog?.close()
+        lightLog = nil
         try? FileManager.default.removeItem(at: csvURL)
+        try? FileManager.default.removeItem(at: lightURL)
         try? FileManager.default.removeItem(at: infoURL)
         try? FileManager.default.removeItem(at: url)
     }
@@ -248,7 +278,8 @@ final class SessionRecorder: @unchecked Sendable {
     /// session, at thirty throwing allocations a second, without anyone being told.
     private func start(side: Int) -> Bool {
         guard !FileManager.default.fileExists(atPath: url.path),
-              !FileManager.default.fileExists(atPath: csvURL.path) else {
+              !FileManager.default.fileExists(atPath: csvURL.path),
+              !FileManager.default.fileExists(atPath: lightURL.path) else {
             failure = "Aufnahme existiert bereits. Bitte erneut starten."
             return false
         }
@@ -297,6 +328,9 @@ final class SessionRecorder: @unchecked Sendable {
             try Data(FrameResult.header.utf8).write(to: csvURL, options: .withoutOverwriting)
             csv = try FileHandle(forWritingTo: csvURL)
             try csv?.seekToEnd()
+            try Data(FrameLight.header.utf8).write(to: lightURL, options: .withoutOverwriting)
+            lightLog = try FileHandle(forWritingTo: lightURL)
+            try lightLog?.seekToEnd()
             try info?.write(to: infoURL, options: .withoutOverwriting)
         } catch {
             fail("Erkennungsprotokoll konnte nicht angelegt werden: \(error.localizedDescription)", cancelling: writer)

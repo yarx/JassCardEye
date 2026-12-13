@@ -38,7 +38,7 @@ table; the code uses the English tokens next to them.
 | **Suppressed card** | A card removed by tapping its chip; it is not counted again while it is still on top. |
 | **Demo** / **Freigeschaltet** | The free app with blurred points, and the app after the purchase. |
 | **Punkte zählen** | The one in-app purchase, product `ch.yarx.jasscardeye.counting`. |
-| **Developer tools** | *Bild* and *Session aufzeichnen*, hidden until *Firma* on the *Über* page is tapped five times. |
+| **Developer tools** | *Bild*, *Session aufzeichnen* and *Farbkorrektur*, hidden until *Firma* on the *Über* page is tapped five times. |
 | **Screenshot mode** | `JASSCARDEYE_SCREENSHOTS=1` (iOS) / `-Pjasscardeye.screenshots=true` (Android): hides the test-video note for store screenshots. |
 
 ## Dataset and recognition
