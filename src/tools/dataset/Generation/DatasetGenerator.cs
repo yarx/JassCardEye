@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using JassCardEye.Dataset.Cards;
 
 namespace JassCardEye.Dataset.Generation;
 
@@ -133,6 +134,15 @@ public sealed record DatasetOptions
     public RandomizerOptions? RandomizerOptions { get; init; }
 }
 
+public sealed record GenerationSummary(
+    int Images,
+    int Labelled,
+    int Negatives,
+    int GlareOnTopCard,
+    int UnreadableUnderGlare,
+    int GlareRedraws,
+    int GlareGivenUp);
+
 /// <summary>
 /// Generates, from a single render run, the training data for all three approaches and writes them
 /// through the shared <see cref="VariantDatasetWriter"/> – identical layout to manually labelling
@@ -141,36 +151,41 @@ public sealed record DatasetOptions
 public sealed class DatasetGenerator
 {
     private const int MaxVisibilityAttempts = 16;
+    private const int MaxGlareAttempts = 8;
+    private const ulong LookStream = 0xD1B54A32D192ED03UL;
 
-    public void Generate(DatasetOptions options, Action<int, int>? onProgress = null)
+    public GenerationSummary Generate(DatasetOptions options, Action<int, int>? onProgress = null)
     {
         int size = options.ImageSize;
 
-        using var cards = new CardImageSource(options.CardsRoot);
+        var randomizerOptions = options.RandomizerOptions ?? new RandomizerOptions();
+        using var cards = new CardImageSource(options.CardsRoot, cameraNeutralPaper: randomizerOptions.ColouredLight);
         cards.Preload(); // decode all 72 scans before the threads start competing for them
 
         var backgrounds = new BackgroundSource(options.BackgroundsFolder);
         using var realNegatives = string.IsNullOrWhiteSpace(options.RealNegativesFolder)
             ? null
             : new RealNegativeSource(options.RealNegativesFolder);
-        var randomizerOptions = options.RandomizerOptions ?? new RandomizerOptions();
         var parameters = new GenerationParameters { ImageSize = size, CameraDistance = options.CameraDistance };
 
         var writer = new VariantDatasetWriter(options.OutputDir, options.Tasks, options.ImageFormat, options.JpegQuality);
 
-        int completed = 0;
+        var looks = new string[options.Count];
+        int completed = 0, labelled = 0, negatives = 0;
+        int glareOnTopCard = 0, unreadableUnderGlare = 0, glareRedraws = 0, glareGivenUp = 0;
         var parallel = new ParallelOptions
         {
             MaxDegreeOfParallelism = options.Parallelism > 0 ? options.Parallelism : Environment.ProcessorCount,
         };
 
         // Rendering is pure CPU work and every image is independent, so the images are produced in
-        // parallel. Each one draws from its own random stream derived from (seed, index) – the result
+        // parallel. Each one draws from its own random streams derived from (seed, index) – the result
         // is therefore identical no matter how many threads run, and image i depends only on its own
         // index rather than on the images before it.
         Parallel.For(0, options.Count, parallel, i =>
         {
             var rng = new Random(SampleSeed(options.Seed, i));
+            var look = new Random(SampleSeed(options.Seed, i, LookStream));
             var randomizer = new SceneRandomizer(randomizerOptions, backgrounds);
             var renderer = new SceneRenderer(cards, backgrounds);
             string stem = i.ToString("D6", CultureInfo.InvariantCulture);
@@ -186,6 +201,7 @@ public sealed class DatasetGenerator
             // of view is resolved again, and keeps its deck and its place in the sweep.
             var plan = RunPlan.For(i, options.Count);
             var scene = ResolveScene(randomizer, sampleParameters, plan, rng, size, options, out bool usable);
+            scene = randomizer.WithLook(scene, look);
 
             if (!usable || rng.NextDouble() < options.NegativeFraction)
             {
@@ -197,6 +213,7 @@ public sealed class DatasetGenerator
                     using var photo = realNegatives.CreateSample(
                         rng, size, randomizerOptions.MinExposure, randomizerOptions.MaxExposure);
                     writer.WriteNegative(photo, stem);
+                    looks[i] = LookRow(stem, "photo", null, null);
                 }
                 else
                 {
@@ -204,7 +221,9 @@ public sealed class DatasetGenerator
                     scene = usable ? MakeNegative(randomizer, scene, rng) : scene;
                     using var negative = renderer.Render(scene);
                     writer.WriteNegative(negative.Image, stem);
+                    looks[i] = LookRow(stem, "negative", scene, null);
                 }
+                Interlocked.Increment(ref negatives);
             }
             else
             {
@@ -218,14 +237,72 @@ public sealed class DatasetGenerator
                 if (rng.NextDouble() < options.SlightBlurFraction)
                     scene = scene with { TopCardMotion = SceneRandomizer.RandomMotion(rng, 0.02f, 0.09f) };
 
+                var (settled, judgement, redraws, gaveUp) = SettleGlare(randomizer, scene, look, cards.PrintOf);
+                scene = settled;
+                Interlocked.Add(ref glareRedraws, redraws);
+                if (gaveUp) Interlocked.Increment(ref glareGivenUp);
+                if (judgement is { Touches: true }) Interlocked.Increment(ref glareOnTopCard);
+
                 using var result = renderer.Render(scene);
-                writer.Write(result.Image, result.TopCardCorners, result.Scene.TopCard.Card, stem);
+                if (judgement is { Verdict: GlareVerdict.Unreadable })
+                {
+                    writer.WriteNegative(result.Image, stem);
+                    Interlocked.Increment(ref unreadableUnderGlare);
+                    Interlocked.Increment(ref negatives);
+                    looks[i] = LookRow(stem, "unreadable_under_glare", scene, judgement);
+                }
+                else
+                {
+                    writer.Write(result.Image, result.TopCardCorners, result.Scene.TopCard.Card, stem);
+                    Interlocked.Increment(ref labelled);
+                    looks[i] = LookRow(stem, "card", scene, judgement);
+                }
             }
 
             onProgress?.Invoke(Interlocked.Increment(ref completed), options.Count);
         });
 
         writer.WriteMetadata();
+        File.WriteAllLines(Path.Combine(options.OutputDir, LookFile), [LookHeader, .. looks]);
+        return new GenerationSummary(options.Count, labelled, negatives, glareOnTopCard, unreadableUnderGlare,
+            glareRedraws, glareGivenUp);
+    }
+
+    public const string LookFile = "look.csv";
+
+    private const string LookHeader =
+        "image,outcome,deck,paper_blue_to_red,wood_table,lamp_glare,glare_peak_on_top_card,washed_face_share,washed_pips,least_washed_corner";
+
+    private static string LookRow(string stem, string outcome, Scene? scene, GlareJudgement? judgement)
+    {
+        static string Number(float? value) => value?.ToString("0.000", CultureInfo.InvariantCulture) ?? "";
+        if (scene is null)
+            return $"{stem},{outcome},,,,,,,,";
+        return string.Join(',',
+            stem,
+            outcome,
+            scene.Deck.ToToken(),
+            Number(scene.Colour?.PaperBlueToRed),
+            scene.Background.IsVarnishedWood ? "1" : "0",
+            scene.Glare is null ? "0" : "1",
+            Number(judgement?.PeakOnCard),
+            Number(judgement?.WashedFaceShare),
+            Number(judgement?.WashedPips),
+            Number(judgement?.LeastWashedCorner));
+    }
+
+    private static (Scene Scene, GlareJudgement? Judgement, int Redraws, bool GaveUp) SettleGlare(
+        SceneRandomizer randomizer, Scene scene, Random look, Func<Card, PrintMap> printOf)
+    {
+        for (int attempt = 0; GlareLabelRule.Judge(scene, printOf) is { } judgement; attempt++)
+        {
+            if (judgement.Verdict != GlareVerdict.Borderline)
+                return (scene, judgement, attempt, false);
+            if (attempt == MaxGlareAttempts - 1)
+                return (scene with { Glare = null }, null, attempt, true);
+            scene = scene with { Glare = randomizer.DrawGlare(look) };
+        }
+        return (scene, null, 0, false);
     }
 
     /// <summary>
@@ -233,9 +310,9 @@ public sealed class DatasetGenerator
     /// as <see cref="HashCode.Combine(int, int)"/> must not be used here because it is randomised per
     /// process, which would destroy reproducibility.
     /// </summary>
-    private static int SampleSeed(int seed, int index)
+    private static int SampleSeed(int seed, int index, ulong stream = 0)
     {
-        ulong z = (ulong)(uint)seed * 0x9E3779B97F4A7C15UL + (ulong)(uint)index + 0x165667B19E3779F9UL;
+        ulong z = (ulong)(uint)seed * 0x9E3779B97F4A7C15UL + (ulong)(uint)index + 0x165667B19E3779F9UL + stream;
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
         z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
         z ^= z >> 31;

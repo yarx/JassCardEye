@@ -6,9 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <!-- The rules of the dataset tool that can be decided without a window: how a recognition log is
-       read and judged, and what turns a model's answer into a label proposal. They are compiled in
-       from the Viewer rather than referenced, so this stays a plain console app with no Avalonia and
-       no SkiaSharp behind it - which is also why no file here may reach for either. -->
+       read and judged, and what turns a model's answer into a label proposal; and the rules of the
+       generator that need no picture: the light colour, where the lamp's reflection lands and when it
+       makes a card unreadable. They are compiled in from the Viewer and the generator rather than
+       referenced, so this stays a plain console app with no Avalonia and no SkiaSharp behind it - which
+       is also why no file here may reach for either. -->
   <ItemGroup>
     <ProjectReference Include="../Cards/JassCardEye.Dataset.Cards.csproj" />
     <Compile Include="../Viewer/Sessions/SessionLog.cs" Link="SessionLog.cs" />
@@ -20,5 +22,10 @@
     <Compile Include="../Viewer/Predict/ObbCorners.cs" Link="ObbCorners.cs" />
     <Compile Include="../Viewer/Predict/PhotoSquare.cs" Link="PhotoSquare.cs" />
     <Compile Include="../Viewer/Predict/Proposal.cs" Link="Proposal.cs" />
+    <Compile Include="../Generation/SceneModel.cs" Link="SceneModel.cs" />
+    <Compile Include="../Generation/PinholeCamera.cs" Link="PinholeCamera.cs" />
+    <Compile Include="../Generation/LightColour.cs" Link="LightColour.cs" />
+    <Compile Include="../Generation/LampGlare.cs" Link="LampGlare.cs" />
+    <Compile Include="../Generation/GlareLabelRule.cs" Link="GlareLabelRule.cs" />
   </ItemGroup>
 </Project>

@@ -81,9 +81,10 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
   `readonly record struct` for values, `sealed record` with `required`/`init` for options, private
   fields `_camelCase`. Numbers are always formatted and parsed with `CultureInfo.InvariantCulture`.
   Enum-to-token mappings are explicit switches, never enum names.
-- **Determinism (generator).** Every image draws from its own random stream, splitmix64 of seed and
-  index - never `HashCode.Combine`, which changes per process. File lists are sorted ordinally. A change
-  to how random numbers are drawn changes every image and has to be stated.
+- **Determinism (generator).** Every image draws from its own random streams, splitmix64 of seed and
+  index - one for the scene and one, at a fixed offset, for its look (light colour, table, the lamp's
+  reflection) - never `HashCode.Combine`, which changes per process. File lists are sorted ordinally. A
+  change to how random numbers are drawn changes every image and has to be stated.
 - **Python.** `from __future__ import annotations`; a module docstring with purpose and exact
   invocation; `argparse(description=__doc__)`; `def main() -> int` and `raise SystemExit(main())`;
   the repository root from `Path(__file__).resolve().parents[2]`. Scripts that run in the pod or on

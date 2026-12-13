@@ -23,7 +23,9 @@ Core ML for the iOS app, LiteRT for the Android app - with a record of where it 
 take their model from a run the same way.
 
 For scale: a run of variant c with 200 000 images and 20 epochs on an NVIDIA H100 80GB HBM3
-generates its dataset in about 24 minutes and trains in about two and a half hours.
+generates its dataset in about 24 minutes and trains in about two and a half hours; the A100 pod that
+trained the shipped model took 36 minutes to generate. The light colour and the lamp's reflection
+make the generator about a seventh slower, so generation takes 30–45 minutes on a pod.
 
 This document says how the pipeline works and how to operate it.
 
@@ -100,7 +102,7 @@ and the image count, which decides each image's camera tilt and deck. The manife
 so nothing has to be stored to guarantee comparability.
 
 What that buys: no dataset registry, and no upload and download of the images. What it costs: the
-generation time on the rented machine - about 25 minutes for 200 000 images, a franc or so - against
+generation time on the rented machine - 30–45 minutes for 200 000 images, a franc or so - against
 a much smaller pile of moving parts.
 
 The results are the opposite case, and they *are* stored. The asymmetry is the point: a dataset that
@@ -329,7 +331,7 @@ Details that matter:
   no longer moves.
 - **An hour of silence, not ten minutes.** A false positive kills a healthy training; a false
   negative costs an hour of GPU. A living run really does go quiet while it generates the dataset -
-  about 25 minutes at 200 000 images - and for the length of one epoch, so the threshold has to
+  30–45 minutes at 200 000 images - and for the length of one epoch, so the threshold has to
   clear both comfortably. The tight ceiling is the pod's own `timeout`, not this sweep.
 - **Whenever layer 3 or 4 has to act, layer 1 failed.** The sweep says so loudly - in the workflow
   summary and on Telegram - because a self-termination that quietly stopped working would otherwise

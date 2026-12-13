@@ -1,0 +1,48 @@
+{
+ "session": "session_20261009-204807-790_undenufe",
+ "info": {"app_build": "1201", "app_version": "1.0.1", "camera_lens": "ultraWide", "compute": "Core ML, all compute units", "confidence_threshold": 0.6, "deck": "german", "device": "iPhone18,2", "discipline": "Undenufe", "model_run": "20260917-0000-75d6401", "model_variant": "c", "platform": "iOS", "stability_frames": 3, "stability_rule": "majority", "started_at": "2026-10-09T18:48:07.794Z", "system": "27.0.1"},
+ "frames": 697,
+ "segments": [
+  {"first_frame": 0, "end_frame": 697, "laid": [
+   {"card": "bells_king", "frame": 70},
+   {"card": "acorns_king", "frame": 125},
+   {"card": "bells_6", "frame": 169},
+   {"card": "acorns_jack", "frame": 220},
+   {"card": "shields_queen", "frame": 290},
+   {"card": "acorns_8", "frame": 370},
+   {"card": "shields_7", "frame": 446},
+   {"card": "shields_6", "frame": 543}
+  ]}
+ ],
+ "pile_events": [
+  {"kind": "laid", "card": "bells_king", "frame": 70, "t_s": 2.31, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_king", "frame": 125, "t_s": 4.15, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_6", "frame": 169, "t_s": 5.61, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_jack", "frame": 220, "t_s": 7.31, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_queen", "frame": 290, "t_s": 9.65, "certainty": "sure"},
+  {"kind": "other", "card": "shields_queen", "frame": 313, "t_s": 10.41, "certainty": "sure", "note": "Between f306 and f312 the player's finger pushes the already-laid Schilten Ober fully onto the pile, partly covering it."},
+  {"kind": "laid", "card": "acorns_8", "frame": 370, "t_s": 12.31, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_7", "frame": 446, "t_s": 14.85, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_6", "frame": 543, "t_s": 18.08, "certainty": "sure"},
+  {"kind": "other", "card": null, "frame": 606, "t_s": 20.18, "certainty": "likely", "note": "The camera is lifted and panned away with strong motion blur, and the pile leaves the view by about f613-616."}
+ ],
+ "off_pile_cards": [
+  {"card": "bells_king", "t0_s": 1.81, "t1_s": 2.28, "where": "hand_of_layer"},
+  {"card": "acorns_king", "t0_s": 3.74, "t1_s": 4.11, "where": "hand_of_layer"},
+  {"card": "bells_6", "t0_s": 4.04, "t1_s": 4.15, "where": "hand_of_layer"},
+  {"card": "bells_6", "t0_s": 5.21, "t1_s": 5.58, "where": "hand_of_layer"},
+  {"card": "acorns_jack", "t0_s": 6.85, "t1_s": 7.28, "where": "hand_of_layer"},
+  {"card": "shields_queen", "t0_s": 9.18, "t1_s": 9.58, "where": "in_flight"},
+  {"card": "acorns_8", "t0_s": 9.54, "t1_s": 9.71, "where": "hand_of_layer"},
+  {"card": "shields_queen", "t0_s": 10.18, "t1_s": 10.38, "where": "other"},
+  {"card": "acorns_8", "t0_s": 12.12, "t1_s": 12.25, "where": "in_flight"},
+  {"card": "shields_7", "t0_s": 14.58, "t1_s": 14.78, "where": "in_flight"},
+  {"card": "shields_6", "t0_s": 17.91, "t1_s": 18.01, "where": "in_flight"},
+  {"card": null, "t0_s": 20.18, "t1_s": 20.45, "where": "edge_of_frame", "note": "The whole pile is motion-blurred while the camera pans away."}
+ ],
+ "conditions": [
+  {"t0_s": 0, "t1_s": 1.85, "glare": "none", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": true, "lighting": "Warm indoor lamp light; frame 0 is dark while the camera starts"},
+  {"t0_s": 1.85, "t1_s": 20.15, "glare": "slight", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": true, "lighting": "Warm overhead lamp light, even on the cards; a specular sheen on the varnished table right of the pile"},
+  {"t0_s": 20.15, "t1_s": 23.18, "glare": "none", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "Motion-blurred table, then dark (phone covered or lying face down)"}
+ ]
+}

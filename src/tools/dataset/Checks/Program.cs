@@ -1,5 +1,6 @@
 using System.Numerics;
 using JassCardEye.Dataset.Cards;
+using JassCardEye.Dataset.Generation;
 using JassCardEye.Dataset.Viewer.Predict;
 using JassCardEye.Dataset.Viewer.Sessions;
 
@@ -209,4 +210,101 @@ Check(ProposalRules.Compare(placed, [.. placed.Skip(1), .. placed.Take(1)]) == C
 Check(ProposalRules.Compare(placed, [placed[0] + new Vector2(2, 0), placed[1], placed[2], placed[3]]) == CornerChange.Moved,
     "one corner dragged two pixels is a moved box, which is the one that says B₁ was wrong");
 
-Console.WriteLine("Session analysis and label proposal checks passed.");
+foreach (var deck in new[] { Deck.French, Deck.German })
+{
+    var scan = ScanPaperWhite.Of(deck);
+    var neutral = scan.ToCameraNeutral();
+    Check(Math.Abs(scan.BlueToRed * neutral.Blue / neutral.Red - LightColour.CameraNeutralBlueToRed) < 1e-4f
+          && Math.Abs(scan.GreenToRed * neutral.Green / neutral.Red - LightColour.CameraNeutralGreenToRed) < 1e-4f
+          && Math.Abs(neutral.Luma - 1f) < 1e-4f,
+        $"the {deck} scans are brought to the camera's neutral paper at the same brightness");
+    foreach (float paper in new[] { 0.74f, 0.965f, 1.25f })
+    {
+        var colour = new LightColour(paper);
+        var light = colour.Gains;
+        float blueToRed = scan.BlueToRed * neutral.Blue * light.Blue / (neutral.Red * light.Red);
+        float greenToRed = scan.GreenToRed * neutral.Green * light.Green / (neutral.Red * light.Red);
+        Check(Math.Abs(blueToRed - paper) < 1e-4f && Math.Abs(greenToRed - colour.PaperGreenToRed) < 1e-4f
+              && Math.Abs(light.Luma - 1f) < 1e-4f,
+            $"{deck} paper under light {paper:0.000} comes out at that blue-to-red, the light keeping the brightness");
+    }
+}
+var cameraNeutral = new LightColour(LightColour.CameraNeutralBlueToRed).Gains;
+Check(Math.Abs(cameraNeutral.Red - 1f) < 1e-5f && Math.Abs(cameraNeutral.Green - 1f) < 1e-5f
+      && Math.Abs(cameraNeutral.Blue - 1f) < 1e-5f,
+    "under the light the camera balances fully, the table keeps the colours it was generated in");
+var warmLight = new LightColour(0.88f);
+var warmGlare = warmLight.GlareColour(245f);
+Check(warmGlare.Red == 245 && warmGlare.Blue < warmGlare.Green && warmGlare.Green < warmGlare.Red
+      && (float)warmGlare.Blue / warmGlare.Red < warmLight.PaperBlueToRed,
+    "under a warm light the lamp's reflection is warmer still than the paper, its brightest channel at the level drawn");
+var coolGlare = new LightColour(1.1f).GlareColour(240f);
+Check(coolGlare.Blue == 240 && coolGlare.Red < 240, "under a cool light blue is the brightest channel of the reflection");
+
+var straightDown = LampReflection.MirrorPoint(new Vector3(0f, 0f, 3f), new Vector2(2f, 0f), 9f, 0f);
+Check(Vector2.Distance(straightDown, new Vector2(0.5f, 0f)) < 1e-5f,
+    "the reflection of a lamp lies where the angles to camera and lamp are equal");
+var tilted = LampReflection.MirrorPoint(new Vector3(-1.5f, 0.8f, 2.5f), new Vector2(1.2f, -0.6f), 6f, 0.1f);
+float cameraSide = Vector2.Distance(tilted, new Vector2(-1.5f, 0.8f)) / (2.5f - 0.1f);
+float lampSide = Vector2.Distance(tilted, new Vector2(1.2f, -0.6f)) / (6f - 0.1f);
+Check(Math.Abs(cameraSide - lampSide) < 1e-4f, "on a card lifted off the table the law of reflection holds too");
+Check(Math.Abs(LampReflection.Profile(0.5f) - 0.5f) < 1e-4f
+      && LampReflection.Profile(0f) == 1f,
+    "the glare falls to half its peak at half its width");
+
+var pileTop = new CardPlacement(Card.Parse("bells_9"), Vector2.Zero, 0f);
+static Func<Vector2, float> Disc(Vector2 centre, float radius, float strength = 0.95f) =>
+    point => Vector2.Distance(point, centre) <= radius ? strength : 0f;
+static Vector2 OnCard(float u, float v) => new((u - 0.5f) * CardGeometry.WorldWidth, (0.5f - v) * CardGeometry.WorldHeight);
+(float U, float V)[] pipsOfANine =
+    [(0.27f, 0.13f), (0.73f, 0.13f), (0.27f, 0.38f), (0.73f, 0.38f), (0.5f, 0.5f),
+     (0.27f, 0.62f), (0.73f, 0.62f), (0.27f, 0.87f), (0.73f, 0.87f)];
+var nine = PrintMap.Of((u, v) => pipsOfANine.Any(p => MathF.Abs(u - p.U) <= 0.1f && MathF.Abs(v - p.V) <= 0.065f) ? 0.5f : 0f);
+GlareJudgement JudgeOn(string card, Func<Vector2, float> alpha) =>
+    GlareLabelRule.Judge(new(Card.Parse(card), Vector2.Zero, 0f), alpha,
+        GlareLabelRule.ValueRestsOnPipCount(Card.Parse(card)) ? nine : null);
+
+var far = JudgeOn("bells_9", Disc(new Vector2(3f, 3f), 0.3f));
+Check(far.Verdict == GlareVerdict.Readable && !far.Touches, "a reflection beside the card leaves it a card");
+var centrePipGone = JudgeOn("bells_9", Disc(Vector2.Zero, 0.08f));
+Check(centrePipGone.Verdict == GlareVerdict.Unreadable && Math.Abs(centrePipGone.WashedPips!.Value - 1f) < 1e-4f,
+    "a nine whose middle pip is washed out is no card: it could pass for an eight, or with more gone for a six");
+Check(JudgeOn("bells_9", Disc(OnCard(0.5f, 0.25f), 0.11f)).Verdict == GlareVerdict.Readable,
+    "a glare as large as a pip that lands between the pips leaves a nine a nine");
+Check(JudgeOn("bells_9", Disc(Vector2.Zero, 0.6f, 0.75f)).Verdict == GlareVerdict.Readable,
+    "pips that keep a quarter of their contrast are still pips, however much of the card the glare covers");
+Check(JudgeOn("bells_9", point => point.X < 0f && point.X > -0.07f && MathF.Abs(point.Y) < 0.08f ? 0.95f : 0f).Verdict
+      == GlareVerdict.Borderline,
+    "half a pip washed out on a nine is the borderline band, drawn again rather than labelled either way");
+var nineWashedWide = JudgeOn("bells_9", Disc(Vector2.Zero, 0.242f));
+Check(nineWashedWide.Verdict == GlareVerdict.Unreadable
+      && Math.Abs(nineWashedWide.WashedFaceShare - GlareLabelRule.UnreadableFaceShare) < GlareLabelRule.FaceBand,
+    "a nine clearly short of pips is no card, even while the washed share of its face sits in that limit's band");
+Check(JudgeOn("bells_6", Disc(Vector2.Zero, 0.08f)).Verdict == GlareVerdict.Readable,
+    "the same glare leaves a six a six - glare takes pips away, it never adds one");
+Check(JudgeOn("shields_7", Disc(Vector2.Zero, 0.15f)).Verdict == GlareVerdict.Readable
+      && JudgeOn("acorns_8", Disc(Vector2.Zero, 0.15f)).Verdict == GlareVerdict.Readable
+      && JudgeOn("clubs_10", Disc(Vector2.Zero, 0.15f)).Verdict == GlareVerdict.Readable,
+    "a seven, an eight or a French ten with washed pips keeps its label while its corner index reads");
+static Func<Vector2, float> Corners(int washed, float strength = 0.95f) => point =>
+{
+    int corner = point.Y > 0 ? (point.X < 0 ? 0 : 1) : (point.X > 0 ? 2 : 3);
+    bool inCorner = Math.Abs(point.X) > 0.16f && Math.Abs(point.Y) > 0.33f;
+    return inCorner && corner < washed ? strength : 0f;
+};
+Check(JudgeOn("roses_king", Corners(4)).Verdict == GlareVerdict.Unreadable,
+    "all four corner indices washed out: no card");
+Check(JudgeOn("roses_king", Corners(3)).Verdict == GlareVerdict.Readable,
+    "one corner index still readable is enough");
+Check(JudgeOn("roses_king", Disc(Vector2.Zero, 0.6f)).Verdict == GlareVerdict.Unreadable,
+    "a face washed out wholesale: no card, whatever the rank");
+var faceGoneCornerInBand = JudgeOn("roses_king", point => Corners(1)(point) > 0f ? 0.86f : 0.95f);
+Check(faceGoneCornerInBand.Verdict == GlareVerdict.Unreadable
+      && Math.Abs(faceGoneCornerInBand.LeastWashedCorner - GlareLabelRule.WashedAlpha) < GlareLabelRule.CornerBand,
+    "a face washed out wholesale is no card, even while its least washed corner sits in that limit's band");
+Check(GlareLabelRule.Judge(new Scene(
+        [pileTop], new CameraPose(new Vector3(0f, 0f, 3f), Vector3.Zero, 50f), 1f,
+        new SceneLight(Vector2.Zero, 2f, 0.6f, 0.4f), new(null, 1), 640, Deck.German), _ => nine) is null,
+    "a scene without the lamp's reflection is not judged at all");
+
+Console.WriteLine("Session analysis, label proposal and generator look checks passed.");

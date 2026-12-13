@@ -1,0 +1,62 @@
+{
+ "session": "session_20261009-205651-913_schilten",
+ "info": {"app_build": "1201", "app_version": "1.0.1", "camera_lens": "ultraWide", "compute": "Core ML, all compute units", "confidence_threshold": 0.6, "deck": "german", "device": "iPhone18,2", "discipline": "Schilten", "model_run": "20260917-0000-75d6401", "model_variant": "c", "platform": "iOS", "stability_frames": 3, "stability_rule": "majority", "started_at": "2026-10-09T18:56:51.920Z", "system": "27.0.1"},
+ "frames": 972,
+ "segments": [
+  {"first_frame": 0, "end_frame": 972, "laid": [
+   {"card": "bells_king", "frame": 49},
+   {"card": "bells_jack", "frame": 125},
+   {"card": "bells_8", "frame": 178},
+   {"card": "bells_queen", "frame": 230},
+   {"card": "shields_queen", "frame": 276},
+   {"card": "acorns_ace", "frame": 321},
+   {"card": "acorns_queen", "frame": 376},
+   {"card": "acorns_10", "frame": 423},
+   {"card": "acorns_6", "frame": 475},
+   {"card": "acorns_king", "frame": 522},
+   {"card": "roses_6", "frame": 565},
+   {"card": "acorns_8", "frame": 617},
+   {"card": "shields_king", "frame": 660},
+   {"card": "bells_ace", "frame": 713},
+   {"card": "acorns_7", "frame": 790},
+   {"card": "roses_7", "frame": 854}
+  ]}
+ ],
+ "pile_events": [
+  {"kind": "laid", "card": "bells_king", "frame": 49, "t_s": 1.6, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_jack", "frame": 125, "t_s": 4.14, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_8", "frame": 178, "t_s": 5.91, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_queen", "frame": 230, "t_s": 7.64, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_queen", "frame": 276, "t_s": 9.18, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_ace", "frame": 321, "t_s": 10.68, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_queen", "frame": 376, "t_s": 12.52, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_10", "frame": 423, "t_s": 14.08, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_6", "frame": 475, "t_s": 15.81, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_king", "frame": 522, "t_s": 17.38, "certainty": "sure"},
+  {"kind": "laid", "card": "roses_6", "frame": 565, "t_s": 18.81, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_8", "frame": 617, "t_s": 20.55, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_king", "frame": 660, "t_s": 21.98, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_ace", "frame": 713, "t_s": 23.75, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_7", "frame": 790, "t_s": 26.31, "certainty": "sure"},
+  {"kind": "laid", "card": "roses_7", "frame": 854, "t_s": 28.45, "certainty": "sure"},
+  {"kind": "other", "card": null, "frame": 898, "t_s": 29.91, "certainty": "sure", "note": "The phone is lifted (strong camera motion)."}
+ ],
+ "off_pile_cards": [
+  {"card": "bells_king", "t0_s": 1.27, "t1_s": 1.54, "where": "hand_of_layer"},
+  {"card": "bells_jack", "t0_s": 2.54, "t1_s": 3.98, "where": "hand_of_layer"},
+  {"card": "bells_8", "t0_s": 4.84, "t1_s": 5.71, "where": "hand_of_layer"},
+  {"card": "bells_queen", "t0_s": 7.38, "t1_s": 7.45, "where": "hand_of_layer"},
+  {"card": "shields_queen", "t0_s": 8.81, "t1_s": 8.81, "where": "hand_of_layer"},
+  {"card": "acorns_ace", "t0_s": 10.38, "t1_s": 10.41, "where": "hand_of_layer"},
+  {"card": null, "t0_s": 4.01, "t1_s": 28.41, "where": "in_flight", "note": "Each card is in flight for 2-5 frames as it is dropped (f121-124, 174-177, 228-229, 267-270, 317-319, 368-371, 468-470, 518-520, 562-564, 611-615, 657-659, 709-712, 786-789, 851-853)."}
+ ],
+ "conditions": [
+  {"t0_s": 0, "t1_s": 1.55, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": true, "lighting": "Warm lamp from above. f0 is dark while exposure adjusts."},
+  {"t0_s": 1.55, "t1_s": 5.9, "glare": "slight", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": true, "lighting": "Warm lamp from above, glossy table reflection right of the pile"},
+  {"t0_s": 5.9, "t1_s": 7.6, "glare": "slight", "glare_on_cards": true, "camera_motion": "steady", "hands_in_view": true, "lighting": "Warm lamp from above"},
+  {"t0_s": 7.6, "t1_s": 12.35, "glare": "slight", "glare_on_cards": true, "camera_motion": "steady", "hands_in_view": true, "lighting": "Warm lamp from above"},
+  {"t0_s": 12.35, "t1_s": 14, "glare": "slight", "glare_on_cards": true, "camera_motion": "steady", "hands_in_view": true, "lighting": "Warm lamp from above"},
+  {"t0_s": 14, "t1_s": 29.9, "glare": "slight", "glare_on_cards": true, "camera_motion": "steady", "hands_in_view": true, "lighting": "Warm lamp from above, a soft shadow at the lower left of the pile in later frames"},
+  {"t0_s": 29.9, "t1_s": 32.35, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "Warm lamp from above"}
+ ]
+}

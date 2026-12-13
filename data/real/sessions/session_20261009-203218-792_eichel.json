@@ -1,0 +1,75 @@
+{
+ "session": "session_20261009-203218-792_eichel",
+ "info": {"app_build": "1201", "app_version": "1.0.1", "camera_lens": "ultraWide", "compute": "Core ML, all compute units", "confidence_threshold": 0.6, "deck": "german", "device": "iPhone18,2", "discipline": "Eichel", "model_run": "20260917-0000-75d6401", "model_variant": "c", "platform": "iOS", "stability_frames": 4, "stability_rule": "majority", "started_at": "2026-10-09T18:32:18.802Z", "system": "27.0.1"},
+ "frames": 2478,
+ "segments": [
+  {"first_frame": 0, "end_frame": 208, "laid": [
+   {"card": "bells_9", "frame": 69},
+   {"card": "shields_7", "frame": 110},
+   {"card": "shields_6", "frame": 153}
+  ]},
+  {"first_frame": 208, "end_frame": 2478, "laid": [
+   {"card": "shields_6", "frame": 555},
+   {"card": "shields_7", "frame": 584},
+   {"card": "bells_9", "frame": 607},
+   {"card": "shields_king", "frame": 630},
+   {"card": "acorns_10", "frame": 652},
+   {"card": "bells_6", "frame": 674},
+   {"card": "bells_7", "frame": 697},
+   {"card": "bells_jack", "frame": 720},
+   {"card": "roses_king", "frame": 744},
+   {"card": "shields_9", "frame": 770},
+   {"card": "shields_8", "frame": 797},
+   {"card": "shields_queen", "frame": 822}
+  ]}
+ ],
+ "pile_events": [
+  {"kind": "laid", "card": "bells_9", "frame": 69, "t_s": 2.28, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_7", "frame": 110, "t_s": 3.65, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_6", "frame": 153, "t_s": 5.08, "certainty": "sure"},
+  {"kind": "pile_cleared", "card": null, "frame": 208, "t_s": 6.92, "certainty": "sure", "note": "The second player's right hand touches the trick from about f180, lifts and turns it f203-215 and carries it out of the square by about f240."},
+  {"kind": "laid", "card": "shields_6", "frame": 555, "t_s": 18.48, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_7", "frame": 584, "t_s": 19.45, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_9", "frame": 607, "t_s": 20.22, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_king", "frame": 630, "t_s": 20.98, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_10", "frame": 652, "t_s": 21.72, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_6", "frame": 674, "t_s": 22.45, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_7", "frame": 697, "t_s": 23.21, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_jack", "frame": 720, "t_s": 23.98, "certainty": "sure"},
+  {"kind": "laid", "card": "roses_king", "frame": 744, "t_s": 24.78, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_9", "frame": 770, "t_s": 25.65, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_8", "frame": 797, "t_s": 26.55, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_queen", "frame": 822, "t_s": 27.38, "certainty": "sure"},
+  {"kind": "other", "card": null, "frame": 864, "t_s": 28.78, "certainty": "sure", "note": "The phone is moved away from the pile (motion blur f864-900; the pile is still on the paper towel at f865-877 as the view sweeps past)."},
+  {"kind": "laid", "card": "shields_queen", "frame": 1074, "t_s": 35.78, "certainty": "likely"},
+  {"kind": "other", "card": null, "frame": 1141, "t_s": 38.01, "certainty": "sure", "note": "From about here to the end (f2477, 82.5 s) the frames are dark or black: phone covered or face down."}
+ ],
+ "off_pile_cards": [
+  {"card": "bells_9", "t0_s": 0.5, "t1_s": 2.2, "where": "hand_of_layer"},
+  {"card": "shields_7", "t0_s": 1.8, "t1_s": 3.5, "where": "hand_of_layer"},
+  {"card": "shields_6", "t0_s": 3.5, "t1_s": 4.65, "where": "hand_of_layer"},
+  {"card": "shields_king", "t0_s": 4.5, "t1_s": 5, "where": "hand_of_layer"},
+  {"card": null, "t0_s": 5.8, "t1_s": 11, "where": "other_player_hand", "note": "The top-left player's fan of hand cards (KOENIG and others) at the top of the frame."},
+  {"card": "shields_7", "t0_s": 6.7, "t1_s": 10, "where": "other_player_hand"},
+  {"card": null, "t0_s": 10, "t1_s": 11.3, "where": "other_player_hand", "note": "The gathered cards handed between the two players' hands in the upper middle of the square (f300-340; shields_6 with its 6 index and a KOENIG visible at f318)."},
+  {"card": null, "t0_s": 16.1, "t1_s": 17.1, "where": "other", "note": "An object carried across the view while the paper towel is placed (f487-511); possibly cards."},
+  {"card": null, "t0_s": 18.2, "t1_s": 28.7, "where": "hand_of_layer", "note": "The layer's stack at the left frame edge; each next card shows before it is laid."},
+  {"card": "bells_6", "t0_s": 22.25, "t1_s": 22.42, "where": "in_flight"},
+  {"card": "shields_8", "t0_s": 26.05, "t1_s": 26.5, "where": "edge_of_frame"},
+  {"card": null, "t0_s": 28.8, "t1_s": 29.1, "where": "edge_of_frame", "note": "A French deck card stack (diamonds court card on top, rubber band) at the top frame edge as the phone sweeps over the table (f865-873)."},
+  {"card": "shields_queen", "t0_s": 35.65, "t1_s": 35.75, "where": "in_flight"}
+ ],
+ "conditions": [
+  {"t0_s": 0, "t1_s": 1.9, "glare": "slight", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": true, "lighting": "warm overhead lamp; f0 dark (exposure start)"},
+  {"t0_s": 1.9, "t1_s": 3.5, "glare": "strong", "glare_on_cards": true, "camera_motion": "strong", "hands_in_view": true, "lighting": "warm overhead lamp; oblique ultra-wide view; lamp mirror reflection in the middle of the square on glossy wood"},
+  {"t0_s": 3.5, "t1_s": 5.65, "glare": "strong", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": true, "lighting": "same"},
+  {"t0_s": 5.65, "t1_s": 8.5, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": true, "lighting": "same; the reflection hot spot is on the table, now left of and below the cards"},
+  {"t0_s": 8.5, "t1_s": 14.2, "glare": "strong", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": true, "lighting": "big lamp reflection on the empty varnished table in the image centre"},
+  {"t0_s": 14.2, "t1_s": 15.6, "glare": "none", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "black (lens covered / phone turned)"},
+  {"t0_s": 15.6, "t1_s": 18.4, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": true, "lighting": "overhead lamp"},
+  {"t0_s": 18.4, "t1_s": 29, "glare": "slight", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": true, "lighting": "overhead lamp, more top-down view, matte paper towel under the pile"},
+  {"t0_s": 29, "t1_s": 35.7, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "overhead lamp, bare wood with green towel"},
+  {"t0_s": 35.7, "t1_s": 37.1, "glare": "slight", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": false, "lighting": "same"},
+  {"t0_s": 37.1, "t1_s": 82.5, "glare": "none", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "dark from ~38 s to the end (phone face down / covered)"}
+ ]
+}

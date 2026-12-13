@@ -7,8 +7,9 @@ namespace JassCardEye.Dataset.Generation;
 /// <summary>
 /// Renders a <see cref="Scene"/> to a square image: background, underlying cards with soft contact
 /// shadows, then the topmost card – each warped in perspective –, an optional motion-blurred card
-/// flying over the scene, table-bound lighting and a camera vignette. Returns the image together
-/// with the projected corners of the topmost card.
+/// flying over the scene, table-bound lighting, exposure and light colour, the lamp's reflection on
+/// the cards and a varnished table, and a camera vignette. Returns the image together with the
+/// projected corners of the topmost card.
 /// </summary>
 public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgrounds)
 {
@@ -41,6 +42,8 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
         using var paint = new SKPaint { IsAntialias = true };
 
         Vector2[] topCorners = [];
+        using var restingFaces = new SKPath();
+        var airborne = new List<AirborneCard>();
         for (int i = 0; i < scene.Cards.Count; i++)
         {
             var placement = scene.Cards[i];
@@ -50,6 +53,13 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
 
             bool isTop = i == scene.Cards.Count - 1;
             bool smear = isTop && scene.TopCardMotion != Vector2.Zero;
+            if (scene.Glare is not null)
+            {
+                if (smear && scene.TopCardMotion.Length() >= RestingMotionLimit)
+                    airborne.Add(new AirborneCard(image, src, dst, scene.TopCardMotion));
+                else
+                    restingFaces.AddPoly(ToPoints(CardGeometry.ProjectOutline(placement, camera)), close: true);
+            }
 
             // A slightly blurred card is still lying on the pile and keeps its contact shadow; a
             // strongly smeared one is in the air, where a contact shadow would be wrong. A squared
@@ -95,8 +105,9 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
         if (scene.Flying is { } flying)
         {
             var image = _cards.Load(flying.Placement.Card);
-            DrawCardSmear(canvas, image, SourceCorners(image),
-                CardGeometry.ProjectCorners(flying.Placement, camera), flying.Motion, size);
+            var flyingCorners = CardGeometry.ProjectCorners(flying.Placement, camera);
+            DrawCardSmear(canvas, image, SourceCorners(image), flyingCorners, flying.Motion, size);
+            airborne.Add(new AirborneCard(image, SourceCorners(image), flyingCorners, flying.Motion));
         }
 
         // 4. Lighting on the table plane (falloff + subtle sheen), projected in perspective.
@@ -104,11 +115,14 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
 
         using var composed = sceneSurface.Snapshot();
 
-        // 5. Global exposure, then camera vignette.
+        // 5. Global exposure and light colour, the reflection of the lamp, then camera vignette.
         using var finalSurface = SKSurface.Create(info);
         var finalCanvas = finalSurface.Canvas;
-        using (var exposurePaint = new SKPaint { ColorFilter = ExposureFilter(scene.Exposure) })
+        var gains = scene.Colour?.Gains ?? ChannelGains.Neutral;
+        using (var exposurePaint = new SKPaint { ColorFilter = ExposureFilter(scene.Exposure, gains) })
             finalCanvas.DrawImage(composed, 0, 0, Sampling, exposurePaint);
+        if (scene.Glare is { } glare)
+            DrawLampGlare(finalCanvas, scene, glare, camera, size, restingFaces, airborne);
         DrawVignette(finalCanvas, size);
 
         return new RenderResult(finalSurface.Snapshot(), topCorners, scene);
@@ -141,6 +155,73 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
         }
     }
 
+    private readonly record struct AirborneCard(SKImage Image, Vector2[] Source, Vector2[] Destination, Vector2 Motion);
+
+    private const int GlareStops = 48;
+
+    private static void DrawLampGlare(SKCanvas canvas, Scene scene, LampGlare glare, PinholeCamera camera, int size,
+        SKPath restingFaces, IReadOnlyList<AirborneCard> airborne)
+    {
+        byte level = (byte)Math.Clamp(MathF.Round(glare.BrightestChannel), 0f, 255f);
+        var colour = scene.Colour?.GlareColour(glare.BrightestChannel) ?? (level, level, level);
+
+        canvas.SaveLayer();
+        if (scene.Background.IsVarnishedWood)
+        {
+            var sheen = LampReflection.OnTable(scene.Camera, scene.Light.GroundCenter, glare);
+            var (table, tableBounds) = PlaneProjection.ForCamera(camera, size);
+            canvas.Save();
+            canvas.ClipPath(restingFaces, SKClipOperation.Difference, antialias: true);
+            canvas.SetMatrix(table);
+            DrawSpot(canvas, sheen, colour, distance => LampReflection.SheenAlpha(glare, distance),
+                LampReflection.SheenReachInWidths, tableBounds);
+            canvas.Restore();
+        }
+
+        if (!restingFaces.IsEmpty)
+        {
+            float height = scene.TopCard.Height;
+            var spot = LampReflection.OnCards(scene.Camera, scene.Light.GroundCenter, glare, height);
+            var (faces, faceBounds) = PlaneProjection.ForCamera(camera, size, planeHeight: height);
+            canvas.Save();
+            canvas.ClipPath(restingFaces, SKClipOperation.Intersect, antialias: true);
+            canvas.SetMatrix(faces);
+            DrawSpot(canvas, spot, colour, distance => LampReflection.CardAlpha(glare, distance),
+                LampReflection.CardReach(glare), faceBounds);
+            canvas.Restore();
+        }
+
+        foreach (var card in airborne)
+            DrawCardSmear(canvas, card.Image, card.Source, card.Destination, card.Motion, size, SKBlendMode.DstOut);
+        canvas.Restore();
+    }
+
+    private static void DrawSpot(SKCanvas canvas, GlareSpot spot, (byte Red, byte Green, byte Blue) colour,
+        Func<float, float> alpha, float reach, SKRect worldBounds)
+    {
+        var colours = new SKColor[GlareStops];
+        var positions = new float[GlareStops];
+        for (int i = 0; i < GlareStops; i++)
+        {
+            float position = (float)i / (GlareStops - 1);
+            position *= position;
+            float strength = i == GlareStops - 1 ? 0f : Math.Clamp(alpha(position * reach), 0f, 1f);
+            colours[i] = new SKColor(colour.Red, colour.Green, colour.Blue, (byte)MathF.Round(strength * 255f));
+            positions[i] = position;
+        }
+
+        var spotToWorld = new SKMatrix(
+            spot.Along.X * spot.AlongWidth, -spot.Along.Y * spot.AcrossWidth, spot.Centre.X,
+            spot.Along.Y * spot.AlongWidth, spot.Along.X * spot.AcrossWidth, spot.Centre.Y,
+            0f, 0f, 1f);
+        using var shader = SKShader.CreateRadialGradient(
+            new SKPoint(0f, 0f), reach, colours, positions, SKShaderTileMode.Clamp, spotToWorld);
+        using var paint = new SKPaint { Shader = shader, IsDither = true };
+        canvas.DrawRect(worldBounds, paint);
+    }
+
+    private static SKPoint[] ToPoints(Vector2[] points) => points.Select(p => new SKPoint(p.X, p.Y)).ToArray();
+
     private static Vector2[] SourceCorners(SKImage image) =>
     [
         new(0, 0),
@@ -167,7 +248,7 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
     /// video frame. <paramref name="motion"/> is a multiple of the card's own projected height.
     /// </summary>
     private static void DrawCardSmear(SKCanvas canvas, SKImage image, Vector2[] src, Vector2[] dst,
-        Vector2 motion, int size)
+        Vector2 motion, int size, SKBlendMode blend = SKBlendMode.SrcOver)
     {
         var motionPx = motion * CardGeometry.ProjectedHeight(dst);
 
@@ -199,7 +280,7 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
         int steps = Math.Clamp((int)MathF.Round(length), 6, 64);
         byte alpha = (byte)Math.Clamp(255f * (1f - MathF.Pow(0.03f, 1f / steps)), 6f, 255f);
 
-        using var paint = new SKPaint { Color = SKColors.White.WithAlpha(alpha) };
+        using var paint = new SKPaint { Color = SKColors.White.WithAlpha(alpha), BlendMode = blend };
         for (int k = 0; k < steps; k++)
         {
             float t = steps == 1 ? 0f : (float)k / (steps - 1) - 0.5f;
@@ -295,14 +376,14 @@ public sealed class SceneRenderer(CardImageSource cards, BackgroundSource backgr
         canvas.DrawRect(0, 0, size, size, paint);
     }
 
-    private static SKColorFilter ExposureFilter(float exposure)
+    private static SKColorFilter ExposureFilter(float exposure, ChannelGains gains)
     {
         float e = exposure;
         float[] matrix =
         [
-            e, 0, 0, 0, 0,
-            0, e, 0, 0, 0,
-            0, 0, e, 0, 0,
+            e * gains.Red, 0, 0, 0, 0,
+            0, e * gains.Green, 0, 0, 0,
+            0, 0, e * gains.Blue, 0, 0,
             0, 0, 0, 1, 0,
         ];
         return SKColorFilter.CreateColorMatrix(matrix);

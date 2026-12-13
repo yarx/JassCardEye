@@ -122,6 +122,46 @@ Runs of the box heads (`c`, `b1`) write publication-ready plots into their outpu
 The classifiers (`a`, `b2`) write only `results.csv` and their weights: Ultralytics 8.3.155 cannot
 plot classification training batches, so `train.py` turns plots off for them.
 
+## Counting the recorded sessions
+
+`evaluate_sessions.py` judges a model the way a counting app is judged: by what lands on the pile. It
+runs the model over every frame of the ten recorded test sessions, takes the top card as the apps do,
+counts it on a port of the app's pile with each session's own threshold and stability rule, and scores
+every counted card against the verified ground truth in `data/real/sessions` - false, premature, early,
+correct, and the laid cards it missed, false counts first. What each outcome means is in
+[data-pipeline.md, "The session test set"](../../context/architecture/data-pipeline.md#the-session-test-set).
+
+```bash
+src/training/.venv/bin/python src/training/evaluate_sessions.py output/training/c/weights/best.pt --device mps
+src/training/.venv/bin/python src/training/evaluate_sessions.py old/best.pt new/best.pt -v --json sessions.json
+src/training/.venv/bin/python src/training/evaluate_sessions.py best.pt --rule majority --frames 3
+```
+
+The videos are not in the repository. The YARX Dropbox holds one ZIP per session; unzip them into
+`output/sessions/`, where each becomes a folder `session_<time>_<discipline>/` with the `.mov`, `.csv`
+and `.json` the app wrote, or point `--videos` at the folders. The detections of a model are cached in
+`<videos>/_detections/`, keyed by the weights file's content and the device, so the first run of a
+model decodes and detects all 11 264 frames - about two minutes on an M4 Max with `--device mps` - and
+every later replay with another `--threshold`, `--rule` or `--frames` takes seconds. Ultralytics stops
+non-maximum suppression after a time limit and returns an empty frame when it is exceeded, which
+happens when other jobs share the GPU; the script lifts that limit.
+
+| Option | Default | |
+|---|---|---|
+| `weights` | required | one or more `best.pt`; each is scored in turn |
+| `--videos` | `output/sessions` | the folder holding the session folders |
+| `--truth` | `data/real/sessions` | the ground truth |
+| `--sessions` | all | only sessions whose name contains one of these |
+| `--threshold`, `--rule`, `--frames` | as recorded | instead of each session's own threshold, rule (`run`, `majority`) and number of frames |
+| `--device` | Ultralytics' choice | `cpu`, `mps` or a CUDA device |
+| `-v` | off | list every false, premature, early and missed card |
+| `--json` | none | write every number and every counted card there |
+
+The shipped model, run `20260917-0000-75d6401`, counts 172 correctly, 1 early, 9 prematurely and
+6 falsely and misses 21 of the 203 laid cards; with `--device mps` its detections match those the
+analysis of the sessions was made with on every frame. These sessions are what the generator's light
+colour and glare were measured on, so a gain on them has to be confirmed on new recordings.
+
 ## Exporting for the apps
 
 Both apps run the same weights: `export.py` turns one `best.pt` into Core ML for iOS and macOS and
@@ -216,6 +256,7 @@ first.
 | `fetch_run.py` | lists training runs in Azure, fetches one, and exports it with its provenance |
 | `notify.py` | the pipeline's Telegram messages |
 | `propose.py` | runs B₁ and B₂ for the Dataset Tool's label proposals |
+| `evaluate_sessions.py` | counts a model end to end on the recorded test sessions, false counts first |
 | `requirements.txt` | the training environment, `.venv` |
 | `requirements-export.txt` | the Core ML export environment, `.venv-export` |
 | `requirements-export-android.txt` | the LiteRT export environment, `.venv-export-android` |
