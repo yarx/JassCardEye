@@ -1,0 +1,58 @@
+{
+ "session": "session_20261009-204652-184_undenufe",
+ "info": {"app_build": "1201", "app_version": "1.0.1", "camera_lens": "ultraWide", "compute": "Core ML, all compute units", "confidence_threshold": 0.6, "deck": "german", "device": "iPhone18,2", "discipline": "Undenufe", "model_run": "20260917-0000-75d6401", "model_variant": "c", "platform": "iOS", "stability_frames": 3, "stability_rule": "majority", "started_at": "2026-10-09T18:46:52.188Z", "system": "27.0.1"},
+ "frames": 1809,
+ "segments": [
+  {"first_frame": 0, "end_frame": 1809, "laid": [
+   {"card": "shields_6", "frame": 28},
+   {"card": "shields_7", "frame": 406},
+   {"card": "acorns_8", "frame": 501},
+   {"card": "shields_queen", "frame": 784},
+   {"card": "acorns_jack", "frame": 840},
+   {"card": "bells_6", "frame": 885},
+   {"card": "acorns_king", "frame": 1071},
+   {"card": "bells_king", "frame": 1120}
+  ]}
+ ],
+ "pile_events": [
+  {"kind": "laid", "card": "shields_6", "frame": 28, "t_s": 0.9, "certainty": "sure"},
+  {"kind": "removed", "card": "shields_6", "frame": 280, "t_s": 9.31, "certainty": "sure", "note": "The hand covers the card from f279 and lifts it from about f282, then carries it to the bare wooden table."},
+  {"kind": "laid", "card": "shields_6", "frame": 325, "t_s": 10.79, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_7", "frame": 406, "t_s": 13.51, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_8", "frame": 501, "t_s": 16.91, "certainty": "sure"},
+  {"kind": "laid", "card": "shields_queen", "frame": 784, "t_s": 26.35, "certainty": "likely"},
+  {"kind": "laid", "card": "acorns_jack", "frame": 840, "t_s": 28.21, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_6", "frame": 885, "t_s": 29.71, "certainty": "sure"},
+  {"kind": "laid", "card": "acorns_king", "frame": 1071, "t_s": 35.91, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_king", "frame": 1120, "t_s": 37.54, "certainty": "sure"},
+  {"kind": "other", "card": null, "frame": 1781, "t_s": 59.58, "certainty": "likely", "note": "A hand reaches in from the right (about f1780), touches the pile from about f1783 and gathers or picks it up, until f1808, the end of the video."}
+ ],
+ "off_pile_cards": [
+  {"card": "shields_6", "t0_s": 0.7, "t1_s": 0.87, "where": "hand_of_layer"},
+  {"card": "shields_6", "t0_s": 9.25, "t1_s": 10.77, "where": "hand_of_layer"},
+  {"card": "shields_7", "t0_s": 13.34, "t1_s": 13.48, "where": "in_flight"},
+  {"card": "acorns_8", "t0_s": 16.78, "t1_s": 16.88, "where": "in_flight"},
+  {"card": "shields_queen", "t0_s": 26.15, "t1_s": 26.32, "where": "in_flight"},
+  {"card": "acorns_jack", "t0_s": 28.01, "t1_s": 28.14, "where": "in_flight"},
+  {"card": "bells_6", "t0_s": 29.58, "t1_s": 29.68, "where": "in_flight"},
+  {"card": "acorns_king", "t0_s": 35.78, "t1_s": 35.88, "where": "in_flight"},
+  {"card": "bells_king", "t0_s": 37.41, "t1_s": 37.52, "where": "in_flight"},
+  {"card": null, "t0_s": 59.55, "t1_s": 60.48, "where": "hand_of_layer", "note": "The whole pile is gathered by hand at the end."}
+ ],
+ "conditions": [
+  {"t0_s": 0, "t1_s": 1.2, "glare": "none", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": true, "lighting": "warm overhead lamp, first frames dark"},
+  {"t0_s": 1.2, "t1_s": 9.25, "glare": "slight", "glare_on_cards": true, "camera_motion": "strong", "hands_in_view": false, "lighting": "warm lamp, card looks pinkish-grey on the green towel"},
+  {"t0_s": 9.25, "t1_s": 10.79, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": true, "lighting": "warm lamp; bright reflection patch on the wooden table"},
+  {"t0_s": 10.79, "t1_s": 11.25, "glare": "slight", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": false, "lighting": "warm lamp, glossy wood with bright patches"},
+  {"t0_s": 11.25, "t1_s": 13.4, "glare": "strong", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": false, "lighting": "warm lamp"},
+  {"t0_s": 13.4, "t1_s": 16.78, "glare": "strong", "glare_on_cards": true, "camera_motion": "steady", "hands_in_view": false, "lighting": "warm lamp"},
+  {"t0_s": 16.78, "t1_s": 21.5, "glare": "slight", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": true, "lighting": "warm lamp, glare patch on the table above-left of the pile"},
+  {"t0_s": 21.5, "t1_s": 26.15, "glare": "none", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "warm lamp, table glare below the pile"},
+  {"t0_s": 26.15, "t1_s": 29.58, "glare": "slight", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": true, "lighting": "warm lamp"},
+  {"t0_s": 29.58, "t1_s": 35.78, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": true, "lighting": "warm lamp"},
+  {"t0_s": 35.78, "t1_s": 37.6, "glare": "slight", "glare_on_cards": true, "camera_motion": "some", "hands_in_view": true, "lighting": "warm lamp"},
+  {"t0_s": 37.6, "t1_s": 52.3, "glare": "slight", "glare_on_cards": false, "camera_motion": "steady", "hands_in_view": false, "lighting": "warm lamp, glare on the table below the pile"},
+  {"t0_s": 52.3, "t1_s": 59.5, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "warm lamp"},
+  {"t0_s": 59.5, "t1_s": 60.48, "glare": "none", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": true, "lighting": "warm lamp"}
+ ]
+}

@@ -37,10 +37,17 @@ public static class TableTexture
         };
     }
 
-    /// <summary>Flat preview: the tile repeated side by side (for viewing only).</summary>
-    public static SKImage RenderPreview(int size, int seed, int tilesAcross = 4)
+    public static TablePattern CreateWood(int seed)
     {
-        var pattern = Create(seed);
+        var rng = new Random(seed);
+        float rotation = (float)(rng.NextDouble() * 360.0);
+        return VarnishedWood(rng, rotation);
+    }
+
+    /// <summary>Flat preview: the tile repeated side by side (for viewing only).</summary>
+    public static SKImage RenderPreview(int size, int seed, int tilesAcross = 4, bool wood = false)
+    {
+        var pattern = wood ? CreateWood(seed) : Create(seed);
         try
         {
             var info = new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -137,6 +144,93 @@ public static class TableTexture
             }
         });
         return new TablePattern(tile, 0.45f + (float)rng.NextDouble() * 0.2f, rotation);
+    }
+
+    private const int WoodTileSize = 512;
+
+    private static TablePattern VarnishedWood(Random rng, float rotation)
+    {
+        float hue = 20f + (float)rng.NextDouble() * 20f;
+        float saturation = 35f + (float)rng.NextDouble() * 35f;
+        float value = 55f + (float)rng.NextDouble() * 30f;
+        int boards = rng.Next(2, 4);
+        float boardWidth = 1.2f + (float)rng.NextDouble() * 0.6f;
+        int grainLines = rng.Next(10, 26);
+        float grainContrast = 0.08f + (float)rng.NextDouble() * 0.14f;
+        float figure = 0.15f + (float)rng.NextDouble() * 0.35f;
+        float streaks = 0.06f + (float)rng.NextDouble() * 0.08f;
+        uint noiseSeed = (uint)rng.Next();
+        var tones = new float[boards];
+        var phases = new float[boards];
+        for (int b = 0; b < boards; b++)
+        {
+            tones[b] = 1f + ((float)rng.NextDouble() * 2f - 1f) * 0.07f;
+            phases[b] = (float)rng.NextDouble() * 64f;
+        }
+
+        var wood = SKColor.FromHsv(hue, saturation, value);
+        float boardPixels = (float)WoodTileSize / boards;
+        var pixels = new byte[WoodTileSize * WoodTileSize * 4];
+        for (int y = 0; y < WoodTileSize; y++)
+        {
+            int board = Math.Min(boards - 1, (int)(y / boardPixels));
+            float across = (y - board * boardPixels) / boardPixels;
+            float seam = across * boardPixels < 1.5f ? 0.6f : 1f;
+            uint boardSeed = noiseSeed + (uint)board * 0x27D4EB2Fu;
+            for (int x = 0; x < WoodTileSize; x++)
+            {
+                float along = (float)x / WoodTileSize + phases[board];
+                float drift = PeriodicNoise(along * 2f, across * 1.3f, 2, boardSeed) - 0.5f
+                              + 0.35f * (PeriodicNoise(along * 6f, across * 5f, 6, boardSeed ^ 0x165667B1u) - 0.5f);
+                float ring = (across + figure * drift) * grainLines;
+                float ringIndex = MathF.Floor(ring);
+                float inRing = ring - ringIndex;
+                float late = inRing * inRing * inRing * inRing;
+                float lineStrength = 0.35f + 0.65f * Lattice((int)ringIndex, board, 1 << 20, boardSeed ^ 0xC2B2AE35u);
+                float grain = 1f - grainContrast * lineStrength * late;
+                float fibre = 1f + streaks * (PeriodicNoise(along * 8f, across * 170f, 8, boardSeed ^ 0x9E3779B9u) - 0.5f)
+                                 + 1.4f * streaks * (PeriodicNoise(along * 3f, across * 36f, 3, boardSeed ^ 0x7FEB352Du) - 0.5f);
+                float tone = tones[board] * (1f + 0.12f * (PeriodicNoise(along * 1f, across * 0.8f, 1, boardSeed ^ 0x85EBCA6Bu) - 0.5f));
+                float shade = grain * fibre * tone * seam;
+                int i = (y * WoodTileSize + x) * 4;
+                pixels[i] = Channel(wood.Red, shade, 0.85f);
+                pixels[i + 1] = Channel(wood.Green, shade, 1f);
+                pixels[i + 2] = Channel(wood.Blue, shade, 1.2f);
+                pixels[i + 3] = 255;
+            }
+        }
+
+        var info = new SKImageInfo(WoodTileSize, WoodTileSize, SKColorType.Rgba8888, SKAlphaType.Premul);
+        var tile = SKImage.FromPixelCopy(info, pixels);
+        return new TablePattern(tile, boards * boardWidth, rotation);
+    }
+
+    private static byte Channel(byte channel, float shade, float darkening)
+    {
+        float darker = 1f - (1f - shade) * darkening;
+        return (byte)Math.Clamp(channel * darker, 0f, 255f);
+    }
+
+    private static float PeriodicNoise(float x, float y, int period, uint seed)
+    {
+        float fx = MathF.Floor(x), fy = MathF.Floor(y);
+        int ix = (int)fx, iy = (int)fy;
+        float tx = Smooth(x - fx), ty = Smooth(y - fy);
+        float a = Lattice(ix, iy, period, seed), b = Lattice(ix + 1, iy, period, seed);
+        float c = Lattice(ix, iy + 1, period, seed), d = Lattice(ix + 1, iy + 1, period, seed);
+        return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
+    }
+
+    private static float Smooth(float t) => t * t * (3f - 2f * t);
+
+    private static float Lattice(int x, int y, int period, uint seed)
+    {
+        uint wrapped = (uint)(((x % period) + period) % period);
+        uint h = wrapped * 0x8DA6B343u ^ (uint)y * 0xD8163841u ^ seed * 0xCB1AB31Fu;
+        h ^= h >> 13;
+        h *= 0x5BD1E995u;
+        h ^= h >> 15;
+        return (h & 0xFFFFFF) / 16777216f;
     }
 
     // --- Building blocks ---

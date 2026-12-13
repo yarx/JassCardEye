@@ -14,10 +14,10 @@ All code lives under `src/`; data, documentation and infrastructure stay at the 
 | `src/tools/dataset/` | .NET 10 solution that makes and inspects the training data (see below). |
 | `src/training/` | Training (`train.py`), fetching a finished run (`fetch_run.py`), export for both apps (`export.py`). |
 | `src/scripts/` | What the training pod and the release workflow run, e.g. `run_training.sh`, `release_ios.sh`, `release_android.sh`. |
-| `src/tools/` | Checks and generators around the rest: `check_scoring.swift`, `check_pile.swift`, `check_run_plan.py`, `check_dataset.py`, `compare_capture.py`, the icon and sound makers. |
+| `src/tools/` | Checks, measures and generators around the rest: `check_scoring.swift`, `check_pile.swift`, `check_run_plan.py`, `check_dataset.py`, `test_evaluate_sessions.py`, `compare_capture.py`, `measure_card_white.py`, the icon and sound makers. |
 | `src/app/ios/`, `src/app/android/` | The two counting apps. |
 | `src/web/` | The project website, https://jasscardeye.yarx.ch. |
-| `data/` | The source of truth for data: card scans (`cards/`), real photos without a card (`negatives/`), the real validation set (`real/val/`). |
+| `data/` | The source of truth for data: card scans (`cards/`), real photos without a card (`negatives/`), the real validation set (`real/val/`), the ground truth of the recorded test sessions (`real/sessions/`). |
 | `docker/` | The container the training pod runs. |
 | `.github/workflows/` | `ci.yml` (builds and checks), `train.yml` (starts a training pod), `image.yml` (builds its container), `cleanup.yml` (terminates pods that outlived their training), `release.yml` (both apps under one build number), `web.yml` (website). |
 | `doc/`, `context/` | The thesis, project knowledge. |
@@ -31,10 +31,10 @@ five projects around one job, making and inspecting the training data. How to ru
 | Project | Type | Responsibility |
 |---|---|---|
 | **JassCardEye.Dataset.Cards** | Class library, dependency-free | Domain model: `Deck`, `Suit`, `Rank`, `Card`, `JassDeck` (2 decks × 36 cards), canonical YOLO class list (`JassClasses`, 72 entries). Single source of truth for class IDs and labels. |
-| **JassCardEye.Dataset.Generation** | Class library (SkiaSharp) | Render engine for synthetic training data: scene model, `RunPlan` (deck and camera tilt from the image index), random parametrisation, pinhole camera, perspective card warping, real negatives. `VariantDatasetWriter` derives every label variant from one annotation and is shared with the Viewer; `DatasetRebuilder` restores the derived folders from the source labels. |
-| **JassCardEye.Dataset.Cli** | Console app | CLI over Generation: `generate` (dataset), `rebuild` (derived folders from images and the detect and locate labels), `plan` (deck and tilt of every image of a run), `backgrounds` (table patterns), `classes` (class list). |
+| **JassCardEye.Dataset.Generation** | Class library (SkiaSharp) | Render engine for synthetic training data: scene model, `RunPlan` (deck and camera tilt from the image index), random parametrisation, pinhole camera, perspective card warping, light colour, the lamp's reflection and the rule that drops a card it washes out, real negatives. `VariantDatasetWriter` derives every label variant from one annotation and is shared with the Viewer; `DatasetRebuilder` restores the derived folders from the source labels. |
+| **JassCardEye.Dataset.Cli** | Console app | CLI over Generation: `generate` (dataset), `rebuild` (derived folders from images and the detect and locate labels), `plan` (deck and tilt of every image of a run), `backgrounds` (table patterns and wood tables), `classes` (class list). |
 | **JassCardEye.Dataset.Viewer** | Avalonia desktop app | Four sections in a sidebar. **Browse dataset** shows a dataset with its labels, axis-aligned and oriented, for every variant it finds (C/B₁/A/B₂); **Edit label (E)** corrects the sample on screen and rebuilds the variants. **Label photos** annotates real photos by their four card corners and class, or marks a frame as **No card**; **Propose (⇧→)** lets variant B place that label first, to check and correct rather than to click. **Extract frames** turns a video into photos with the ffmpeg installed on the machine; **Review frames →** pages through them, and **Delete marked** moves the frames marked for deletion to the Trash. **Analyse sessions** puts a session recorded in the app - its video and its recognition log - on one timeline, marks where the model contradicted itself, and hands a frame to Label photos. |
-| **JassCardEye.Dataset.Checks** | Console app | Checks the rules of the Viewer that need no window - how it reads a recognition log and what it calls an anomaly, and what it makes of the two models that propose a label - by compiling those source files of the Viewer; CI runs it. |
+| **JassCardEye.Dataset.Checks** | Console app | Checks the rules that need no window and no picture: those of the Viewer - how it reads a recognition log and what it calls an anomaly, and what it makes of the two models that propose a label - and those of the generator's look - the light colour, where the lamp's reflection lands and when it makes a card unreadable. It compiles those source files of the Viewer and of Generation in rather than referencing the projects; CI runs it. |
 
 Dependencies: Generation → Cards; Cli → Cards, Generation; Viewer → Cards, Generation; Checks → Cards.
 Cards stays deliberately free of image and framework dependencies, so anything can use the class-ID
@@ -102,6 +102,7 @@ data/cards/<deck>/<suit>/<rank>.jpg      data/negatives/
         │
         ▼
    train.py on a RunPod GPU (train.yml), validated on data/real/val
+   evaluate_sessions.py: counted end to end on data/real/sessions
         │
         ▼
    fetch_run.py → export.py (one best.pt, variant C)

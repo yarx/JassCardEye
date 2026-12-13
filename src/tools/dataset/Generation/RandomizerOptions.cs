@@ -102,4 +102,52 @@ public sealed record RandomizerOptions
 
     /// <summary>Probability of using a background image, if any are present.</summary>
     public double BackgroundImageProbability { get; init; } = 0.85;
+
+    public bool ColouredLight { get; init; } = true;
+
+    public IReadOnlyList<LightColourBand> LightColourBands { get; init; } =
+    [
+        new(0.10, new(0.74f, 0.85f)),
+        new(0.35, new(0.85f, 0.94f)),
+        new(0.35, new(0.94f, 1.02f)),
+        new(0.12, new(1.02f, 1.12f)),
+        new(0.08, new(1.12f, 1.25f)),
+    ];
+
+    public double WoodTableProbability { get; init; } = 0.25;
+
+    public double LampReflectionProbability { get; init; } = 0.75;
+
+    public ValueRange LampHeight { get; init; } = new(3f, 9f);
+
+    public double WideGlareProbability { get; init; } = 0.3;
+
+    public ValueRange GlareWidthCardWidths { get; init; } = new(0.3f, 0.5f);
+
+    public ValueRange WideGlareWidthCardWidths { get; init; } = new(0.5f, 0.9f);
+
+    public ValueRange GlareStrength { get; init; } = new(0.5f, 0.95f);
+
+    public ValueRange GlareHaloScale { get; init; } = new(2f, 3.5f);
+
+    public ValueRange GlareHaloStrength { get; init; } = new(0.1f, 0.3f);
+
+    public double ClippedGlareProbability { get; init; } = 0.08;
+
+    public ValueRange GlareBrightestChannel { get; init; } = new(238f, 252f);
+
+    public ValueRange ClippedGlareBrightestChannel { get; init; } = new(252f, 255f);
+
+    public ValueRange SheenWidthCardWidths { get; init; } = new(0.5f, 1.5f);
+
+    public ValueRange SheenElongation { get; init; } = new(2f, 4f);
+
+    public ValueRange SheenStrength { get; init; } = new(0.2f, 0.5f);
+}
+
+public readonly record struct LightColourBand(double Share, ValueRange PaperBlueToRed);
+
+public readonly record struct ValueRange(float Min, float Max)
+{
+    public float Draw(Random rng) => Min + (Max - Min) * (float)rng.NextDouble();
 }

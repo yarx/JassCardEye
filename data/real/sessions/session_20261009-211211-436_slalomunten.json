@@ -1,0 +1,40 @@
+{
+ "session": "session_20261009-211211-436_slalomunten",
+ "info": {"app_build": "1201", "app_version": "1.0.1", "camera_lens": "ultraWide", "compute": "Core ML, all compute units", "confidence_threshold": 0.6, "deck": "german", "device": "iPhone18,2", "discipline": "Slalom (unten)", "model_run": "20260917-0000-75d6401", "model_variant": "c", "platform": "iOS", "stability_frames": 3, "stability_rule": "majority", "started_at": "2026-10-09T19:12:11.443Z", "system": "27.0.1"},
+ "frames": 574,
+ "segments": [
+  {"first_frame": 0, "end_frame": 574, "laid": [
+   {"card": "shields_10", "frame": 33},
+   {"card": "shields_6", "frame": 391},
+   {"card": "bells_10", "frame": 440},
+   {"card": "bells_ace", "frame": 484}
+  ]}
+ ],
+ "pile_events": [
+  {"kind": "laid", "card": "shields_10", "frame": 33, "t_s": 1.07, "certainty": "sure"},
+  {"kind": "other", "card": "shields_10", "frame": 344, "t_s": 11.45, "certainty": "likely", "note": "Repositioned, not a new card. f331-343: the hand holding the remaining stack slides the counted shields_10 up and to the left across the table."},
+  {"kind": "laid", "card": "shields_6", "frame": 391, "t_s": 13.01, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_10", "frame": 440, "t_s": 14.64, "certainty": "sure"},
+  {"kind": "laid", "card": "bells_ace", "frame": 484, "t_s": 16.11, "certainty": "sure"}
+ ],
+ "off_pile_cards": [
+  {"card": "shields_10", "t0_s": 0.91, "t1_s": 0.97, "where": "in_flight"},
+  {"card": "shields_10", "t0_s": 11.01, "t1_s": 11.45, "where": "hand_of_layer"},
+  {"card": "shields_6", "t0_s": 12.81, "t1_s": 12.95, "where": "in_flight"},
+  {"card": "bells_10", "t0_s": 14.45, "t1_s": 14.58, "where": "hand_of_layer"},
+  {"card": "bells_ace", "t0_s": 15.68, "t1_s": 15.95, "where": "hand_of_layer"}
+ ],
+ "conditions": [
+  {"t0_s": 0, "t1_s": 0.97, "glare": "slight", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": false, "lighting": "warm indoor lamp from above; f0 dark while exposure adapts"},
+  {"t0_s": 1, "t1_s": 2, "glare": "slight", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": false, "lighting": "warm lamp, evenly lit card"},
+  {"t0_s": 2, "t1_s": 11, "glare": "slight", "glare_on_cards": false, "camera_motion": "steady", "hands_in_view": false, "lighting": "warm lamp, broad soft unclipped highlight on the varnished table right of/below the card"},
+  {"t0_s": 11, "t1_s": 11.45, "glare": "slight", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": true, "lighting": "warm lamp"},
+  {"t0_s": 11.45, "t1_s": 12.85, "glare": "slight", "glare_on_cards": false, "camera_motion": "strong", "hands_in_view": false, "lighting": "warm lamp"},
+  {"t0_s": 12.85, "t1_s": 13, "glare": "none", "glare_on_cards": false, "camera_motion": "steady", "hands_in_view": true, "lighting": "warm lamp"},
+  {"t0_s": 13, "t1_s": 14.45, "glare": "slight", "glare_on_cards": false, "camera_motion": "steady", "hands_in_view": false, "lighting": "warm lamp"},
+  {"t0_s": 14.45, "t1_s": 14.65, "glare": "slight", "glare_on_cards": false, "camera_motion": "steady", "hands_in_view": true, "lighting": "warm lamp"},
+  {"t0_s": 14.65, "t1_s": 15.68, "glare": "slight", "glare_on_cards": false, "camera_motion": "steady", "hands_in_view": false, "lighting": "warm lamp"},
+  {"t0_s": 15.68, "t1_s": 16.11, "glare": "slight", "glare_on_cards": false, "camera_motion": "steady", "hands_in_view": true, "lighting": "warm lamp"},
+  {"t0_s": 16.11, "t1_s": 19.08, "glare": "slight", "glare_on_cards": false, "camera_motion": "some", "hands_in_view": false, "lighting": "warm lamp"}
+ ]
+}

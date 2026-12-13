@@ -13,7 +13,7 @@ using System.Text;
 //   dotnet run -- rebuild     [--dataset output/dataset]
 //   dotnet run -- plan        [--count 1000] [--summary]
 //   dotnet run -- classes     [--out classes.txt]
-//   dotnet run -- backgrounds [--out output/backgrounds] [--count 8] [--size 1024] [--seed 1]
+//   dotnet run -- backgrounds [--out output/backgrounds] [--count 8] [--size 1024] [--seed 1] [--wood]
 
 return Run(args);
 
@@ -40,6 +40,9 @@ static int Run(string[] args)
 
 static int Generate(Dictionary<string, string> o)
 {
+    if (LookOptionsProblem(o) is { } problem)
+        return Fail(problem);
+
     var datasetOptions = new DatasetOptions
     {
         OutputDir = o.GetValueOrDefault("out", "output/dataset"),
@@ -64,6 +67,7 @@ static int Generate(Dictionary<string, string> o)
             : DefaultRealNegatives(),
         RealNegativeFraction = ParseFloatOrNull(o, "real-negative-share") ?? 0.25f,
         Parallelism = ParseInt(o, "parallel", 0),
+        RandomizerOptions = LookOptions(o),
     };
 
     if (datasetOptions.Tasks == DatasetTasks.None)
@@ -75,9 +79,11 @@ static int Generate(Dictionary<string, string> o)
     Console.WriteLine($"Generating {datasetOptions.Count} images ({datasetOptions.ImageSize}×{datasetOptions.ImageSize}) "
                       + $"into {datasetOptions.OutputDir} …");
 
+    var started = DateTime.UtcNow;
+    GenerationSummary summary;
     try
     {
-        new DatasetGenerator().Generate(datasetOptions, (done, total) =>
+        summary = new DatasetGenerator().Generate(datasetOptions, (done, total) =>
         {
             if (done == total || done % 25 == 0)
                 Console.WriteLine($"  {done}/{total}");
@@ -91,8 +97,43 @@ static int Generate(Dictionary<string, string> o)
         return Fail(missing.Message);
     }
 
-    Console.WriteLine($"Done. Tasks: {datasetOptions.Tasks}. One subfolder per variant under {datasetOptions.OutputDir}.");
+    double seconds = (DateTime.UtcNow - started).TotalSeconds;
+    int candidates = summary.Labelled + summary.UnreadableUnderGlare;
+    Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+        $"Done in {seconds:0.0} s ({summary.Images / Math.Max(seconds, 1e-3):0.0} images/s). "
+        + $"{summary.Labelled} labelled, {summary.Negatives} negatives."));
+    Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+        $"Lamp glare on the top card: {summary.GlareOnTopCard} of {candidates} fully visible top cards "
+        + $"({100.0 * summary.GlareOnTopCard / Math.Max(1, candidates):0.0} %); "
+        + $"{summary.UnreadableUnderGlare} washed out beyond reading and saved as negatives; "
+        + $"{summary.GlareRedraws} borderline glares drawn again, {summary.GlareGivenUp} left without glare."));
+    Console.WriteLine($"Tasks: {datasetOptions.Tasks}. One subfolder per variant under {datasetOptions.OutputDir}.");
     return 0;
+}
+
+static string? LookOptionsProblem(Dictionary<string, string> o)
+{
+    if (o.TryGetValue("light-colour", out var colour) && colour is not ("on" or "off"))
+        return $"--light-colour takes on or off, not \"{colour}\".";
+    foreach (string share in new[] { "wood-tables", "glare" })
+    {
+        if (o.TryGetValue(share, out var text)
+            && !(float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+                 && value is >= 0f and <= 1f))
+            return $"--{share} takes a share from 0 to 1, not \"{text}\".";
+    }
+    return null;
+}
+
+static RandomizerOptions LookOptions(Dictionary<string, string> o)
+{
+    var defaults = new RandomizerOptions();
+    return defaults with
+    {
+        ColouredLight = o.GetValueOrDefault("light-colour", "on") == "on",
+        WoodTableProbability = ParseFloatOrNull(o, "wood-tables") ?? defaults.WoodTableProbability,
+        LampReflectionProbability = ParseFloatOrNull(o, "glare") ?? defaults.LampReflectionProbability,
+    };
 }
 
 static int Rebuild(Dictionary<string, string> o)
@@ -142,10 +183,12 @@ static int Backgrounds(Dictionary<string, string> o)
     Directory.CreateDirectory(outDir);
     var rng = new Random(seed);
 
-    Console.WriteLine($"Generating {count} table patterns ({size}×{size}) into {outDir} …");
+    bool wood = o.ContainsKey("wood");
+
+    Console.WriteLine($"Generating {count} {(wood ? "wood tables" : "table patterns")} ({size}×{size}) into {outDir} …");
     for (int i = 0; i < count; i++)
     {
-        using var image = TableTexture.RenderPreview(size, rng.Next());
+        using var image = TableTexture.RenderPreview(size, rng.Next(), tilesAcross: wood ? 2 : 4, wood: wood);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         string path = Path.Combine(outDir, $"bg_{i:D3}.png");
         using var fs = File.Create(path);
@@ -265,6 +308,14 @@ static int PrintUsage()
               --aligned-stacks is the fraction of frames showing a squared deck instead of a
                 scattered heap: cards flush on top of each other, their cut edges forming a band
                 below the top card. Rare in play, hence a small share by default.
+              --light-colour off renders every scene in the scans' own colour; by default (on) each
+                image gets a light colour the camera has only partly balanced, so the top card's
+                paper ranges from warm (B/R 0.74) to cool (1.25).
+              --wood-tables is the share (0-1) of generated tables that are varnished wood
+                (default 0.25); only wood shows the lamp's reflection as a streak.
+              --glare is the share (0-1) of lamp-lit scenes that show the lamp's reflection where the
+                mirror law puts it (default 0.75). A top card it washes out beyond reading is saved
+                as a negative, a borderline one is drawn again.
               --real-negatives points at a folder of photographs without any card (default:
                 data/negatives when present, "" to switch off). --real-negative-share is how much
                 of the negatives they make up. Rendered negatives only ever show a table with
@@ -288,8 +339,9 @@ static int PrintUsage()
               not version-controlled: they share the images through hard links, which Git would
               store as full copies, and data.yaml holds an absolute path.
 
-          backgrounds [--out output/backgrounds] [--count 8] [--size 1024] [--seed 1]
+          backgrounds [--out output/backgrounds] [--count 8] [--size 1024] [--seed 1] [--wood]
               Generates table patterns as image files (preview only; not needed for the dataset).
+              --wood shows the varnished wood tables instead.
 
           classes [--out classes.txt]
               Shows the 72 classes (both decks) and optionally writes classes.txt.

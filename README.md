@@ -28,15 +28,19 @@ alike. Each part of the code has its own README for the details.
 - **`src/tools/dataset`** - the .NET solution that renders the synthetic training data: domain model
   (`Cards`), renderer (`Generation`), command line (`Cli`), and a desktop viewer for reviewing and
   labelling (`Viewer`). [Data pipeline](context/architecture/data-pipeline.md)
-- **`src/training`** - training (`train.py`), export to Core ML and LiteRT (`export.py`), and fetching the
-  results of a run (`fetch_run.py`). [README](src/training/README.md)
+- **`src/training`** - training (`train.py`), export to Core ML and LiteRT (`export.py`), fetching the
+  results of a run (`fetch_run.py`), and counting the recorded sessions end to end
+  (`evaluate_sessions.py`). [README](src/training/README.md)
 - **`src/scripts`** - what a training pod runs, the sweep that removes orphaned pods, and the release
   scripts of both apps. [Training pipeline](src/training/pipeline.md)
-- **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep) and the generators of the icons and
-  the tick sound.
+- **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep, session scoring), the measure of
+  the cards' paper white, and the generators of the icons and the tick sound.
 - **`src/web`** - the website: Angular, every page prerendered. [README](src/web/README.md)
 - **`data/cards`** - the 72 card scans the training images are rendered from, 36 per deck.
 - **`data/real/val`** - labelled real photos and video frames: the validation set.
+- **`data/real/sessions`** - the verified ground truth of ten recorded counting sessions: which card landed
+  on the pile on which frame. The videos stay in the YARX Dropbox, one ZIP per session.
+  [Data pipeline](context/architecture/data-pipeline.md#the-session-test-set)
 - **`docker`** - the training image the rented GPU pods run. [Training pipeline](src/training/pipeline.md)
 - **`doc`** - the thesis and the work journal, in LaTeX. [README](doc/README.md)
 - **`context`** - project knowledge. [README](context/README.md)
@@ -63,6 +67,7 @@ python3 src/tools/check_run_plan.py
 python3 src/tools/check_dataset.py output/dataset data/real/val
 python3 src/tools/test_sweep.py
 python3 src/tools/test_manifest.py
+python3 src/tools/test_evaluate_sessions.py
 dotnet run -c Release --project src/tools/dataset/Checks
 
 # The Jass scoring and the pile, with nothing but Foundation
