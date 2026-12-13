@@ -69,7 +69,7 @@ GLOSSY_BASE_ROUGHNESS = (0.4, 0.6)
 MATTE_ROUGHNESS = (0.45, 0.7)
 CLOTH_ROUGHNESS = 0.9
 TABLE_COAT_ROUGHNESS = {"wood": (0.05, 0.3), "laminate": (0.1, 0.35)}
-WOOD_HSV = ((0.05, 0.1), (0.45, 0.8), (0.25, 0.6))
+WOOD_HSV = ((0.065, 0.098), (0.38, 0.68), (0.41, 0.69))
 WOOD_ROUGHNESS = (0.35, 0.6)
 LAMINATE_HSV = (((0.0, 1.0), (0.0, 0.08), (0.6, 0.9)), ((0.0, 1.0), (0.0, 0.08), (0.3, 0.6)),
                 ((0.08, 0.12), (0.15, 0.35), (0.55, 0.85)))
@@ -103,8 +103,10 @@ PHONE_OFFSET = (0.0, -0.05, 0.012)
 # How long laying one card takes, and its phases as fractions of that: the hand comes in carrying the
 # card, lowers it over the pile, lets go, and leaves while the card settles.
 LAY_SECONDS = 1.6
-APPROACH, LOWER, RELEASE = 0.34, 0.50, 0.58
-SETTLE_SECONDS = 0.12
+RELEASE = 0.58
+TOSS_SHARE = 0.7
+GRAVITY = 9.81
+SLIDE_SECONDS = 0.055
 LEAD_SECONDS, TAIL_SECONDS = 0.2, 0.4
 
 
@@ -156,10 +158,13 @@ def resolve(params: Params) -> dict:
     labels = [f"{s}_{r}" for s in suits for r in RANKS]
     rng.shuffle(labels)
 
-    # The pile: scattered around the centre and turned freely, like the 2D generator's heap.
+    # Vary the spread once per pile. Separate draws keep the cards and lights comparable
+    # when the motion model changes.
+    motion = random.Random(f"motion/{p.seed}")
+    spread = motion.uniform(0.20, 0.48) * CARD_H
     pile = []
     for i in range(p.played):
-        radius = 0.55 * CARD_H * math.sqrt(rng.random())
+        radius = spread * math.sqrt(rng.random())
         angle = rng.uniform(0, 2 * math.pi)
         pile.append({"label": labels[i], "x": radius * math.cos(angle), "y": radius * math.sin(angle),
                      "rotation": rng.uniform(0, 2 * math.pi)})
@@ -168,23 +173,31 @@ def resolve(params: Params) -> dict:
     duration = LEAD_SECONDS + p.laid * LAY_SECONDS + TAIL_SECONDS
 
     laid = []
+    side = motion.uniform(-1.45, 1.45)
     for j in range(p.laid):
         start = LEAD_SECONDS + j * LAY_SECONDS
         # The hand comes from the player's side of the table, which is roughly where the phone is.
-        entry = camera["azimuth"] + rng.uniform(-1.6, 1.6)
+        entry = camera["azimuth"] + side + rng.uniform(-0.18, 0.18)
         target_radius = 0.30 * CARD_H * math.sqrt(rng.random())
         target_angle = rng.uniform(0, 2 * math.pi)
+        toss = motion.random() < TOSS_SHARE
+        speed = motion.uniform(0.7, 1.2) if toss else motion.uniform(0.06, 0.19)
+        slide = 0.5 * speed * SLIDE_SECONDS
         laid.append({
             "label": labels[p.played + j],
             "start": start,
             "entry": entry,
-            "x": target_radius * math.cos(target_angle),
-            "y": target_radius * math.sin(target_angle),
+            "x": target_radius * math.cos(target_angle) + 0.65 * slide * math.cos(entry),
+            "y": target_radius * math.sin(target_angle) + 0.65 * slide * math.sin(entry),
             "rotation": rng.uniform(0, 2 * math.pi),
             "carry_turn": rng.uniform(-0.45, 0.45),      # how far it still turns before it lands
             "carry_pitch": math.radians(rng.uniform(10, 24)),
-            "drop_height": rng.uniform(0.008, 0.02),     # let go this far above the pile
-            "slide": (rng.uniform(-0.006, 0.006), rng.uniform(-0.006, 0.006)),
+            "toss": toss,
+            "speed": speed,
+            "drop_height": rng.uniform(0.040, 0.065) if toss else rng.uniform(0.020, 0.027),
+            "approach": rng.uniform(0.27, 0.38) if toss else rng.uniform(0.45, 0.65),
+            "spin": rng.uniform(-3.5, 3.5) if toss else rng.uniform(-0.5, 0.5),
+            "slide": (-slide * math.cos(entry), -slide * math.sin(entry)),
             "z": CARD_T * (p.played + j + 0.5),
         })
 
@@ -205,20 +218,29 @@ def resolve(params: Params) -> dict:
     }
 
 
+def camera_distance(u: float) -> float:
+    """Distance in card heights. Keep close-ups and a small tail of wider views."""
+    if u < 0.4:
+        return 1.8 + 1.1 * u / 0.4
+    if u < 0.95:
+        return 2.9 + (u - 0.4)
+    return 3.45 + 0.75 * (u - 0.95) / 0.05
+
+
 def _camera(p: Params, rng: random.Random) -> dict:
     path = p.camera
-    # The same ranges as the 2D generator: tilt 0-60° from the vertical, field of view 45-55°, and a
-    # distance of 1.8-4.2 card heights, so a card covers about as much of the frame in both.
+    # Most sessions look down on a pile slightly off centre. Keep oblique views as well.
+    # Bias the distance towards the middle of the 2D range, keeping both tails.
     shake = {"handheld": 1.0, "steady": 0.12, "sweep": 1.0}[path]
     waves = [(rng.uniform(0.4, 2.8), rng.uniform(0, 2 * math.pi)) for _ in range(12)]
     return {
         "path": path,
-        "tilt": math.radians(rng.uniform(0, 60)),
+        "tilt": math.radians(60 * rng.random() ** (2.8 if path == "steady" else 1.65)),
         "azimuth": rng.uniform(0, 2 * math.pi),
         "roll": rng.uniform(-math.pi, math.pi),
-        "distance": CARD_H * rng.uniform(1.8, 4.2),
+        "distance": CARD_H * camera_distance(rng.random()),
         "fov": math.radians(rng.uniform(45, 55)),
-        "target": (rng.uniform(-0.08, 0.08) * CARD_H, rng.uniform(-0.08, 0.08) * CARD_H),
+        "target": (rng.uniform(-0.29, 0.29) * CARD_H, rng.uniform(-0.29, 0.29) * CARD_H),
         "shake_position": 0.004 * shake,                # metres
         "shake_rotation": math.radians(0.8) * shake,
         "sweep": math.radians(rng.uniform(-14, 14)) if path == "sweep" else 0.0,
@@ -241,8 +263,8 @@ def _table(p: Params, rng: random.Random) -> dict:
     if kind == "wood":
         grain = tuple(rng.uniform(*bounds) for bounds in WOOD_HSV)
         table.update(color=grain, second=(grain[0], min(1.0, grain[1] * rng.uniform(1.0, 1.2)),
-                                          grain[2] * rng.uniform(0.45, 0.75)),
-                     scale=rng.uniform(4, 12), roughness=rng.uniform(*WOOD_ROUGHNESS))
+                                          grain[2] * rng.uniform(0.46, 0.69)),
+                     scale=rng.uniform(7, 14), roughness=rng.uniform(*WOOD_ROUGHNESS))
     elif kind == "laminate":
         tone = rng.choice([tuple(rng.uniform(*bounds) for bounds in hsv) for hsv in LAMINATE_HSV])
         table.update(color=tone, second=(tone[0], tone[1], tone[2] * rng.uniform(0.85, 0.97)),
@@ -332,7 +354,7 @@ def _ceiling(rng: random.Random, camera: dict, top: dict, duration: float) -> di
 
 def _aim(rng: random.Random, camera: dict, top: dict, duration: float, height: float):
     position, target = camera_pose(camera, aim_time(top, duration), duration)
-    axes = camera_axes(position, target, camera["roll"])
+    axes = camera_axes(position, target, camera["roll"], camera["azimuth"])
     cos_r, sin_r = math.cos(top["rotation"]), math.sin(top["rotation"])
     lamp = point = None
     for _ in range(AIM_TRIES):
@@ -364,7 +386,7 @@ def top_rest(pile: list[dict], laid: list[dict]) -> dict:
     if laid:
         card = laid[-1]
         return {"x": card["x"] + card["slide"][0], "y": card["y"] + card["slide"][1], "z": card["z"] + CARD_T / 2,
-                "rotation": card["rotation"], "start": card["start"]}
+                "rotation": card["rotation"], "start": card["start"], "settled": settle_time(card)}
     if pile:
         card = pile[-1]
         return {"x": card["x"], "y": card["y"], "z": CARD_T * len(pile), "rotation": card["rotation"], "start": 0.0}
@@ -372,77 +394,88 @@ def top_rest(pile: list[dict], laid: list[dict]) -> dict:
 
 
 def aim_time(top: dict, duration: float) -> float:
-    settled = top["start"] + RELEASE * LAY_SECONDS + SETTLE_SECONDS if top["start"] > 0 else 0.0
+    settled = top.get("settled", 0.0)
     return (min(settled, duration) + duration) / 2
 
 
 def _hand(rng: random.Random) -> dict:
     # Skin from light to dark, as linear sRGB.
     tone = rng.uniform(0, 1)
-    light, dark = (0.80, 0.58, 0.47), (0.24, 0.14, 0.09)
+    light, dark = (0.58, 0.31, 0.22), (0.15, 0.064, 0.038)
     return {"skin": lerp(light, dark, tone), "size": rng.uniform(0.9, 1.12)}
 
 
 # --- Poses over time -------------------------------------------------------------------------------
 
-def laid_card_pose(card: dict, t: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
-    """Where a laid card is at time t: position and (pitch, 0, yaw). Before its turn it waits in the
-    hand's starting place, outside the frame."""
-    local = (t - card["start"]) / LAY_SECONDS
-    if local < 0:
-        local = 0.0
-    rest = (card["x"] + card["slide"][0], card["y"] + card["slide"][1], card["z"])
-    above = (card["x"], card["y"], card["z"] + 0.045)
-    low = (card["x"], card["y"], card["z"] + card["drop_height"])
-    start = (card["x"] + 0.32 * math.cos(card["entry"]), card["y"] + 0.32 * math.sin(card["entry"]),
-             card["z"] + 0.11)
-    yaw_final = card["rotation"]
+def flight_time(card: dict) -> float:
+    return math.sqrt(2 * card["drop_height"] / GRAVITY)
 
-    if local < APPROACH:
-        s = smoothstep(local / APPROACH)
-        position = lerp(start, above, s)
-        pitch = card["carry_pitch"]
-        yaw = yaw_final + card["carry_turn"] * (1 - 0.6 * s)
-    elif local < LOWER:
-        s = smoothstep((local - APPROACH) / (LOWER - APPROACH))
-        position = lerp(above, low, s)
-        pitch = card["carry_pitch"] * (1 - 0.7 * s)
-        yaw = yaw_final + card["carry_turn"] * 0.4 * (1 - s)
-    elif local < RELEASE:
-        position, pitch, yaw = low, card["carry_pitch"] * 0.3, yaw_final
+
+def settle_time(card: dict) -> float:
+    return card["start"] + RELEASE * LAY_SECONDS + flight_time(card) + SLIDE_SECONDS
+
+
+def laid_card_pose(card: dict, t: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """Position and (pitch, 0, yaw). The pitch axis turns with the grip until the card leaves it."""
+    elapsed = t - (card["start"] + RELEASE * LAY_SECONDS)
+    flight = flight_time(card)
+    speed = card["speed"]
+    height = card["drop_height"]
+    release_pitch = card["carry_pitch"] * (0.55 if card["toss"] else 0.3)
+    if elapsed < 0:
+        # Cubic Hermite approach, at rest outside the picture and matching the velocity
+        # and spin at release. A placed card slows down, a tossed one keeps travelling.
+        duration = card["approach"]
+        u = max(0.0, 1 + elapsed / duration)
+        s = smoothstep(u)
+        tangent = duration * u * u * (u - 1)
+        distance = 0.36 * (1 - s) + speed * (flight * s - tangent)
+        z = 0.11 * (1 - s) + height * s
+        pitch = card["carry_pitch"] * (1 - s) + release_pitch * s
+        turn = card["carry_turn"] * (1 - s) + card["spin"] * (tangent - flight * s)
+    elif elapsed < flight:
+        distance = speed * (flight - elapsed)
+        z = height - GRAVITY * elapsed ** 2 / 2
+        pitch = release_pitch * (1 - elapsed / flight)
+        turn = card["spin"] * (elapsed - flight)
     else:
-        # Let go: it falls the last centimetre and slides a little before it lies still.
-        fall = (t - card["start"] - RELEASE * LAY_SECONDS) / SETTLE_SECONDS
-        s = min(1.0, max(0.0, fall))
-        position = lerp(low, rest, s * s if s < 1 else 1.0)
-        pitch = card["carry_pitch"] * 0.3 * (1 - s)
-        yaw = yaw_final
-    return position, (pitch, 0.0, yaw)
+        # Constant deceleration on the table until the card stops.
+        u = min(1.0, (elapsed - flight) / SLIDE_SECONDS)
+        distance = -speed * SLIDE_SECONDS * u * (1 - 0.5 * u)
+        z = pitch = turn = 0.0
+    position = (card["x"] + distance * math.cos(card["entry"]),
+                card["y"] + distance * math.sin(card["entry"]), card["z"] + z)
+    return position, (pitch, 0.0, card["rotation"] + turn)
 
 
 def laid_card_resting(card: dict, t: float) -> bool:
-    return t >= card["start"] + RELEASE * LAY_SECONDS + SETTLE_SECONDS
+    return t >= settle_time(card)
+
+
+def grip_heading(card: dict, yaw: float) -> float:
+    return card["entry"] + math.pi + yaw - card["rotation"]
 
 
 def hand_pose(card: dict, t: float) -> tuple[tuple[float, float, float], float, float] | None:
-    """The grip of the hand that lays `card`: position, heading and pitch; None while it is away."""
-    local = (t - card["start"]) / LAY_SECONDS
-    if local < 0 or local > 1:
+    """The same point on the rim stays between thumb and fingertips until release."""
+    if t < card["start"] or t > card["start"] + LAY_SECONDS:
         return None
-    heading = card["entry"] + math.pi                     # the hand points from its side towards the pile
-    (x, y, z), (pitch, _, yaw) = laid_card_pose(card, min(t, card["start"] + RELEASE * LAY_SECONDS))
-    # The fingers hold the card at the edge that faces the hand: how far that edge lies from the centre
-    # depends on how the card is turned against the hand.
+    release = card["start"] + RELEASE * LAY_SECONDS
+    (x, y, z), (pitch, _, yaw) = laid_card_pose(card, min(t, release))
+    heading = grip_heading(card, yaw)
     towards = heading + math.pi - yaw
-    dx, dy = abs(math.cos(towards)), abs(math.sin(towards))
-    reach = min(CARD_W / 2 / dx if dx > 1e-6 else math.inf, CARD_H / 2 / dy if dy > 1e-6 else math.inf)
-    grip = (x - reach * math.cos(heading), y - reach * math.sin(heading), z + reach * math.sin(pitch))
-    if local <= RELEASE:
+    reach = 0.5 / max(abs(math.cos(towards)) / CARD_W, abs(math.sin(towards)) / CARD_H)
+    horizontal = reach * math.cos(pitch)
+    grip = (x - horizontal * math.cos(heading), y - horizontal * math.sin(heading), z + reach * math.sin(pitch))
+    if t <= release:
         return grip, heading, pitch
-    # After letting go the hand lifts and leaves the way it came.
-    s = smoothstep((local - RELEASE) / (1 - RELEASE))
-    away = (grip[0] + 0.34 * math.cos(card["entry"]), grip[1] + 0.34 * math.sin(card["entry"]), grip[2] + 0.1)
-    return lerp(grip, away, s), heading, pitch * (1 - s)
+    # Withdraw the supporting fingers before lifting the wrist.
+    u = (t - release) / 0.31
+    s = smoothstep(u)
+    retreat = 0.035 * smoothstep((t - release) / 0.055) + 0.305 * s
+    away = (grip[0] + retreat * math.cos(card["entry"]), grip[1] + retreat * math.sin(card["entry"]),
+            grip[2] + 0.09 * smoothstep(u - 0.18))
+    return away, heading, pitch * (1 - s)
 
 
 def camera_pose(camera: dict, t: float, duration: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
@@ -557,16 +590,19 @@ def _exposure_reaching(radiance, level: float, channel) -> float:
     return (low + high) / 2
 
 
-def exposure_for(paper, level: float, deck: str) -> float:
-    neutral = _scale(PAPER_RGB[deck], luminance(paper) / luminance(PAPER_RGB[deck]))
+def exposure_for(paper, level: float) -> float:
+    # Meter luminance so the weak red channel in a scan cannot lift the whole room.
+    neutral = (luminance(paper),) * 3
     return min(_exposure_reaching(neutral, level, min), _exposure_reaching(paper, PAPER_CEILING, max))
 
 
-def camera_axes(position, target, roll: float):
+def camera_axes(position, target, roll: float, azimuth: float = -math.pi / 2):
     forward = _unit(_sub(target, position))
     back = _scale(forward, -1)
-    up = _sub((0.0, 0.0, 1.0), _scale(forward, forward[2]))
-    up = _unit(up) if _dot(up, up) > 1e-12 else (0.0, 1.0, 0.0)
+    # A world-up tracking constraint can roll 180° as a handheld phone crosses
+    # the vertical. Project a fixed horizontal axis into the image plane instead.
+    horizontal = (-math.sin(azimuth), math.cos(azimuth), 0.0)
+    up = _unit(_cross(back, horizontal))
     right = _cross(up, back)
     c, s = math.cos(roll), math.sin(roll)
     return _add(_scale(right, c), _scale(up, s)), _add(_scale(right, -s), _scale(up, c)), back

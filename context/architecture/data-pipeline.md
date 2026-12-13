@@ -499,18 +499,21 @@ exactly; a glare check measured on renders then decides whether a mirrored lamp 
 unreadable. It is an experiment next to the 2D generator, not a replacement: the 2D generator stays
 what a training run uses.
 
-**The scene** comes from a seed, in pure Python (`scene.py`): the same deck rules as the 2D
-generator (one deck per pile, no card twice), a scattered pile of 0-35 cards, and one card laid onto
-it in 1.6 s - brought in by a hand from the player's side, lowered, let go a centimetre above the
-pile, settling with a little slide. Cards are 57 × 89 × 0.3 mm slabs with rounded corners and the
-scan as their face; a deck is glossy (60 % of the sequences: a clear coat of weight 0.2-0.5 and
-roughness 0.1-0.22 over a base of 0.4-0.6) or matte (40 %: roughness 0.45-0.7). The hand is a simple
-model built from metaballs, holding the card with the thumb on top of its edge; the phone is a body
-behind the camera that casts a shadow without being seen. Tables are procedural cloths (felt, solid,
-speckle, checker, tartan; 55 % together) or varnished wood (30 %) and laminate (15 %), whose coat
-mirrors the lamp as a sheen across the table. The camera follows the 2D generator's ranges - tilt
-0-60°, field of view 45-55°, 1.8-4.2 card heights away - and is held by hand, steady, or sweeping
-sideways. The shares are assumptions, not measured at real tables.
+**The scene** comes from a seed in `scene.py`. Each pile starts with 0–35 cards from one deck
+without repeats. Each play lasts 1.6 s. A hand tosses the card in 70 % of plays and sets it down
+gently in the rest. It falls under gravity, turns, then slides to a stop. The speed and release
+height depend on the type of play. The motion and framing take their cues from the ten recorded
+sessions (see the [renderer
+notes](../../src/tools/render3d/README.md#reference-recordings-and-motion)). Cards are 57 × 89 × 0.3
+mm slabs with rounded corners and the scan as their face. A deck is glossy (60 % of sequences, a
+clear coat of weight 0.2-0.5 and roughness 0.1-0.22 over a base of 0.4-0.6) or matte (40 %,
+roughness 0.45-0.7). The hand is a mesh with a tapered wrist, bent fingers and a thumb. It holds one
+point of the card's rim until release. The phone casts a shadow from behind the lens. Tables are
+procedural cloths (felt, solid, speckle, checker, tartan, 55 % together) or varnished wood (30 %)
+and laminate (15 %), whose coat mirrors the lamp as a sheen across the table. Wood pores break up
+that reflection. EEVEE adds ambient occlusion within 18 mm of a surface. The camera favours views
+from above within the 2D generator's ranges - tilt 0-60°, field of view 45-55°, 1.8-4.2 card heights
+away - and is held by hand, steady, or sweeping sideways. The shares are estimates.
 
 **The light.** Half the sequences are lit by ceiling lamps: one to three discs or rectangles 20-60
 cm across, drawn towards the small end, as ceiling lights 1.4-2.0 m or pendants 0.7-1.2 m above the
@@ -518,11 +521,11 @@ pile, the first within 35 cm of the middle of the table, the room around them ad
 light on the pile. In 60 % of them - 30 % of all sequences - the first lamp is a small one, 5-15 cm
 across like a bulb or a spot, put where the camera sees its mirror image on the laid card, at most
 1.5 m to the side and on a point the phone does not hide; the phone hides every point tried in about
-0.2 % of them. That lamp's size and the glossy decks' coat are calibrated to the glare of two
+0.1 % of them. That lamp's size and the glossy decks' coat are calibrated to the glare of two
 evening sessions (below). The rest is a small lamp with hard shadows (15 %), a large diffuse source
 like a window (15 %), or one of Blender's HDRI panoramas (20 %). Lamps are 2700-6500 K, drawn
 towards warm (median 3650 K), and the camera's white balance removes only 20-70 % of their cast, so
-the card white spans from warm to the scans' own blue as in real frames: B/R of the paper 0.85 /
+the original renders ranged from warm to the scans' own blue, with B/R of the paper 0.85 /
 0.99 / 1.10 (10th / 50th / 90th percentile of rendered positives), against 0.92 / 0.96 / 1.03 in
 `data/real/val` and session medians of 0.87-1.11 in the recorded sessions. The scans themselves are
 bluish (B/R 1.10 French, 1.14 German), which a neutral lamp keeps.
@@ -536,13 +539,10 @@ the paper and compresses everything brighter towards white - and a highlight rol
 every channel above level 238 smoothly towards 248, so a mirrored lamp becomes a soft wash rather
 than a clipped spot. `scene.py` holds both curves; the Khronos curve is within about one level (at
 most 1.4 in 255) of Blender's own view transform. The exposure of each sequence is set like a
-phone's automatic exposure: the paper at the pile is metered to a level drawn from the real
-distribution, 133 at its lowest and 244 at its highest, with no channel of it above 246, the real
-paper's 99th percentile. Rendered positives come out at 182 / 229 / 240. Their low end is darker
-because a warm cast lowers the darkest channel below the metered level, and their paper's brightest
-channel sits at 246 / 247 (50th / 90th percentile) against 236 / 243 in real frames: the scans'
-paper has little red (linear R/G 0.83 French, 0.79 German), so its other channels stand well above
-the metered one, and the ceiling of 246 decides the exposure in about two thirds of the sequences.
+phone's automatic exposure. A neutral grey with the luminance of the measured paper at the pile
+targets a level drawn from the real distribution, 133 at its lowest and 244 at its highest.
+The brightest paper channel is limited to 246, the real paper's 99th percentile. This reduces
+the influence of the weak red channel in the scans on the brightness of the whole table.
 AgX and Filmic were measured and not taken: at the real paper level AgX turns the yellow of the
 bells into beige, and both squeeze the card white's B/R into 0.94-1.03, so they could not show the
 warm evening casts under which the shipped model reads German cards as bells.
@@ -577,6 +577,9 @@ shares are assumptions. The check does not ask where on the face the pips are, s
 white between them counts too, and it measures a grey ink, which red and yellow pips may keep better
 - a readable card is sometimes left out rather than one counted wrong. The labels are written in the
 format above, so a dataset of 3D frames trains with `train.py` unchanged.
+
+The glare, dataset and speed measurements below refer to the renderer before the changes
+to the hand, motion, camera, materials and exposure.
 
 **Rendered glare against real glare.** Measured the same way on both - the card's face warped onto
 its scan, the darkest channel's spread in windows 0.2 card widths wide against the scan's - the

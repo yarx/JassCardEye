@@ -1,13 +1,13 @@
 # 3D counting sequences (src/tools/render3d)
 
-Renders what a phone sees at the table while cards are counted: a hand carries a card over the pile,
-lowers it and lets go, the card falls the last centimetre and settles, and the phone shakes a little
-in the other hand. Blender renders it with the shadows of the hand and the phone - hard under a
-small lamp, soft under ceiling lamps and a window - real motion blur, glossy cards and tables that
-mirror a lamp over the table, and a tone curve and exposure like a phone's. A frame's label starts
-from the scene's geometry, with the 2D generator's rules; a glare check on two small extra renders
-then turns a card whose value a mirrored lamp washes out into a negative. Why this exists, what it
-showed and how it relates to the 2D generator is in "3D counting sequences" in
+Renders a counting sequence from a phone's point of view. A hand tosses a card onto the pile or
+places it gently. The card turns in flight, slides and stops. Blender renders it with the shadows of
+the hand and the phone - hard under a small lamp, soft under ceiling lamps and a window - real
+motion blur, glossy cards and tables that mirror a lamp over the table, and a tone curve and
+exposure like a phone's. A frame's label starts from the scene's geometry, with the 2D generator's
+rules. A glare check on two small extra renders then turns a card whose value a mirrored lamp washes
+out into a negative. Why this exists, what it showed and how it relates to the 2D generator is in
+"3D counting sequences" in
 [context/architecture/data-pipeline.md](../../../context/architecture/data-pipeline.md).
 
 | File | What it does |
@@ -23,6 +23,33 @@ Blender 4.2 or newer - it was built and measured with **Blender 5.2.1 LTS**. `ma
 the Dataset Tool look for `$BLENDER`, then `/Applications/Blender.app`, then `blender` on the path.
 Nothing else: the scripts use Blender's own Python with the numpy it ships, the standard library,
 and the card scans in `data/cards`.
+
+## Reference recordings and motion
+
+The local recordings in `output/sessions/` are useful for comparing timing, framing and light.
+They are not inputs to the renderer. The ten CSV logs have 186 rows with `committed=1`.
+The longer side of the detected box, `max(w,h)`, spans 34 / 39 / 57 % of the frame at the
+10th / 50th / 90th percentiles. Those are detections and can include mistakes. In
+`20261009-211211` the card enters from the left around frame 435 and reaches the pile by
+frame 441. In `20261009-205651` a reflection crosses the print around frame 183.
+
+The following choices approximate those observations. The shares and speeds are assumptions.
+
+- A toss (70 %) leaves the hand 40–65 mm above the pile at 0.7–1.2 m/s horizontally.
+  A gentle placement starts its fall at 20–27 mm and 0.06–0.19 m/s. Both keep their horizontal
+  speed in flight, fall under gravity and slow to a stop over 55 ms on the pile. This is a
+  prescribed path with rigid cards. The fingers move together and the pile stays still on impact.
+- The pile radius varies from 0.20 to 0.48 card heights. The camera aims up to 0.29 card
+  heights off centre on each axis. It favours views from above, particularly on the steady path.
+  A fixed horizontal reference keeps the phone from spinning as it crosses the vertical.
+- The wood shader varies rings, fibres and pores separately. The pores break up the reflection.
+  EEVEE adds short-range ambient occlusion. Metering uses the luminance of the paper patch
+  so the blue cast of the scans does not drive up the exposure.
+
+For a repeatable comparison use the preview job below with `deck=german`, `played=5`,
+`table=wood`, `light=ceiling` and seeds 1 (toss), 7 (placement) and 13 (glare).
+Render again to see the change. Existing JPEGs retain their original appearance.
+The 600-image, glare comparison and speed measurements below predate these changes.
 
 ## A dataset
 
@@ -100,25 +127,23 @@ otherwise.
 |---|---|
 | Light (`LIGHT_WEIGHTS`) | `ceiling` 50 %, `lamp` 15 % (a lamp of 1-6 cm radius, 60-160 W, 0.7-1.6 m up and up to 1.1 m to the side, with hard shadows), `diffuse` 15 % (a 1.8 m source like a window), `hdri` 20 % (one of Blender's eight studio panoramas) |
 | Ceiling lamps | 1, 2 or 3 (60 / 30 / 10 %), discs or rectangles 20-60 cm, drawn towards small (`0.2 + 0.4 u²` m), 40-150 W; pendants 0.7-1.2 m above the pile in 30 %, ceiling lights 1.4-2.0 m otherwise; the first within 35 cm of the pile, the others 0.45-1.2 m from it; the room adds 20-60 % of the light on the pile |
-| Glare aimed at the pile (`GLARE_SHARE`, `AIMED_LAMP_SIZE`) | 30 % of all sequences (60 % of the ceiling ones): the first lamp is a small one, 5-15 cm across like a bulb or a spot (calibrated), put where the camera sees its mirror image on the laid card, on a point within 40 % of the card's width and height from its centre, at most 1.5 m to the side (lower if needed). Up to 8 points are tried for one the phone does not hide; when it hides all eight, the lamp stays at the last and `aim_seen` is false - 7 of the 3010 aimed sequences among 10 000 that `make_dataset.py` draws |
+| Glare aimed at the pile (`GLARE_SHARE`, `AIMED_LAMP_SIZE`) | 30 % of all sequences (60 % of the ceiling ones): the first lamp is a small one, 5-15 cm across like a bulb or a spot (calibrated), put where the camera sees its mirror image on the laid card, on a point within 40 % of the card's width and height from its centre, at most 1.5 m to the side (lower if needed). Up to 8 points are tried for one the phone does not hide; when it hides all eight, the lamp stays at the last and `aim_seen` is false - 3 of the 3010 aimed sequences among 10 000 that `make_dataset.py` draws |
 | Colour temperature | 2700-6500 K, drawn towards warm (`2700 + 3800 u²`, median 3650 K) |
-| White balance | removes 20-70 % of the light's cast; the card white then has B/R 0.85 / 0.99 / 1.10 (10th / 50th / 90th percentile), measured on rendered positives, against 0.92 / 0.96 / 1.03 in `data/real/val` |
+| White balance | removes 20-70 % of the light's cast; the original renders had card white B/R 0.85 / 0.99 / 1.10 (10th / 50th / 90th percentile), measured on rendered positives, against 0.92 / 0.96 / 1.03 in `data/real/val` |
 | Deck finish | glossy 60 %: a coat of weight 0.2-0.5 and roughness 0.1-0.22 (calibrated) over a base of roughness 0.4-0.6; matte 40 %: no coat, roughness 0.45-0.7 |
 | Tables | felt 15 %, solid 10 %, speckle 10 %, checker 10 %, tartan 10 % (cloth, roughness 0.9), wood 30 % (roughness 0.35-0.6), laminate 15 % (roughness 0.3-0.5), both with a coat of weight 1.0 and roughness 0.05-0.3 and 0.1-0.35 |
 | Tone curve | Blender's *Khronos PBR Neutral*: colours kept up to the paper, everything brighter compressed towards white. `scene.py` holds the curve itself and `render_table.py` applies it to the linear render; Blender's own view transform, a lookup table, differs from it by at most 1.4 levels in 255, at paper-like colours (`test_scene.py` checks ten colours) |
 | Highlight roll-off (`ROLL_OFF_KNEE`, `ROLL_OFF_CEILING`) | above level 238 every channel bends smoothly towards 248, without a kink, so a mirrored lamp becomes a soft wash instead of a clipped spot, as on a phone. 238 is the real paper's 90th percentile below; 248 is measured: the cores of the real glare reach 244-247 in the darkest channel, and in `data/real/val` the darkest channel's 99.5th percentile inside a label box is at most 248 in 99 % of the boxes |
-| Exposure (`PAPER_LEVELS`, `PAPER_CEILING`) | metered per sequence on a 2 cm patch of paper rendered at the pile: the deck's paper colour at that brightness reaches a level drawn from the real paper (quantiles 0 / 1 / 5 / 10 / 25 / 50 / 75 / 90 / 99 / 100 % = 133 / 145 / 162 / 203 / 221 / 229 / 234 / 238 / 240 / 244: the 90th percentile of the darkest channel in the 513 label boxes of `data/real/val`, measured), and no channel of the paper goes above 246, the 99th percentile of the real paper's brightest channel (measured) |
+| Exposure (`PAPER_LEVELS`, `PAPER_CEILING`) | metered per sequence on a 2 cm patch of paper rendered at the pile: a neutral grey of the same luminance targets a level drawn from the real paper (quantiles 0 / 1 / 5 / 10 / 25 / 50 / 75 / 90 / 99 / 100 % = 133 / 145 / 162 / 203 / 221 / 229 / 234 / 238 / 240 / 244: the 90th percentile of the darkest channel in the 513 label boxes of `data/real/val`, measured), and no channel of the paper goes above 246, the 99th percentile of the real paper's brightest channel (measured) |
 | Paper and ink | paper is the scans' measured colour (linear RGB 0.51 / 0.61 / 0.63 French, 0.47 / 0.60 / 0.64 German); ink is a tenth of it |
 
 AgX and Filmic were tried and not taken: at the real paper level AgX turns the bells' yellow into
 beige, and both squeeze the card white's B/R into 0.94-1.03, so a warm evening cast cannot be shown.
 
-On a 600-image dataset the paper of the positives comes out at 182 / 229 / 240 (10th / 50th / 90th
-percentile of the darkest channel, against 203 / 229 / 238 real). The low end is darker because a
-warm cast lowers the darkest channel below the metered level, and the paper's brightest channel sits
-at 246 / 247 (50th / 90th percentile) against 236 / 243 real: the scans' paper has little red
-(linear R/G 0.83 French, 0.79 German), so its other channels stand well above the metered one, and
-`PAPER_CEILING` decides the exposure in about two thirds of the sequences.
+In the earlier 600-image dataset, paper on positives reached 182 / 229 / 240 (10th / 50th / 90th
+percentiles of the darkest channel, against 203 / 229 / 238 real). Its brightest channel reached
+246 / 247 (50th / 90th percentiles) against 236 / 243 real. That meter targeted the weakest
+channel of the scanned paper, which made the ceiling decide exposure in about two thirds of scenes.
 
 Blender writes every frame as linear OpenEXR without the exposure; `render_table.py` multiplies it
 by the metered exposure, applies the tone curve and the roll-off with numpy and writes the JPEG at

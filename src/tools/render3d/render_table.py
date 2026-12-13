@@ -175,30 +175,50 @@ def table_material(table: dict) -> bpy.types.Material:
         links.new(along.outputs["Fac"], maximum.inputs[1])
         links.new(maximum.outputs[0], mix.inputs["Factor"])
     elif kind == "wood":
-        stretch = nodes.new("ShaderNodeMapping")
-        stretch.inputs["Scale"].default_value = (1.0, 0.08, 1.0)
-        links.new(mapping.outputs["Vector"], stretch.inputs["Vector"])
-        grain = nodes.new("ShaderNodeTexWave")
-        grain.bands_direction = "X"
-        grain.inputs["Scale"].default_value = 8.0
-        grain.inputs["Distortion"].default_value = 6.0
-        grain.inputs["Detail"].default_value = 4.0
-        grain.inputs["Detail Scale"].default_value = 1.5
-        links.new(stretch.outputs["Vector"], grain.inputs["Vector"])
-        fibres = nodes.new("ShaderNodeTexNoise")
-        fibres.inputs["Scale"].default_value = 30
-        fibres.inputs["Detail"].default_value = 6
-        links.new(stretch.outputs["Vector"], fibres.inputs["Vector"])
-        blend = nodes.new("ShaderNodeMath")
-        blend.operation = "MULTIPLY_ADD"
-        blend.inputs[1].default_value = 0.7
-        links.new(grain.outputs["Fac"], blend.inputs[0])
-        links.new(fibres.outputs["Fac"], blend.inputs[2])
-        ramp = nodes.new("ShaderNodeValToRGB")
-        ramp.color_ramp.elements[0].position = 0.35
-        ramp.color_ramp.elements[1].position = 0.95
-        links.new(blend.outputs[0], ramp.inputs["Fac"])
-        links.new(ramp.outputs["Color"], mix.inputs["Factor"])
+        # Growth rings follow the broad contours of the board. The much narrower
+        # vessels break up both the colour and the reflection of the varnish.
+        stretch = nodes.new("ShaderNodeVectorMath")
+        stretch.operation = "MULTIPLY"
+        stretch.inputs[1].default_value = (1.0, 0.17, 1.0)
+        links.new(mapping.outputs["Vector"], stretch.inputs[0])
+
+        def noise(scale, detail, elongation):
+            vector = nodes.new("ShaderNodeVectorMath")
+            vector.operation = "MULTIPLY"
+            vector.inputs[1].default_value = (1, elongation, 1)
+            links.new(stretch.outputs[0], vector.inputs[0])
+            texture = nodes.new("ShaderNodeTexNoise")
+            texture.inputs["Scale"].default_value = scale
+            texture.inputs["Detail"].default_value = detail
+            links.new(vector.outputs[0], texture.inputs["Vector"])
+            return texture.outputs["Fac"]
+
+        def multiply_add(value, gain, offset):
+            node = nodes.new("ShaderNodeMath")
+            node.operation = "MULTIPLY_ADD"
+            links.new(value, node.inputs[0])
+            node.inputs[1].default_value = gain
+            if isinstance(offset, float):
+                node.inputs[2].default_value = offset
+            else:
+                links.new(offset, node.inputs[2])
+            return node.outputs[0]
+
+        contour = noise(1.3, 2, 0.8)
+        grain = noise(17, 3, 0.27)
+        pores = noise(105, 2, 0.55)
+        rings = nodes.new("ShaderNodeMath")
+        rings.operation = "SINE"
+        links.new(multiply_add(contour, 95, grain), rings.inputs[0])
+        tone = multiply_add(grain, 1.15, multiply_add(pores, 1.35, -1.05))
+        tone = multiply_add(contour, 0.58, tone)
+        links.new(multiply_add(rings.outputs[0], 0.085, tone), mix.inputs["Factor"])
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Distance"].default_value = 0.00012
+        bump.inputs["Strength"].default_value = 0.32
+        links.new(pores, bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Coat Normal"])
     elif kind == "laminate":
         noise = nodes.new("ShaderNodeTexNoise")
         noise.inputs["Scale"].default_value = 60
@@ -261,6 +281,9 @@ def build_lights(scene: bpy.types.Scene, light: dict) -> None:
             data.shape = "DISK" if lamp["shape"] == "disc" else "RECTANGLE"
             data.size = lamp["size"]
             data.size_y = lamp["size_y"]
+        # The default shadow texel can swallow an entire 0.3 mm card edge.
+        data.shadow_maximum_resolution = 0.0002
+        data.shadow_filter_radius = 0.6
         data.energy = lamp["power"] * brightest
         data.color = tint
         obj = bpy.data.objects.new(data.name, data)
@@ -270,48 +293,75 @@ def build_lights(scene: bpy.types.Scene, light: dict) -> None:
 
 
 def hand_mesh(hand: dict) -> bpy.types.Mesh:
-    """A hand holding a card at its near edge, as metaballs turned into a mesh.
+    """Loft the wrist, palm and bent fingers in millimetres around the grip.
 
-    Hand-local axes: x from the hand towards the card, y to its left, z up; the grip is the origin. The
-    fingers lie under the card, the thumb on top of its edge, and the forearm leaves the frame.
+    Local x points along the fingers. The card lies at z=0 between the pads
+    of the fingers and the thumb. Overlapping roots stay inside the palm.
     """
-    k = hand["size"]
-    ball = bpy.data.metaballs.new("hand")
-    ball.resolution = 0.004
-    ball.render_resolution = 0.0025
-    ball.threshold = 0.5
+    vertices, faces = [], []
+    steps = 20
+    scale = hand["size"] * 0.001
 
-    def ellipsoid(center, radii):
-        e = ball.elements.new(type="ELLIPSOID")
-        e.co = Vector(center) * k
-        e.radius = 1.0
-        e.size_x, e.size_y, e.size_z = (r * k for r in radii)
+    def loft(sections):
+        # Each transverse section gives centre x/y/z and half-width and height.
+        start = len(vertices)
+        for x, y, z, w, h in sections:
+            for i in range(steps):
+                a = math.tau * i / steps
+                vertices.append((x * scale, (y + w * math.cos(a)) * scale, (z + h * math.sin(a)) * scale))
+        end = len(vertices) - steps
+        faces.append(tuple(reversed(range(start, start + steps))))
+        for base in range(start, end, steps):
+            for i in range(steps):
+                a, b = base + i, base + (i + 1) % steps
+                faces.append((a, b, b + steps, a + steps))
+        faces.append(tuple(range(end, end + steps)))
 
-    def capsule(a, b, radius):
-        a, b = Vector(a) * k, Vector(b) * k
-        e = ball.elements.new(type="CAPSULE")
-        e.co = (a + b) / 2
-        e.radius = radius * k
-        e.size_x = (b - a).length / 2
-        e.rotation = Vector((1, 0, 0)).rotation_difference((b - a).normalized())
+    loft([(-390, -15, 115, 43, 40), (-220, -10, 65, 36, 33), (-160, -6, 43, 30, 25),
+          (-124, -3, 29, 27, 20), (-108, -2, 23, 28, 19), (-92, 0, 18, 32, 19),
+          (-71, 2, 14, 40, 21), (-55, 1, 10, 40, 19), (-43, 0, 7, 38, 16),
+          (-34, 0, 5, 34, 13), (-29, 0, 3, 27, 9), (-26, 0, 2, 18, 4)])
+    for y, tip, r in ((26, 13, 9), (8, 18, 9.5), (-10, 13, 8.7), (-26, 3, 7.3)):
+        loft([(-53, y, 7, r, r), (-38, y, 4, r * 1.08, r * 1.12),
+              (-26, y * 0.98, -3, r, r), (-16, y * 0.94, -8, r, r * 0.93),
+              (-8, y * 0.91, -9, r * 0.94, 8), (tip - 8, y * 0.89, -7.4, r * 0.92, 7.2),
+              (tip - 3, y * 0.88, -7, r * 0.74, 6), (tip, y * 0.87, -7, 2, 2)])
+    loft([(-89, 17, 18, 11, 12), (-71, 26, 17, 17, 18), (-56, 34, 15, 16, 16),
+          (-39, 37, 14, 13, 13), (-25, 33, 12, 12, 11), (-16, 28, 11, 12, 11),
+          (-10, 24, 10, 11, 10), (0, 17, 9.6, 11, 9.4), (9, 11, 9, 10, 8.8),
+          (15, 7, 8, 7, 6.4), (18, 5, 8, 2, 2)])
 
-    # Back of the hand, the four fingers bent at the knuckles and tucked under the card's edge, the
-    # thumb pressing on top of it, and the forearm.
-    ellipsoid((-0.07, 0.0, 0.008), (0.046, 0.042, 0.016))
-    for y, length in ((0.0215, 0.9), (0.0073, 1.0), (-0.0073, 0.97), (-0.0215, 0.82)):
-        knuckle, bend = (-0.036, y, 0.006), (-0.014, y * 0.97, -0.006)
-        capsule(knuckle, bend, 0.0105)
-        capsule(bend, (0.004 + 0.016 * length, y * 0.93, -0.0105), 0.0095)
-    capsule((-0.066, 0.038, 0.012), (-0.024, 0.028, 0.009), 0.012)
-    capsule((-0.024, 0.028, 0.009), (0.012, 0.014, 0.0062), 0.0105)
-    capsule((-0.10, 0.0, 0.02), (-0.45, 0.0, 0.15), 0.034)
-
-    holder = bpy.data.objects.new("hand_balls", ball)
-    bpy.context.scene.collection.objects.link(holder)
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    mesh = bpy.data.meshes.new_from_object(holder.evaluated_get(depsgraph))
-    bpy.data.objects.remove(holder)
+    # A curved thumbnail follows the last phalanx.
+    nail_start = len(faces)
+    loft([(-4, 20, 19, 2, 0.4), (-2, 19, 18.6, 6.6, 1.1), (4, 15, 18.1, 7.6, 1.4),
+          (10, 11, 16.9, 7.5, 1.2), (13, 9, 15.8, 6, 0.9), (15, 8, 14.8, 3, 0.45)])
+    mesh = bpy.data.meshes.new("hand")
+    mesh.from_pydata(vertices, [], faces)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+        if poly.index >= nail_start:
+            poly.material_index = 1
     return mesh
+
+
+def hand_materials(mesh: bpy.types.Mesh, color) -> None:
+    skin, bsdf = principled("skin", color, 0.52)
+    bsdf.inputs["Subsurface Weight"].default_value = 0.15
+    bsdf.inputs["Subsurface Scale"].default_value = 0.003
+    nodes, links = skin.node_tree.nodes, skin.node_tree.links
+    coords = nodes.new("ShaderNodeTexCoord")
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 95
+    noise.inputs["Detail"].default_value = 5
+    links.new(coords.outputs["Object"], noise.inputs["Vector"])
+    tint = nodes.new("ShaderNodeMix")
+    tint.data_type = "RGBA"
+    tint.inputs[6].default_value = (*S._scale(color, 0.73), 1)
+    tint.inputs[7].default_value = (*S._scale(color, 1.21), 1)
+    links.new(noise.outputs["Fac"], tint.inputs["Factor"])
+    links.new(tint.outputs[2], bsdf.inputs["Base Color"])
+    mesh.materials.append(skin)
+    mesh.materials.append(principled("nail", S.lerp(color, (0.60, 0.32, 0.29), 0.35), 0.35)[0])
 
 
 def pose_matrix(position, heading_or_yaw: float, tilt: float, tilt_heading: float) -> Matrix:
@@ -354,7 +404,7 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
     scene.view_settings.view_transform = S.VIEW_TRANSFORM
     scene.view_settings.look = "None"
 
-    back, edge = back_material(), principled("edge", (0.85, 0.84, 0.8), 0.6)[0]
+    back, edge = back_material(), principled("edge", (0.34, 0.31, 0.27), 0.6)[0]
     deck = params["deck"]
 
     def card_object(label: str) -> bpy.types.Object:
@@ -374,12 +424,12 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
     laid = [card_object(card["label"]) for card in scene_data["laid"]]
 
     hand = None
-    if scene_data["hand"] is not None:
+    if scene_data["hand"] is not None and laid:
         mesh = hand_mesh(scene_data["hand"])
-        skin, bsdf = principled("skin", scene_data["hand"]["skin"], 0.55)
-        bsdf.inputs["Subsurface Weight"].default_value = 0.25
-        mesh.materials.append(skin)
+        hand_materials(mesh, scene_data["hand"]["skin"])
         hand = bpy.data.objects.new("hand", mesh)
+        smooth = hand.modifiers.new("round joints", "SUBSURF")
+        smooth.levels = smooth.render_levels = 2
         hand.rotation_mode = "QUATERNION"
         scene.collection.objects.link(hand)
 
@@ -405,27 +455,24 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
     for f in range(frames):
         t = f / fps
         position, target = S.camera_pose(scene_data["camera"], t, scene_data["duration"])
-        direction = Vector(target) - Vector(position)
-        look = direction.to_track_quat("-Z", "Y") @ Quaternion((0, 0, 1), scene_data["camera"]["roll"])
-        previous["phone"] = key(camera, Matrix.Translation(position) @ look.to_matrix().to_4x4(), f,
-                                previous.get("phone"))
+        view = scene_data["camera"]
+        axes = S.camera_axes(position, target, view["roll"], view["azimuth"])
+        look = Matrix(axes).transposed().to_4x4()
+        previous["phone"] = key(camera, Matrix.Translation(position) @ look, f, previous.get("phone"))
 
         for card, obj in zip(scene_data["laid"], laid):
             (x, y, z), (pitch, _, yaw) = S.laid_card_pose(card, t)
-            heading = card["entry"] + math.pi
+            heading = S.grip_heading(card, yaw)
             previous[obj.name] = key(obj, pose_matrix((x, y, z), yaw, pitch, heading), f, previous.get(obj.name))
 
         if hand is not None:
-            active = None
-            for card in scene_data["laid"]:
-                pose = S.hand_pose(card, t)
-                if pose is not None:
-                    active = pose
-            if active is None:
-                matrix = Matrix.Translation((0, 0, -1.0))  # under the table while no card is being laid
-            else:
-                (gx, gy, gz), heading, pitch = active
-                matrix = pose_matrix((gx, gy, gz), heading, pitch, heading)
+            # Park the hand off to the side between plays. Moving it below the
+            # table in one frame would put a streak across the pile at the cut.
+            index = min(len(laid) - 1, max(0, int((t - S.LEAD_SECONDS) / S.LAY_SECONDS)))
+            card = scene_data["laid"][index]
+            held_time = max(card["start"], min(t, card["start"] + S.LAY_SECONDS))
+            grip, heading, pitch = S.hand_pose(card, held_time)
+            matrix = pose_matrix(grip, heading, pitch, heading)
             previous["hand"] = key(hand, matrix, f, previous.get("hand"))
 
     for obj in [camera, *laid, *([hand] if hand else [])]:
@@ -434,7 +481,7 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
                 for point in curve.keyframe_points:
                     point.interpolation = "LINEAR"
     metered = meter_paper(scene, scene_data, frames - 1)
-    exposure = S.exposure_for(metered, scene_data["light"]["paper_level"], deck)
+    exposure = S.exposure_for(metered, scene_data["light"]["paper_level"])
     scene.view_settings.exposure = exposure
     return {"scene": scene, "camera": camera, "pile": pile, "laid": laid, "exposure": exposure, "metered": metered}
 
@@ -552,6 +599,13 @@ def configure_engine(scene: bpy.types.Scene, engine: str, samples: int) -> None:
     if engine == "eevee":
         scene.render.engine = "BLENDER_EEVEE"
         scene.eevee.taa_render_samples = samples
+        # Short-range occlusion in the gaps between cards and under the hand.
+        scene.eevee.use_raytracing = True
+        scene.eevee.ray_tracing_options.trace_max_roughness = 0.0
+        scene.eevee.use_fast_gi = True
+        scene.eevee.fast_gi_method = "AMBIENT_OCCLUSION_ONLY"
+        scene.eevee.fast_gi_distance = 0.018
+        scene.eevee.fast_gi_thickness_near = S.CARD_T
         return
     scene.render.engine = "CYCLES"
     cycles = scene.cycles

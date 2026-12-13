@@ -68,9 +68,8 @@ def check_light_and_material() -> None:
         deck = params.deck
         lit = 0.01 + seed / 30
         paper = tuple(p * c * lit for p, c in zip(S.PAPER_RGB[deck], light["cast"]))
-        exposure = S.exposure_for(paper, light["paper_level"], deck)
-        same_brightness = S.luminance(paper) / S.luminance(S.PAPER_RGB[deck])
-        neutral = min(S.display(S._scale(S.PAPER_RGB[deck], same_brightness * 2 ** exposure)))
+        exposure = S.exposure_for(paper, light["paper_level"])
+        neutral = min(S.display((S.luminance(paper) * 2 ** exposure,) * 3))
         brightest = max(S.display(S._scale(paper, 2 ** exposure)))
         check(brightest <= S.PAPER_CEILING + 0.5, f"seed {seed}: the paper's brightest channel at {brightest:.1f}")
         check(abs(neutral - light["paper_level"]) < 0.5 or abs(brightest - S.PAPER_CEILING) < 0.5,
@@ -169,7 +168,51 @@ def check_glare_rule() -> None:
     check(abs(S.glare_contrast(glossy_paper, glossy_ink) - left) < 1e-9, "the contrast is not the darkest channel's")
 
 
+def check_motion(card: dict, seed: int) -> None:
+    release = card["start"] + S.RELEASE * S.LAY_SECONDS
+    contact = release + S.flight_time(card)
+    rest = contact + S.SLIDE_SECONDS
+    # Undo the tilt and yaw, checking the grip in the plane of the card.
+    initial = None
+    for i in range(11):
+        t = release - card["approach"] * (1 - i / 10)
+        centre, (pitch, _, yaw) = S.laid_card_pose(card, t)
+        grip, heading, tilt = S.hand_pose(card, t)
+        delta = S._sub(grip, centre)
+        along = delta[0] * math.cos(heading) + delta[1] * math.sin(heading)
+        check(abs(tilt - pitch) < 1e-9 and abs(delta[2] + along * math.tan(pitch)) < 1e-9,
+              f"seed {seed}: the grip is off the face")
+        radius = along / math.cos(pitch)
+        point = (radius * math.cos(heading - yaw), radius * math.sin(heading - yaw))
+        edge = max(abs(point[0]) / S.CARD_W, abs(point[1]) / S.CARD_H)
+        check(abs(edge - 0.5) < 1e-9, f"seed {seed}: the grip is off the rim")
+        if initial is None:
+            initial = point
+        check(math.dist(initial, point) < 1e-9, f"seed {seed}: the grip slides along the edge")
+
+    def position(t):
+        return S.laid_card_pose(card, t)[0]
+
+    for event in (release, contact, rest):
+        check(math.dist(position(event - 1e-6), position(event + 1e-6)) < 5e-6,
+              f"seed {seed}: a jump in the card path")
+    mid = position((release + contact) / 2)
+    check(abs(mid[2] - card["z"] - 0.75 * card["drop_height"]) < 1e-9,
+          f"seed {seed}: card does not accelerate downwards")
+    check(abs(math.dist(position(release)[:2], position(contact)[:2]) - card["speed"] * S.flight_time(card)) < 1e-9,
+          f"seed {seed}: card loses horizontal speed before landing")
+    check(not S.laid_card_resting(card, rest - 1e-6) and S.laid_card_resting(card, rest),
+          f"seed {seed}: top card changes before the slide ends")
+    top = S.top_rest([], [card])
+    check(math.dist(position(rest)[:2], (top["x"], top["y"])) < 1e-9
+          and math.dist(position(rest), position(rest + 1)) < 1e-9,
+          f"seed {seed}: the final position differs from the glare target")
+
+
 def main() -> int:
+    left, right = [S.camera_axes((x, 0, 0.3), (0, 0, 0), 0.6, 0.4) for x in (-0.0001, 0.0001)]
+    check(all(S._dot(a, b) > 0.999 for a, b in zip(left, right)), "the camera rolls across the vertical")
+
     for seed in range(40):
         for deck in S.DECKS:
             params = S.Params(deck=deck, played=seed % 30, laid=1 + seed % 3, seed=seed,
@@ -196,15 +239,7 @@ def main() -> int:
                 (sx, sy, sz), _ = S.laid_card_pose(card, card["start"])
                 check(math.hypot(sx, sy) > 0.25 and sz > 0.1, f"seed {seed}: laid card does not start off the pile")
 
-                # The hand holds the card by its edge while carrying it, and is gone once the card lies.
-                carry = card["start"] + 0.4 * S.LAY_SECONDS
-                grip = S.hand_pose(card, carry)
-                (cx, cy, _), _ = S.laid_card_pose(card, carry)
-                check(grip is not None, f"seed {seed}: no hand while the card is carried")
-                if grip is not None:
-                    reach = math.hypot(grip[0][0] - cx, grip[0][1] - cy)
-                    check(S.CARD_W / 2 - 1e-6 <= reach <= math.hypot(S.CARD_W, S.CARD_H) / 2 + 1e-6,
-                          f"seed {seed}: the hand does not hold the card by its edge ({reach:.4f} m)")
+                check_motion(card, seed)
                 check(S.hand_pose(card, card["start"] + S.LAY_SECONDS + 0.01) is None,
                       f"seed {seed}: the hand is still there after its card")
 
