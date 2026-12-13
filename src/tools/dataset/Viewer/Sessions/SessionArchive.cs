@@ -7,9 +7,9 @@ namespace JassCardEye.Dataset.Viewer.Sessions;
 
 /// <summary>
 /// A session as both apps pack it: <c>session_&lt;time&gt;_&lt;discipline&gt;.zip</c>, holding a folder
-/// of the same name with the video, the recognition log and the session info. It is opened by unpacking that
-/// folder beside the archive, once; opening it again finds the folder and uses it, so frames labelled from it
-/// and the extracted files stay where they were.
+/// of the same name with the video, the recognition log, the light log and the session info. It is opened by
+/// unpacking that folder beside the archive, once; opening it again finds the folder and uses it, so frames
+/// labelled from it and the extracted files stay where they were.
 /// </summary>
 internal static class SessionArchive
 {

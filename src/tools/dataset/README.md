@@ -264,19 +264,22 @@ Going through them before labelling is quicker than skipping them one by one whi
 ### Analyse sessions
 
 A session recorded in the app with *Session aufzeichnen*, and what the model made of every frame of it, on
-one timeline. The columns of the recognition log and what counts as an anomaly are in
+one timeline. The columns of the recognition log and the light log, and what counts as an anomaly, are in
 [data-pipeline.md, "Session recordings"](../../../context/architecture/data-pipeline.md#session-recordings).
 
 - **Open sessions…** takes the ZIPs the apps write, one per session - each is unpacked once into a folder of
   its name beside it, and opened from there - or session videos with their log of the same name (`.csv`)
-  and, when it is there, the session info (`.json`) next to them. A pair that does not belong together - another number of frames than rows, or a frame at
-  another time than its row - is refused rather than shown with detections on the wrong pictures. Like
+  and, when they are there, the light log (`.light.csv`) and the session info (`.json`) next to them. A
+  pair that does not belong together - another number of frames than rows, or a frame at another time than
+  its row - is refused rather than shown with detections on the wrong pictures; a light log with another
+  number of rows than the log is left out, and the status line says so. Like
   Extract frames it needs ffmpeg, and ffprobe beside it.
 - **The timeline** runs from left to right through the session: each card the model named in a colour of
   its own, nothing as the dark ground, a white tick where a card was counted, and the anomalies in orange
   above. Click or drag to show a frame; ← and → step one frame.
 - **The frame** is shown with the model's box and card, the confidence, and whether it was counted there;
-  the status bar gives the frame number and its time.
+  the status bar gives the frame number and its time and, from the light log, whether the torch was on and
+  the gains the frame was corrected with.
 - **Anomalies** lists outliers, ghosts, cards taking turns, and counts that disagree with the frames around
   them; clicking one shows its frame. Below, **over all open sessions**, it counts confused pairs, ghosts per
   card, and the direct changes from one card to another. The changes include every card laid on the pile in
@@ -286,10 +289,11 @@ one timeline. The columns of the recognition log and what counts as an anomaly a
   them, the frame the app counted it on, and whether the settings being tried count it.
 - **Settings** replays every open session with another **threshold**, **rule** (Run or Majority) and number
   of **frames**, exactly as the app's pile decides. Per session it shows the device, app and model from the
-  session info, the threshold and rule the session was counted with (from the info, or else the rule that
-  explains the counts), how many cards the app counted and the replay counts, the cards counted **in
-  addition** - possible false counts, listed first because they weigh more than a missed card - and those
-  **no longer** counted, the short readings of one or two frames, and the distribution of confidences. On the
+  session info and whether the colour correction was on, from the light log in how many frames the torch was
+  on and the range of the gains, the threshold and rule the session was counted with (from the info, or else
+  the rule that explains the counts), how many cards the app counted and the replay counts, the cards
+  counted **in addition** - possible false counts, listed first because they weigh more than a missed card -
+  and those **no longer** counted, the short readings of one or two frames, and the distribution of confidences. On the
   timeline, frames below the threshold are dimmed and a green tick marks where the replay counts a card.
   **As recorded** goes back to the session's own settings. The log holds no detection below the threshold the
   app was running with, so a lower threshold changes nothing.

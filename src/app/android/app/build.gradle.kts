@@ -71,6 +71,12 @@ val checkReleaseInputs = tasks.register("checkReleaseInputs") {
 tasks.named { it in setOf("minifyReleaseWithR8", "packageRelease", "packageReleaseBundle", "packageReleaseUniversalApk") }
     .configureEach { dependsOn(checkReleaseInputs) }
 
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("../../tools/color_correction_cases.txt"))
+        .withPropertyName("colorCorrectionCases")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 android {
     namespace = "ch.yarx.jasscardeye"
     // 37.2 because the Compose BOM requires it; targetSdk and minSdk are decided separately below.

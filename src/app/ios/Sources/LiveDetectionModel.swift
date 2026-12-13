@@ -18,8 +18,8 @@ final class LiveDetectionModel {
     private(set) var pile: [String] = []
     /// Analysed frames per second (the real rate - dropped frames don't count).
     private(set) var fps: Double = 0
-    /// How long the last frame's Vision request took - crop, scaling, the model and its NMS - in
-    /// milliseconds.
+    /// How long the last frame's colour correction and Vision request took - crop, scaling, the model
+    /// and its NMS - in milliseconds.
     private(set) var inferenceMs: Double = 0
     /// Width/height of the camera image, needed to place the framing square over the preview.
     private(set) var imageAspect: CGFloat = 9.0 / 16.0
@@ -40,7 +40,14 @@ final class LiveDetectionModel {
     /// Not persisted and not carried between sessions: a room that was dark an hour ago says
     /// nothing about this one, and a light that came on by itself when the scanner opened would be
     /// a surprise rather than a convenience.
-    private(set) var torchOn = false
+    private(set) var torchOn = false {
+        didSet {
+            guard torchOn != oldValue else { return }
+            let on = torchOn
+            settings.withLock { $0.torch = on }
+            colorEstimate.withLock { $0.lightChanged() }
+        }
+    }
 
     /// Switches the torch, and takes the device's word for the result. iOS refuses the torch while
     /// the phone is too warm and turns it off again on its own, so trusting the request instead of
@@ -196,6 +203,7 @@ final class LiveDetectionModel {
         captureNote = nil
         let name = chosen.displayName(deck: deck)
         settings.withLock { $0.counting = true; $0.modeName = name }
+        colorEstimate.withLock { $0.reset() }
 
         // Only with the developer tools on: a switch nobody can see must not record.
         if developerTools && recordSession {
@@ -223,6 +231,7 @@ final class LiveDetectionModel {
             stabilityFrames: requiredFrames,
             deck: deck.rawValue,
             cameraLens: cameraLens.rawValue,
+            colorCorrection: colorCorrection ? SessionInfo.colorCorrectionOn : SessionInfo.colorCorrectionOff,
             discipline: discipline,
             startedAt: SessionInfo.timestamp())
     }
@@ -352,14 +361,18 @@ final class LiveDetectionModel {
     private nonisolated let settings = OSAllocatedUnfairLock(
         initialState: (confidence: Float(0.6), frames: LiveDetectionModel.defaultFrames,
                        counting: false, modeName: "", rule: StabilityRule.run,
-                       deck: JassDeck.french, variant: RecognitionVariant.c))
+                       deck: JassDeck.french, variant: RecognitionVariant.c, colorCorrection: true,
+                       torch: false))
 
-    /// Whether *Bild* and *Session aufzeichnen* are on screen. They are for looking into a wrong
-    /// count, not for playing, so they stay hidden until someone taps *Firma* on the *Über* page
-    /// five times - and hide again after five more. Persisted: whoever unlocked them wants them the
-    /// next time the app opens as well.
+    /// Whether *Bild*, *Session aufzeichnen* and *Farbkorrektur* are on screen. They are for looking
+    /// into a wrong count, not for playing, so they stay hidden until someone taps *Firma* on the
+    /// *Über* page five times - and hide again after five more. Persisted: whoever unlocked them wants
+    /// them the next time the app opens as well.
     var developerTools = false {
-        didSet { UserDefaults.standard.set(developerTools, forKey: Self.developerToolsKey) }
+        didSet {
+            UserDefaults.standard.set(developerTools, forKey: Self.developerToolsKey)
+            if !developerTools { colorCorrection = true }
+        }
     }
 
     private static let developerToolsKey = "developerTools"
@@ -367,6 +380,12 @@ final class LiveDetectionModel {
     /// Whether the next session is recorded end to end. Chosen before starting, next to the start
     /// button - a decision about the session, not something to fiddle with while counting.
     var recordSession = false
+
+    var colorCorrection = true {
+        didSet { let value = colorCorrection; settings.withLock { $0.colorCorrection = value } }
+    }
+
+    private nonisolated let colorEstimate = OSAllocatedUnfairLock(initialState: ColorCorrection())
 
     /// The recorder of the running session, nil when nothing is being recorded. Read on the camera
     /// queue for every frame and swapped from the main actor at the session boundaries.
@@ -617,6 +636,8 @@ final class LiveDetectionModel {
     @ObservationIgnored private nonisolated(unsafe) var lastAspect: CGFloat = 0
     @ObservationIgnored private nonisolated(unsafe) var lastWasEmpty = true
     private nonisolated(unsafe) static var errorReported = false
+    private nonisolated(unsafe) static var colorErrorReported = false
+    private nonisolated let colorCorrector = ColorCorrector()
 
     /// How often the frame rate and inference time are pushed to the UI. They are read by a human,
     /// so five times a second is plenty - publishing them per frame would invalidate the views
@@ -629,8 +650,9 @@ final class LiveDetectionModel {
         let aspect = width / height
         let region = Self.region(forAspect: aspect)
 
-        let (confidence, framesNeeded, counting, modeName, rule, deck, variant) = settings.withLock {
-            ($0.confidence, $0.frames, $0.counting, $0.modeName, $0.rule, $0.deck, $0.variant)
+        let (confidence, framesNeeded, counting, modeName, rule, deck, variant, correctColor, torch) = settings.withLock {
+            ($0.confidence, $0.frames, $0.counting, $0.modeName, $0.rule, $0.deck, $0.variant, $0.colorCorrection,
+             $0.torch)
         }
 
         // The recogniser of the variant the picker selected - not one still in place from before a
@@ -639,10 +661,28 @@ final class LiveDetectionModel {
         let recognizer = loaded.recognizer
 
         let started = CFAbsoluteTimeGetCurrent()
+        var source = ImageSource.pixelBuffer(buffer)
+        var analysedRegion: CGRect? = region
+        var light = SessionRecorder.FrameLight(torch: torch)
+        if correctColor {
+            if let (corrected, gains) = correctedSquare(buffer, region: region) {
+                source = .pixelBuffer(corrected)
+                analysedRegion = nil
+                light.correction = .on
+                light.gains = gains
+            } else {
+                light.correction = .failed
+                if !Self.colorErrorReported {
+                    Self.colorErrorReported = true
+                    Logger(subsystem: "ch.yarx.JassCardEye", category: "detect")
+                        .error("Colour correction failed, the frame is analysed uncorrected")
+                }
+            }
+        }
         var detections: [Detection] = []
         do {
-            detections = try recognizer.recognize(.pixelBuffer(buffer),
-                                                  regionOfInterest: region,
+            detections = try recognizer.recognize(source,
+                                                  regionOfInterest: analysedRegion,
                                                   minConfidence: confidence)
         } catch {
             // Reported once instead of swallowed - a frame source Vision cannot read looks exactly
@@ -661,8 +701,9 @@ final class LiveDetectionModel {
         detections.removeAll { CardLabel($0.label)?.deck != deck }
 
         // A requested save happens here, on this frame: the detections are known, so the file name
-        // can record what the model made of the very picture being written - including that it saw
-        // nothing, which is the case worth collecting.
+        // can record what the model made of this frame - including that it saw nothing, which is the
+        // case worth collecting. The file keeps the camera's colours; with the colour correction on,
+        // the model saw them corrected.
         if captureRequested.withLock({ let was = $0; $0 = false; return was }) {
             let top = detections.first
             let note: String
@@ -697,7 +738,7 @@ final class LiveDetectionModel {
         // This exact inference and commit decision travel with the accepted video frame.
         recorder.withLock { $0 }?.append(buffer, region: region, result: .init(
             label: best?.label, confidence: best?.confidence ?? 0,
-            box: best?.box ?? .zero, committed: committed != nil))
+            box: best?.box ?? .zero, committed: committed != nil), light: light)
 
         // Publish only what actually changed. Pointing the camera at nothing is the common case
         // and then there is nothing to send at all; the box needs every frame, the counters don't.
@@ -727,5 +768,14 @@ final class LiveDetectionModel {
             if aspectChanged { self.imageAspect = aspect }
             if let committed, self.show(committed) { self.cardCounted() }
         }
+    }
+
+    private nonisolated func correctedSquare(_ buffer: CVPixelBuffer,
+                                             region: CGRect) -> (CVPixelBuffer, ColorGains)? {
+        guard let square = ColorCorrector.square(of: buffer, region: region) else { return nil }
+        let samples = ColorCorrector.samples(of: buffer, square: square)
+        let gains = colorEstimate.withLock { $0.observe(samples); return $0.gains }
+        guard let corrected = colorCorrector.corrected(buffer, square: square, gains: gains) else { return nil }
+        return (corrected, gains)
     }
 }

@@ -20,10 +20,10 @@ import java.util.TreeMap
  * Records a whole counting session as a square video.
  *
  * What it writes is not the camera stream but the **analysed square, frame by frame as the model received
- * it** - same crop, including the frames dropped while an inference was running. Replayed later it follows
- * the run rather than the camera, which is what makes it usable as emulator input and as the basis of a
- * test case. It is not a perfect copy: encoding costs time inside the frame loop, so a recorded session runs
- * at a slightly lower analysis rate than the same session unrecorded.
+ * it, before its colour correction** - same crop, including the frames dropped while an inference was
+ * running. Replayed later it follows the run rather than the camera, which is what makes it usable as
+ * emulator input and as the basis of a test case. It is not a perfect copy: encoding costs time inside the
+ * frame loop, so a recorded session runs at a slightly lower analysis rate than the same session unrecorded.
  *
  * H.264 in MP4 through `MediaCodec`, written straight into Movies/JassCardEye as a pending file that only
  * becomes visible when the session closes (see [PendingMedia]) - so a half-written file never shows up where
@@ -31,12 +31,13 @@ import java.util.TreeMap
  *
  * With the video it writes the **recognition log**, a CSV of the same name in Documents/JassCardEye -
  * MediaStore keeps it out of Movies: one row per frame in the video, saying what the model made of it, row n for
- * frame n. With it goes [sessionInfo], the session info ([SessionInfo]) as JSON: device, app, model and the settings the
- * pile counted with. The encoder may drop a frame it was given, so a row is written only
- * when a frame comes out of the encoder, matched to its analysis by the presentation time [RecordingSurface]
- * stamped on it.
+ * frame n. Beside it goes the **light log** (`.light.csv`), row n for frame n as well: whether the torch was on and
+ * which colour correction the model's picture got. With them goes [sessionInfo], the session info ([SessionInfo]) as
+ * JSON: device, app, model and the settings the pile counted with. The encoder may drop a frame it was given, so a
+ * row is written only when a frame comes out of the encoder, matched to its analysis by the presentation time
+ * [RecordingSurface] stamped on it.
  *
- * When the session ends, the three are packed into one ZIP in Documents/JassCardEye ([SessionArchive]) and the
+ * When the session ends, the four are packed into one ZIP in Documents/JassCardEye ([SessionArchive]) and the
  * loose files are discarded before anyone sees them, so one file per session is what gets copied off the phone.
  */
 class SessionRecorder(private val context: Context, val fileName: String, private val sessionInfo: String? = null) {
@@ -67,15 +68,34 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
         }
     }
 
+    data class FrameLight(
+        val torch: Boolean = false,
+        val correction: Correction = Correction.OFF,
+        val gains: ColorGains = ColorGains.IDENTITY,
+    ) {
+        enum class Correction(val token: String) { ON("on"), OFF("off"), FAILED("failed") }
+
+        fun row(index: Int): String {
+            val numbers = listOf(gains.red, gains.green, gains.blue).joinToString(",") { "%.4f".format(Locale.US, it) }
+            return "$index,${if (torch) 1 else 0},${correction.token},$numbers\n"
+        }
+
+        companion object {
+            const val HEADER = "frame,torch,correction,red,green,blue\n"
+        }
+    }
+
     private var renderer: RecordingSurface? = null
     private var csvMedia: PendingMedia? = null
     private var infoMedia: PendingMedia? = null
     private var csv: OutputStream? = null
+    private var lightMedia: PendingMedia? = null
+    private var lightLog: OutputStream? = null
     private var startedAt: Long? = null
     private var lastSubmitted = -1L
     private var lastWritten = -1L
     private var firstWritten: Long? = null
-    private val pending = TreeMap<Long, FrameResult>()
+    private val pending = TreeMap<Long, Pair<FrameResult, FrameLight>>()
     private val lock = Any()
     private var codec: MediaCodec? = null
     private var surface: Surface? = null
@@ -91,7 +111,7 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
     private val info = MediaCodec.BufferInfo()
 
     /** Appends the analysed square of this frame. Does nothing once the recording is closed or has failed. */
-    fun append(square: Bitmap, result: FrameResult = FrameResult()): Unit = synchronized(lock) {
+    fun append(square: Bitmap, result: FrameResult = FrameResult(), light: FrameLight = FrameLight()): Unit = synchronized(lock) {
         // A recording that has already broken must not keep paying for itself inside the inference loop.
         if (closed || failure != null) return
         if (square.width < 16) return
@@ -106,7 +126,7 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
             // At least a millisecond apart, so every frame can be found again by its time alone - the Dataset Tool
             // seeks to a tenth of a millisecond before it.
             val time = maxOf(now - checkNotNull(startedAt), lastSubmitted + MIN_SPACING_US)
-            pending[time] = result
+            pending[time] = result to light
             renderer.draw(square, time)
             lastSubmitted = time
             drain(endOfStream = false)
@@ -123,7 +143,7 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
         val codec = codec
         if (codec == null || lastSubmitted < 0) {
             release()
-            media?.discard(); csvMedia?.discard(); infoMedia?.discard()
+            media?.discard(); csvMedia?.discard(); lightMedia?.discard(); infoMedia?.discard()
             return Outcome.NothingRecorded
         }
         return try {
@@ -131,6 +151,7 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
             drain(endOfStream = true)
             check(frameCount > 0) { "Der Encoder hat kein Frame geschrieben" }
             csv?.flush(); csv?.close(); csv = null
+            lightLog?.flush(); lightLog?.close(); lightLog = null
             // stop writes the MP4 index; a failure here must not publish a broken pair.
             if (muxing) { muxer?.stop(); muxing = false }
             release()
@@ -141,13 +162,14 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
                 Outcome.Saved("$baseName.zip", frameCount)
             } else {
                 checkNotNull(csvMedia).commit()
+                checkNotNull(lightMedia).commit()
                 infoMedia?.commit()
                 checkNotNull(media).commit()
                 Outcome.Saved(fileName, frameCount, "nicht gepackt: $problem")
             }
         } catch (error: Exception) {
             release()
-            media?.discard(); csvMedia?.discard(); infoMedia?.discard()
+            media?.discard(); csvMedia?.discard(); lightMedia?.discard(); infoMedia?.discard()
             Outcome.Failed("Aufnahme nicht abgeschlossen: ${describe(error)}")
         }
     }
@@ -155,13 +177,14 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
     private val baseName: String get() = fileName.substringBeforeLast('.')
 
     /**
-     * Copies the still pending video, log and info into one ZIP in Documents/JassCardEye, publishes it and discards
-     * the three. Returns null when that worked, and why not otherwise - with the three left pending.
+     * Copies the still pending video, logs and info into one ZIP in Documents/JassCardEye, publishes it and discards
+     * them. Returns null when that worked, and why not otherwise - with them left pending.
      */
     private fun pack(): String? {
         val parts = listOfNotNull(
             media?.let { fileName to it },
             csvMedia?.let { "$baseName.csv" to it },
+            lightMedia?.let { "$baseName.light.csv" to it },
             infoMedia?.let { "$baseName.json" to it },
         )
         var archive: PendingMedia? = null
@@ -200,6 +223,10 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
             csv = context.contentResolver.openOutputStream(checkNotNull(csvMedia).uri)
                 ?: error("Protokoll konnte nicht geöffnet werden")
             checkNotNull(csv).write(FrameResult.HEADER.toByteArray(Charsets.UTF_8))
+            lightMedia = PendingMedia.insert(context, PendingMedia.Kind.SESSION_CSV, "$baseName.light.csv")
+            lightLog = context.contentResolver.openOutputStream(checkNotNull(lightMedia).uri)
+                ?: error("Protokoll konnte nicht geöffnet werden")
+            checkNotNull(lightLog).write(FrameLight.HEADER.toByteArray(Charsets.UTF_8))
             sessionInfo?.let { json ->
                 val entry = PendingMedia.insert(context, PendingMedia.Kind.SESSION_INFO, fileName.substringBeforeLast('.') + ".json")
                 infoMedia = entry
@@ -263,12 +290,13 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
                         data.limit(info.offset + info.size)
                         val pts = info.presentationTimeUs
                         check(pts > lastWritten) { "Encoder liefert Frames in anderer Reihenfolge" }
-                        val result = pending.remove(pts) ?: error("Encoder-Frame ohne passenden Analyse-Zeitstempel")
+                        val (result, light) = pending.remove(pts) ?: error("Encoder-Frame ohne passenden Analyse-Zeitstempel")
                         pending.headMap(pts).clear() // earlier inputs missing from output were dropped
                         if (firstWritten == null) firstWritten = pts
                         info.presentationTimeUs = pts - checkNotNull(firstWritten)
                         muxer.writeSampleData(track, data, info)
                         checkNotNull(csv).write(result.row(frameCount, info.presentationTimeUs).toByteArray(Charsets.UTF_8))
+                        checkNotNull(lightLog).write(light.row(frameCount).toByteArray(Charsets.UTF_8))
                         lastWritten = pts
                         frameCount++
                     }
@@ -284,12 +312,13 @@ class SessionRecorder(private val context: Context, val fileName: String, privat
         Log.w("JassCardEye", reason)
         failure = reason
         release()
-        media?.discard(); csvMedia?.discard(); infoMedia?.discard()
+        media?.discard(); csvMedia?.discard(); lightMedia?.discard(); infoMedia?.discard()
     }
 
     private fun release() {
         runCatching { renderer?.close() }; renderer = null
         runCatching { csv?.close() }; csv = null
+        runCatching { lightLog?.close() }; lightLog = null
         pending.clear()
         runCatching { codec?.stop() }
         runCatching { codec?.release() }

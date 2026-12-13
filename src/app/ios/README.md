@@ -15,7 +15,7 @@ The app counts a pile of Jass cards after a game. The start questions settle dec
 trick and factor; then the phone is held over the pile, the top card is recognised frame by frame,
 committed once it is stable, and the points add up. Around that sit the settings (model, lens,
 stability, feedback, purchase), the demo with blurred points and its one purchase, the *Über* page, and
-the hidden developer tools *Bild* and *Session aufzeichnen*. Both apps behave the same.
+the hidden developer tools *Bild*, *Session aufzeichnen* and *Farbkorrektur*. Both apps behave the same.
 
 This file is about how the iOS app does it, and how it is built, tested and released.
 
@@ -48,9 +48,11 @@ maps them file by file.
 | `RecognitionVariant` | the variants C, A, B, and `ModelCatalog`, which finds the bundled models |
 | `CardRecognizer` | the recogniser protocol: `DetectorRecognizer` (C), `ClassifierRecognizer` (A), `CardLocator` and `TwoStageRecognizer` (B) |
 | `Detection` | `Detection` and `ImageSource` |
+| `ColorCorrection` | the colour correction before the model: the white of the square, the gains towards neutral, their smoothing; Foundation only |
+| `ColorCorrector` | reads the samples of the white out of the camera buffer and copies the square through the gains (vImage) into a buffer of its own |
 | `FrameGeometry` | the one crop rectangle stills and recordings share |
 | `FrameCapture` | *Bild*: the analysed square as JPEG, and the file names |
-| `SessionRecorder` | *Session aufzeichnen*: the analysed square as H.264 video, with its recognition log |
+| `SessionRecorder` | *Session aufzeichnen*: the analysed square as H.264 video, with its recognition log and light log |
 | `SessionInfo` | what a recording was made on and with, written as JSON beside it |
 | `Haptics` | the tap for a counted card |
 | `CardSound` | the tick for a counted card |
@@ -91,12 +93,22 @@ maps them file by file.
   too, but Ultralytics drops it there, so `CardLocator` reads the raw `[1, 6, 8400]` tensor
   (`cx, cy, w, h, confidence, angle` per anchor) and takes the most confident box above 0.25. The
   classifiers have no boxes, and `export.py` leaves NMS off for them, keyed on the model's task.
-- **One square for everything.** The live loop hands Vision the framing square as its region of
-  interest: the largest centred square of the portrait frame, its full width. Vision crops before it
-  scales, so the square gets the model's full 640 pixels, and boxes come back normalised to it - the
-  space the overlay draws in. B cuts the square out itself, rectifies the card from the locator's
-  corners and reports the weaker of its two confidences; its oriented box is ambiguous by 180°, so a
-  face card can be rectified upside down and misread.
+- **One square for everything.** The square is the largest centred square of the portrait frame, its
+  full width. With the colour correction off, the live loop hands Vision that square as its region of
+  interest; with it on, `ColorCorrector` copies the same rectangle (`FrameGeometry`) through the gains
+  into a buffer of its own and Vision analyses that buffer whole. Either way Vision scales the square
+  to the model's full 640 pixels, and boxes come back normalised to it - the space the overlay draws in;
+  on a Mac the two ways give the same detections to the last digit when the gains are 1. B cuts the
+  square out itself, rectifies the card from the locator's corners and reports the weaker of its two
+  confidences; its oriented box is ambiguous by 180°, so a face card can be rectified upside down and
+  misread.
+- **Colour correction.** Before the model, the colour of the light is taken out of the square: the
+  brightest of its nearly grey, unclipped points become grey, through one gain per channel that follows
+  the light slowly - and at once for the first frames of a count and after the torch is switched. The
+  algorithm and its constants are in `context/architecture/recognition.md` (step 5) and in
+  `src/tools/color_correction.py`, the reference both apps are checked against. It costs 0.2-0.3 ms per
+  frame on an M4 Max Mac in a release build - a 64 × 64 grid of samples and one vImage table lookup over
+  the square; on an iPhone it is not measured.
 
 ## Build
 
@@ -142,7 +154,9 @@ stability rule, pile and score behave as on a phone.
 - **Not compiled into a device build.** `VideoFrameSource` and every use of it sit behind
   `#if targetEnvironment(simulator)`, so the shipping app contains no video code at all.
 - iPhone videos are HDR. A video composition maps them to Rec. 709; read as SDR they come out pink,
-  colours no card has. A recorded session (`session_….mov`) plays back the same way.
+  colours no card has. A recorded session (`session_….mov`) plays back the same way. It holds the
+  camera's colours, so the colour correction works on it as on the phone, and *Farbkorrektur* compares
+  the same session with and without it.
 - A note on the picture says *Simulator: Testvideo statt Kamera (Endlosschleife).*;
   `JASSCARDEYE_SCREENSHOTS=1` leaves it out for store screenshots (see `store/listing.md`). The
   simulator offers no torch and no lens choice.
@@ -188,18 +202,25 @@ product is `ch.yarx.jasscardeye.counting`: non-consumable, CHF 5, Family Sharing
 ## Developer tools
 
 *Bild* saves the analysed square of the current frame, *Session aufzeichnen* records a counting
-session as video with a recognition log; five taps on *Firma* on the *Über* page show them. Both hang on
-`LiveDetectionModel.developerTools`, persisted under `developerTools`. The *Session aufzeichnen* toggle
-itself is not persisted, and a recording starts only while the tools are shown.
+session as video with a recognition log, *Farbkorrektur* switches the colour correction off for an A/B
+test on the phone; five taps on *Firma* on the *Über* page show them. They hang on
+`LiveDetectionModel.developerTools`, persisted under `developerTools`. The *Session aufzeichnen* and
+*Farbkorrektur* toggles themselves are not persisted: a recording starts only while the tools are shown,
+and the colour correction is on at every launch and again as soon as the tools are hidden, so no one
+counts without it by accident. The session info records which way a session was counted
+(`color_correction`), the light log the torch and the gains of every frame.
 
 ### Capture a situation
 
-`FrameCapture` writes the square the model was given - not a photo of the table - as a JPEG (quality
+`FrameCapture` writes the square the model was given, before its colour correction - not a photo of
+the table - as a JPEG (quality
 0.95) into the app's Documents folder. The context travels in the file name, so it survives AirDrop
 and a copy into any folder: `capture_<yyyyMMdd-HHmmss-SSS>_<label>-<confidence %>_<discipline>.jpg`,
 with `nichts` in place of label and confidence when the model saw no card, for example
 `capture_20260912-173958-895_clubs_6-98_herz.jpg`. The request is served by the next frame on the
-camera queue, so the name records what the model made of exactly the picture that was written.
+camera queue, so the name records what the model made of that frame. With the colour correction on,
+that is the corrected square while the file holds the camera's colours, and the gains of that moment
+are not saved with it: run through a model again, the file need not give the label of its name.
 
 The saved square is a dataset image: the same crop, so it goes straight into the labelling tool as a
 validation case, and `src/tools/compare_capture.py` runs it through the Core ML or the LiteRT model.
@@ -207,7 +228,8 @@ validation case, and `src/tools/compare_capture.py` runs it through the Core ML 
 ### Session recording
 
 `SessionRecorder` writes every analysed square of the session - the same rectangle a still gets,
-through `FrameGeometry` - as a square H.264 QuickTime movie,
+through `FrameGeometry`, in the camera's colours before the colour correction - as a square H.264
+QuickTime movie,
 `session_<yyyyMMdd-HHmmss-SSS>_<discipline>.mov`, next to the captures. It follows the analysis rather
 than the camera, which is what makes it usable as simulator input. A frame the encoder is not ready
 for is skipped; a recording that breaks removes its partial file and says why when the session ends,
@@ -216,9 +238,11 @@ because a broken recording and an empty one otherwise look alike.
 Beside the movie it writes the recognition log, `session_….csv`: one row per frame in the movie, with
 the card, confidence and box the model continued with and whether the frame counted a card. The row is
 written only after the writer has taken the frame, with that frame's presentation time, so row n is
-frame n and a skipped frame leaves no row. With it goes the session info, `session_….json`, written by
-`SessionInfo`: device, system, app, model run and the threshold and stability rule the pile counted with.
-When the session ends, `SessionArchive` packs the three into `session_….zip` with a folder of that name
+frame n and a skipped frame leaves no row. The light log, `session_….light.csv`, follows the same rows:
+whether the torch was on, whether the frame was corrected, and its gains. With them goes the session
+info, `session_….json`, written by `SessionInfo`: device, system, app, model run and the threshold and
+stability rule the pile counted with. When the session ends, `SessionArchive` packs the four into
+`session_….zip` with a folder of that name
 inside - one file per session to copy off the phone - through `NSFileCoordinator`'s `.forUploading`, which
 hands a folder over zipped. If that fails, the files stay together in the folder and the note says so. The
 columns and keys are in `context/architecture/data-pipeline.md` ("Session recordings"); the dataset tool's
@@ -241,20 +265,26 @@ and profile for `ch.yarx.JassCardEye`.
 
 What only a phone shows: the permission prompt and *Kein Kamerazugriff* after refusing, the torch, the
 ultra-wide lens where the phone has one, the tap and the tick, the captures in the Files app, and the
-phone's own frame rate and inference time in the status bar.
+phone's own frame rate and inference time in the status bar - which includes the colour correction, so
+a count with *Farbkorrektur* on and one with it off give its cost on the phone. The same pair, recorded
+under a warm lamp with *Session aufzeichnen*, and a recorded count with the torch switched on and off
+during it, are the device measurements the correction still lacks.
 
 ## Checking the scoring
 
-The rules and the pile go wrong silently - a plausible number on screen and a wrong one on the slate -
-so both are held to account away from the app. The files involved import nothing but Foundation, so
-CI runs both checks on Linux (`.github/workflows/ci.yml`, job *Scoring and pile*, container
-`swift:6.2`), and the Android app runs the same cases as `JassScoringTest` and `PileTrackerTest`.
+The rules, the pile and the colour correction go wrong silently - a plausible number on screen and a
+wrong one on the slate - so they are held to account away from the app. The files involved import
+nothing but Foundation, so CI runs the checks on Linux (`.github/workflows/ci.yml`, job *Scoring and
+pile*, container `swift:6.2`), and the Android app runs the same cases as `JassScoringTest`,
+`PileTrackerTest` and `ColorCorrectionTest`.
 
 ```bash
 swiftc -o /tmp/check_scoring src/app/ios/Sources/JassScoring.swift src/app/ios/Sources/JassDeck.swift \
     src/tools/check_scoring.swift && /tmp/check_scoring
 swiftc -o /tmp/check_pile src/app/ios/Sources/PileTracker.swift src/app/ios/Sources/StabilityRule.swift \
     src/tools/check_pile.swift && /tmp/check_pile
+swiftc -o /tmp/check_color_correction src/app/ios/Sources/ColorCorrection.swift \
+    src/tools/check_color_correction.swift && /tmp/check_color_correction
 ```
 
 - **`check_scoring`:** every discipline totals 152 on both decks, a German card is worth what its French
@@ -262,14 +292,23 @@ swiftc -o /tmp/check_pile src/app/ios/Sources/PileTracker.swift src/app/ios/Sour
   own, a card of the other deck is not a card, each discipline counts with its table, and a full pile
   with the last trick is 157, with the factor moving both sides.
 - **`check_pile`:** both stability rules, removing and adding by hand, and *Reset*.
+- **`check_color_correction`:** the cases in `src/tools/color_correction_cases.txt` - where the samples
+  are taken, the white and the gains for real frames (warm lamp, neutral, cool, a wooden table and a
+  steel counter without a card, a covered lens; each case named after its session and frame) and
+  synthetic ones (all clipped, 40 and 41 candidates, the limits at 249/250, 63/64 and the chroma limit,
+  tied brightness, gains carried over a frame without a white), the frames taken directly after a new
+  count or a torch switch, and the lookup tables. The expected values
+  come from `src/tools/color_correction.py`, which checks the same file; `ColorCorrectionTest` does the
+  same on Android, so the three agree.
 - **`check_recorder`** exercises `SessionRecorder` against the real AVFoundation encoder - every ending,
-  and that row n of the log describes frame n, on frames that show their own number - so it runs by hand
+  and that row n of both logs describes frame n, on frames that show their own number - so it runs by hand
   on a Mac and stays out of CI. With `CHECK_RECORDER_KEEP=1` the recording stays behind, for trying
   *Analyse sessions*:
 
   ```bash
   swiftc -o /tmp/check_recorder src/app/ios/Sources/SessionRecorder.swift src/app/ios/Sources/SessionArchive.swift \
-      src/app/ios/Sources/FrameGeometry.swift src/tools/check_recorder.swift && /tmp/check_recorder
+      src/app/ios/Sources/FrameGeometry.swift src/app/ios/Sources/ColorCorrection.swift \
+      src/tools/check_recorder.swift && /tmp/check_recorder
   ```
 
 - **The purchase:** `Tests/StoreTests.swift`, from Xcode - see "Testing the purchase".

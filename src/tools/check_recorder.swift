@@ -6,7 +6,8 @@
 // because it is the failure that costs a tester their whole session and says nothing.
 //
 //   swiftc -o /tmp/check_recorder src/app/ios/Sources/SessionRecorder.swift src/app/ios/Sources/SessionArchive.swift \
-//       src/app/ios/Sources/FrameGeometry.swift src/tools/check_recorder.swift && /tmp/check_recorder
+//       src/app/ios/Sources/FrameGeometry.swift src/app/ios/Sources/ColorCorrection.swift \
+//       src/tools/check_recorder.swift && /tmp/check_recorder
 //
 // Runs on macOS against the real AVFoundation, in about a second. Unlike check_scoring.swift this
 // one needs a platform with an H.264 encoder, so it does not belong on a Linux runner.
@@ -63,7 +64,9 @@ enum RecorderCheck {
             CVPixelBufferUnlockBaseAddress(buffer, [])
             saved.append(buffer, region: wholeFrame, result: .init(
                 label: index % 2 == 0 ? "spades_6" : nil, confidence: 0.85,
-                box: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4), committed: index == 4))
+                box: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4), committed: index == 4),
+                light: .init(torch: index >= 5, correction: index == 7 ? .failed : .on,
+                             gains: index == 7 ? .identity : ColorGains(red: 0.95, green: 1, blue: 1.07126)))
             usleep(20_000)
         }
         switch await saved.finish() {
@@ -123,12 +126,25 @@ enum RecorderCheck {
                 count += 1
             }
             check(reader.status == .completed && rows.count == count && count == 10, "CSV row count equals actual video frame count")
+
+            let lightURL = video.deletingPathExtension().appendingPathExtension("light.csv")
+            let lightLines = try String(contentsOf: lightURL, encoding: .utf8).split(separator: "\n")
+            check(lightLines.first == "frame,torch,correction,red,green,blue", "the light log has the shared column order")
+            let lights = lightLines.dropFirst().map { $0.split(separator: ",").map(String.init) }
+            check(lights.count == count, "the light log has a row per video frame, got \(lights.count)")
+            check(lights.enumerated().allSatisfy { Int($0.element[0]) == $0.offset }, "light rows count up from 0")
+            if lights.count == 10 {
+                check(lights[4] == ["4", "0", "on", "0.9500", "1.0000", "1.0713"], "a corrected frame, got \(lights[4])")
+                check(lights[5][1] == "1", "the torch belongs to the frame it lit")
+                check(lights[7] == ["7", "1", "failed", "1.0000", "1.0000", "1.0000"], "a failed correction, got \(lights[7])")
+            }
         } catch { check(false, "video/CSV validation failed: \(error)") }
 
         // 2. Started and never fed - no file may be left behind.
         let emptyURL = dir.appendingPathComponent("empty.mov")
         if case .nothingRecorded = await SessionRecorder(url: emptyURL, info: Data("{}".utf8)).finish() {
             check(!exists(emptyURL) && !exists(emptyURL.deletingPathExtension().appendingPathExtension("csv"))
+                  && !exists(emptyURL.deletingPathExtension().appendingPathExtension("light.csv"))
                   && !exists(emptyURL.deletingPathExtension().appendingPathExtension("json")),
                   "a recording without frames leaves no file behind")
         } else {

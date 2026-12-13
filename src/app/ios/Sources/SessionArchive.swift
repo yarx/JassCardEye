@@ -1,7 +1,7 @@
 import Foundation
 
 /// One ZIP per recording: `session_<time>_<discipline>.zip`, holding a folder of the same name with
-/// the video, the recognition log and the session info. One file per session is what gets
+/// the video, the recognition log, the light log and the session info. One file per session is what gets
 /// copied off the phone, and Android writes the same layout, so the dataset tool opens either.
 enum SessionArchive {
 

@@ -15,6 +15,7 @@
     <Compile Include="../Viewer/Sessions/SessionAnalysis.cs" Link="SessionAnalysis.cs" />
     <Compile Include="../Viewer/Sessions/SessionReplay.cs" Link="SessionReplay.cs" />
     <Compile Include="../Viewer/Sessions/SessionInfo.cs" Link="SessionInfo.cs" />
+    <Compile Include="../Viewer/Sessions/SessionLight.cs" Link="SessionLight.cs" />
     <Compile Include="../Viewer/Sessions/SessionReport.cs" Link="SessionReport.cs" />
     <Compile Include="../Viewer/Sessions/SessionArchive.cs" Link="SessionArchive.cs" />
     <Compile Include="../Viewer/Predict/ObbCorners.cs" Link="ObbCorners.cs" />

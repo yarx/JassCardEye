@@ -29,4 +29,25 @@ class SessionRecorderTest {
         assertEquals(9, SessionRecorder.FrameResult.HEADER.trim().split(',').size)
         assertEquals(9, SessionRecorder.FrameResult().row(0, 0).trim().split(',').size)
     }
+
+    @Test
+    fun aLightRowNamesTorchCorrectionAndGains() {
+        val light = SessionRecorder.FrameLight(true, SessionRecorder.FrameLight.Correction.ON, ColorGains(0.95, 1.0, 1.07126))
+        assertEquals("3,1,on,0.9500,1.0000,1.0713\n", light.row(3))
+    }
+
+    @Test
+    fun aFrameWithoutCorrectionHasGainsOfOne() {
+        assertEquals("0,0,off,1.0000,1.0000,1.0000\n", SessionRecorder.FrameLight().row(0))
+        assertEquals(
+            "5,0,failed,1.0000,1.0000,1.0000\n",
+            SessionRecorder.FrameLight(correction = SessionRecorder.FrameLight.Correction.FAILED).row(5),
+        )
+    }
+
+    @Test
+    fun theLightHeaderNamesTheSameColumnsAsItsRows() {
+        assertEquals("frame,torch,correction,red,green,blue\n", SessionRecorder.FrameLight.HEADER)
+        assertEquals(6, SessionRecorder.FrameLight().row(0).trim().split(',').size)
+    }
 }

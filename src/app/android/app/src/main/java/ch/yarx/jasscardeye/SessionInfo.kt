@@ -29,6 +29,7 @@ data class SessionInfo(
     val stabilityFrames: Int,
     val deck: String,
     val cameraLens: String,
+    val colorCorrection: String,
     val discipline: String,
     val startedAt: String,
 ) {
@@ -41,6 +42,7 @@ data class SessionInfo(
             "app_build" to quote(appBuild),
             "app_version" to quote(appVersion),
             "camera_lens" to quote(cameraLens),
+            "color_correction" to quote(colorCorrection),
             "compute" to quote(compute),
             "confidence_threshold" to BigDecimal.valueOf(confidenceThreshold).stripTrailingZeros().toPlainString(),
             "deck" to quote(deck),
@@ -60,6 +62,8 @@ data class SessionInfo(
 
     companion object {
         const val PLATFORM = "Android"
+        const val COLOR_CORRECTION_ON = "on"
+        const val COLOR_CORRECTION_OFF = "off"
 
         /** Manufacturer and model, "Google Pixel 8" - what tells two phones of the same year apart. */
         val deviceModel: String get() = "${Build.MANUFACTURER} ${Build.MODEL}"

@@ -91,6 +91,27 @@ var info = SessionInfo.Parse("{\n  \"app_build\" : \"1109\",\n  \"confidence_thr
     "  \"platform\" : \"iOS\",\n  \"stability_frames\" : 3,\n  \"stability_rule\" : \"run\",\n  \"system\" : \"26.0.0\"\n}");
 Check(info?.Settings is { Threshold: 0.6, Rule: StabilityRule.Run, Frames: 3 } && info.Describe().StartsWith("iPhone17,1 · iOS 26.0.0"),
     "the session info is read by its snake-case keys");
+Check(SessionInfo.Parse("{\n  \"camera_lens\" : \"wide\",\n  \"color_correction\" : \"off\"\n}")?.Describe() == "wide lens · colour correction off",
+    "the session info names a session counted without colour correction");
+
+static IReadOnlyList<SessionLightFrame> Light(string rows) => SessionLight.Read(new StringReader(SessionLight.Header + "\n" + rows));
+static void RejectLight(string rows, string description)
+{
+    try { Light(rows); } catch (FormatException) { Check(true, description); return; }
+    Check(false, description);
+}
+var light = Light("0,0,on,0.9500,1.0000,1.0713\n1,1,off,1.0000,1.0000,1.0000\n2,1,failed,1.0000,1.0000,1.0000\n");
+Check(light.Count == 3 && light[0].Correction == LightCorrection.On && light[0].Blue == 1.0713 && light[1].Torch
+      && light[2].Correction == LightCorrection.Failed, "the light log is read by its columns");
+Check(light[0].Describe() == "gains 0.950 1.000 1.071" && light[1].Describe() == "torch · colour correction off",
+    "a frame names its torch and its gains");
+Check(SessionLight.Summary(light) == "torch on in 2 of 3 frames · gains red 0.950-0.950, blue 1.071-1.071 · colour correction off in 1 of 3 frames · colour correction failed in 1 of 3 frames",
+    "the light log is summed up per session");
+RejectLight("1,0,on,1.0000,1.0000,1.0000\n", "a light log that skips a frame is refused");
+RejectLight("0,2,on,1.0000,1.0000,1.0000\n", "a torch that is neither 0 nor 1 is refused");
+RejectLight("0,0,auto,1.0000,1.0000,1.0000\n", "an unknown correction is refused");
+RejectLight("0,0,on,1.0000,1.0000\n", "a light row without its three gains is refused");
+RejectLight("0,0,on,1.0000,0,1.0000\n", "a gain of zero is refused");
 
 // The Settings tab as text (SessionReport).
 var report = SessionReport.Settings([new ReportSession("s.mov", run, null, new ReplaySettings(0.6, StabilityRule.Run, 3), "worked out from the log")],

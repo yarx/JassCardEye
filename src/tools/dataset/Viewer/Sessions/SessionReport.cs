@@ -8,7 +8,7 @@ namespace JassCardEye.Dataset.Viewer.Sessions;
 
 /// <summary>A session as the reports need it: its name, its log, and what it was recorded with.</summary>
 internal sealed record ReportSession(string Name, IReadOnlyList<SessionFrame> Frames, SessionInfo? Info,
-    ReplaySettings? Recorded, string RecordedSource);
+    ReplaySettings? Recorded, string RecordedSource, IReadOnlyList<SessionLightFrame>? Light = null);
 
 /// <summary>
 /// The Cards and Settings tabs of Analyse sessions as text: what the confidences of a session look like,
@@ -44,6 +44,7 @@ internal static class SessionReport
             Line(text, "", session.Info?.Describe() is { Length: > 0 } described
                 ? described
                 : "no session info beside the recording");
+            Line(text, "light", session.Light is { } light ? SessionLight.Summary(light) : "no light log beside the recording");
             if (session.Recorded is { } recorded)
             {
                 Line(text, "recorded with", $"threshold {Number(recorded.Threshold)}, {recorded.RuleText}");

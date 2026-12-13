@@ -25,9 +25,9 @@ details live - read it before changing anything.
   `bug/<issue>-<name>`: the issue number right after the slash when there is an issue, then a short
   English name (`feature/1-keep-screen-awake`). Pull requests are **squash-merged**: one commit per
   feature on `main`, `feat: …` or `fix: …`.
-- **Developer tools stay out of user-facing text.** *Bild* and *Session aufzeichnen* are never
-  mentioned in the privacy policy, the website, store texts, review notes or in-app texts. Developer
-  documentation may describe them.
+- **Developer tools stay out of user-facing text.** *Bild*, *Session aufzeichnen* and *Farbkorrektur*
+  are never mentioned in the privacy policy, the website, store texts, review notes or in-app texts.
+  Developer documentation may describe them.
 - **Stores:** "prepare" means filling everything in, not submitting for review; releasing an
   approved version is the owner's click. Store texts are short and plain and must not read as
   AI-written.

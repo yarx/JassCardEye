@@ -21,8 +21,9 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
 - Full sentences end with a period; labels, captions and button titles do not. Sheet vocabulary is
   fixed: *Abbrechen* / *Schliessen* lead, *Fertig* trails; actions are short verb phrases
   (*Zählen starten*, *Kauf wiederherstellen*).
-- The hidden developer tools (*Bild*, *Session aufzeichnen*) never appear in user-facing text: not in
-  the privacy policy, on the website, in store texts, review notes or in-app texts.
+- The hidden developer tools (*Bild*, *Session aufzeichnen*, *Farbkorrektur*) never appear in
+  user-facing text: not in the privacy policy, on the website, in store texts, review notes or in-app
+  texts.
 
 ## One app on two platforms
 
@@ -39,12 +40,16 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
   default; a missing feedback value must not read as 0, because 0 means off.
 - **Identical constants.** Live threshold 0.6 on the best class's score; stability 3 frames in 1-10;
   feedback 0.5; statistics published 5 times a second; JPEG quality 95; file timestamps
-  `yyyyMMdd-HHmmss-SSS`; the B locator floor 0.25. Every value on the way from the camera to a counted
-  card, and where the two apps cannot be identical - model precision, capture size, torch strength,
-  resampling - is in `context/architecture/recognition.md`.
+  `yyyyMMdd-HHmmss-SSS`; the B locator floor 0.25; the colour correction's grid, thresholds, gain range,
+  smoothing and restart window. Every value on the way from the camera to a counted card, and where the two apps cannot
+  be identical - model precision, capture size, torch strength, resampling - is in
+  `context/architecture/recognition.md`.
 - **Checks exist twice.** `src/tools/check_scoring.swift` ↔ `JassScoringTest`,
-  `src/tools/check_pile.swift` ↔ `PileTrackerTest`, same cases in the same order. Scoring and pile
-  code imports Foundation only (Swift) and no Android types (Kotlin), so the checks run on Linux.
+  `src/tools/check_pile.swift` ↔ `PileTrackerTest`, same cases in the same order. The colour
+  correction is checked three times, against one case file: `src/tools/color_correction.py` (the
+  reference, which writes the expected values), `src/tools/check_color_correction.swift` and
+  `ColorCorrectionTest`. Scoring, pile and colour-correction code imports Foundation only (Swift) and
+  no Android types (Kotlin), so the checks run on Linux.
 - Deliberate platform differences (back gesture, where captures go, audio stream, store wording such
   as *Apple-ID* / *Google-Konto*) are listed in `src/app/android/README.md`.
 - **Dependencies.** iOS uses Apple's frameworks only. Android keeps every version in

@@ -10,9 +10,9 @@ import java.util.zip.ZipOutputStream
 
 /**
  * One ZIP per recording: `session_<time>_<discipline>.zip`, holding a folder of the same name with the
- * video, the recognition log and the session info. One file per session is what gets copied off the phone - on
- * Android also the end of the video and the log lying in two different folders - and it is the layout iOS writes,
- * so the dataset tool opens either.
+ * video, the recognition log, the light log and the session info. One file per session is what gets copied off
+ * the phone - on Android also the end of the video and the logs lying in two different folders - and it is the
+ * layout iOS writes, so the dataset tool opens either.
  */
 object SessionArchive {
 
