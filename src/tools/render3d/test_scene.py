@@ -172,6 +172,23 @@ def check_motion(card: dict, seed: int) -> None:
     release = card["start"] + S.RELEASE * S.LAY_SECONDS
     contact = release + S.flight_time(card)
     rest = contact + S.SLIDE_SECONDS
+    check(S.finger_release(card, release - 0.03) == (0.0, 0.0), "the grip opens during approach")
+    thumb, fingers = S.finger_release(card, release + 0.025)
+    check(0 < fingers < thumb < 1, "the thumb should lift before the index finger straightens")
+    check(S.finger_release(card, rest) == (1.0, 1.0), "the hand stays closed after the slide")
+    hand = {"curl": 0.95}
+    hold = S.joint_angles(hand, card, release)
+    before = S.joint_angles(hand, card, release - 0.12)
+    after = S.joint_angles(hand, card, release + 0.22)
+    for digit, count in (("thumb", 3), ("index", 4), ("middle", 4), ("ring", 4), ("little", 4)):
+        check(len(hold[digit]) == count, f"{digit} has the wrong number of joints")
+        check(all(a != b for a, b in zip(hold[digit], after[digit])), f"{digit} has a fixed joint")
+        if digit in ("thumb", "index"):
+            check(hold[digit] == before[digit], f"{digit} opens during approach")
+    check(hold["wrist"] != before["wrist"] != after["wrist"], "the wrist is rigid")
+    opening = S.joint_angles(hand, card, release + 0.016)
+    check(opening["middle"] != hold["middle"] and opening["ring"] == hold["ring"]
+          and opening["little"] == hold["little"], "outer fingers should open in order")
     # Undo the tilt and yaw, checking the grip in the plane of the card.
     initial = None
     for i in range(11):
@@ -207,6 +224,48 @@ def check_motion(card: dict, seed: int) -> None:
     check(math.dist(position(rest)[:2], (top["x"], top["y"])) < 1e-9
           and math.dist(position(rest), position(rest + 1)) < 1e-9,
           f"seed {seed}: the final position differs from the glare target")
+
+
+def check_framing() -> None:
+    seen = set()
+    for seed in range(180):
+        mode = (S.FRAMINGS + ["random"])[seed % 4]
+        params = S.Params(seed=seed, played=seed % 33, laid=seed % 3, framing=mode,
+                          camera=S.CAMERA_PATHS[seed % 3], hand=seed % 5 != 0)
+        d = S.resolve(params)
+        table, view = d["table"], d["camera"]
+        framing = d["room"]["framing"]
+        if mode == "random":
+            seen.add(framing)
+            replay = S.resolve(S.Params(**{**d["params"], "framing": framing}))
+            for field in ("table", "room", "camera"):
+                check(d[field] == replay[field], f"seed {seed}: replay changed the {field}")
+        else:
+            check(framing == mode, f"seed {seed}: framing changed")
+        check(0 < table["bevel"] < table["thickness"] / 2 < table["height"],
+              f"seed {seed}: invalid table profile")
+        inward = (math.cos(table["angle"]), math.sin(table["angle"]), 0.0)
+        along = (-inward[1], inward[0], 0.0)
+        radius = math.hypot(S.CARD_W, S.CARD_H) / 2
+        for card in d["pile"] + d["laid"]:
+            dx, dy = card.get("slide", (0, 0))
+            centre = (card["x"] + dx, card["y"] + dy, 0.0)
+            x = S._dot(inward, centre) + table["inset"]
+            y = S._dot(along, centre) - table["along"]
+            check(radius <= x <= table["width"] - radius and abs(y) + radius <= table["length"] / 2,
+                  f"seed {seed}: card overhangs the table")
+
+        if framing in ("edge", "room"):
+            eye, target = S.camera_pose(view, d["duration"] / 2, d["duration"])
+            right, up, back = S.camera_axes(eye, target, view["roll"], view["azimuth"])
+            tangent = math.tan(view["fov"] / 2)
+            # A corner ray looks past the table, but the optical axis still hits it.
+            hits = []
+            for x, y in [(0, 0), (-1, 1), (1, 1), (1, -1), (-1, -1)]:
+                ray = S._sub(S._add(S._scale(right, x * tangent), S._scale(up, y * tangent)), back)
+                hits.append(ray[2] < 0 and S._dot(inward, S._add(eye, S._scale(ray, -eye[2] / ray[2]))) > -table["inset"])
+            check(hits[0] and not all(hits), f"seed {seed}: missing edge in {framing} view")
+    check(seen == {"centre", "edge"}, "random views should cover the centre and edge")
 
 
 def main() -> int:
@@ -252,7 +311,8 @@ def main() -> int:
                 check(step < limit, f"seed {seed}: the camera jumps {step * 1000:.1f} mm in a frame")
                 p0 = p1
 
-    for bad in (S.Params(deck="spanish"), S.Params(played=36, laid=1), S.Params(table="marble"), S.Params(light="neon")):
+    for bad in (S.Params(deck="spanish"), S.Params(played=36, laid=1), S.Params(table="marble"), S.Params(light="neon"),
+                S.Params(framing="unknown")):
         try:
             bad.validated()
             failures.append(f"{bad} was accepted")
@@ -262,6 +322,7 @@ def main() -> int:
         for light in S.LIGHTS:
             S.Params(table=table, light=light).validated()
 
+    check_framing()
     check_light_and_material()
     check_aimed_glare()
     check_tone()

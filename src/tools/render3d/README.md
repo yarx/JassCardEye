@@ -14,6 +14,11 @@ out into a negative. Why this exists, what it showed and how it relates to the 2
 |---|---|
 | `scene.py` | Decides what a seed means: cards, pile, the laid card's path, the hand, table, the cards' finish, lamps and white balance, camera and its shake; holds the tone curve, the highlight roll-off, the exposure rule and the glare rule. Pure Python, no Blender. |
 | `render_table.py` | Runs inside Blender: builds the scene `scene.py` resolved, meters the exposure, renders the frames asked for as linear light and puts them through the tone curve, measures glare on the top card and writes the labels. |
+| `hand.py` | Defines the joints, builds the Blender armature and keys the wrist and fingers. |
+| `hand_mesh.py` | Builds the continuous skin, nails and materials and assigns the skin weights. |
+| `check_hand.py` | Checks the deformed mesh and its grip inside Blender. |
+| `interior.py` | Builds the table, chairs, floor and room in the table's coordinate system. |
+| `materials.py` | Sets up the Principled BSDF shared by the Blender scripts. |
 | `make_dataset.py` | Renders a dataset of many sequences in the layout of the 2D generator. |
 | `test_scene.py` | Checks `scene.py` without Blender; CI runs it. |
 
@@ -31,25 +36,74 @@ They are not inputs to the renderer. The ten CSV logs have 186 rows with `commit
 The longer side of the detected box, `max(w,h)`, spans 34 / 39 / 57 % of the frame at the
 10th / 50th / 90th percentiles. Those are detections and can include mistakes. In
 `20261009-211211` the card enters from the left around frame 435 and reaches the pile by
-frame 441. In `20261009-205651` a reflection crosses the print around frame 183.
+frame 441. Frame 65 of `20261009-203218` shows the grip on the rim, the curled fingers,
+the wood grain and a place mat. Frames 170–183 of `20261009-205651` show the table edge,
+the chair beside it and a reflection crossing the print. Frame numbers here start at zero.
 
 The following choices approximate those observations. The shares and speeds are assumptions.
 
 - A toss (70 %) leaves the hand 40–65 mm above the pile at 0.7–1.2 m/s horizontally.
-  A gentle placement starts its fall at 20–27 mm and 0.06–0.19 m/s. Both keep their horizontal
+  A gentle placement starts its fall at 25–31 mm and 0.06–0.19 m/s. Both keep their horizontal
   speed in flight, fall under gravity and slow to a stop over 55 ms on the pile. This is a
-  prescribed path with rigid cards. The fingers move together and the pile stays still on impact.
+  prescribed path with rigid cards. The pile stays still on impact.
+- The thumb presses from above and the index finger supports the card. The hand opens at release
+  with a smaller movement for a gentle placement. The extra height above the pile leaves the
+  index finger space to withdraw. Hand size, skin tone, curl and handedness vary.
+  Only the playing hand is modelled,
+  even when the recordings show the other hand holding the rest of the deck.
 - The pile radius varies from 0.20 to 0.48 card heights. The camera aims up to 0.29 card
   heights off centre on each axis. It favours views from above, particularly on the steady path.
   A fixed horizontal reference keeps the phone from spinning as it crosses the vertical.
-- The wood shader varies rings, fibres and pores separately. The pores break up the reflection.
+- The wood shader bends fibres around a knot and sometimes adds a dark join between boards.
+  The pores break up the reflection.
   EEVEE adds short-range ambient occlusion. Metering uses the luminance of the paper patch
   so the blue cast of the scans does not drive up the exposure.
 
-For a repeatable comparison use the preview job below with `deck=german`, `played=5`,
-`table=wood`, `light=ceiling` and seeds 1 (toss), 7 (placement) and 13 (glare).
-Render again to see the change. Existing JPEGs retain their original appearance.
-The 600-image, glare comparison and speed measurements below predate these changes.
+### Hand rig
+
+The armature has 21 bones. The forearm and wrist carry five metacarpals. The thumb has
+two phalanges and each other finger has three. The bind pose grips the rim at the origin,
+with the card extending along +X and its printed face towards +Z. The joint positions in
+`hand.py` are estimates in millimetres. Mirroring the skeleton, skin and rotations gives
+the other hand. One closed mesh spans the wrist, palm, webbing and fingertips. The nails
+are faces of that mesh. The armature deforms the mesh before subdivision, using weights
+blended across each joint. Pores and joint folds follow the skin during flexion.
+
+`scene.joint_angles` drives each joint. The wrist rotation is compensated at the root so
+the pads stay on the card during approach. At release the thumb lifts, the index uncurls
+and the other three fingers open with a short delay between them. Blender also keys the
+card and grip at the instant of release and through the first 65 ms, even between frames.
+Contact follows a prescribed motion. There is no soft tissue or contact force simulation.
+
+Run the pose checks from the project root. The second command needs a Blender render device.
+
+```bash
+python3 src/tools/render3d/test_scene.py
+blender --background --factory-startup --python-exit-code 1 --python src/tools/render3d/check_hand.py
+```
+
+The Blender check covers both hands, throws and placements. It checks topology, weights,
+mesh self-intersection and table clearance in 44 sampled poses. It also checks the closest
+vertices on both sides of the card during the grip and a 0.1 mm tolerance for penetration.
+These checks cover a sample of the possible poses.
+
+### Framing
+
+The tabletop is 0.80–1.03 m wide, 1.45–2.15 m long and 0.72–0.77 m high, with a 29–49 mm
+thick top and a rounded edge. A chair, parquet, sometimes a rug, and a sideboard with books
+sit beyond the edge. The camera focuses at the pile. The lens blurs surfaces farther away.
+The dimensions, furnishings and split between views are assumptions.
+
+| `framing` | View |
+|---|---|
+| `random` | Draws `edge` (55 %) or `centre` (45 %) once per sequence. |
+| `centre` | Counts near the middle of the table, usually with the tabletop filling the frame. |
+| `edge` | Positions the pile close to a long edge, allowing for card scatter and the rounded lip. |
+| `room` | Looks across the cards towards the opposite chair at 53–59° from vertical. This more oblique view is opt-in. |
+
+For a repeatable preview use `deck=german`, `played=5`, `table=wood` and `light=ceiling`.
+Try `edge` with seeds 14 and 28 for the grip, seed 1 for a toss, and `room` with seed 7 for a
+placement. The 600-image dataset and glare comparison below predate the furnished room and hand.
 
 ## A dataset
 
@@ -64,6 +118,7 @@ src/training/.venv/bin/python src/training/train.py --variant c --train-data out
 | `--count` | required | images to write |
 | `--out` | `output/dataset3d` | replaced unless `--keep` |
 | `--seed` | `1` | decides every scene, in order |
+| `--framing` | `random` | `random`, `edge`, `centre` or `room` (see [Framing](#framing)) |
 | `--frames-per-sequence` | `2` | at most this many frames of each sequence, at least one, chosen from the seed |
 | `--engine` | `eevee` | `eevee` is what the exposure metering and the glare check were validated on and renders about ten times faster; `cycles` traces the light |
 | `--samples` | 16 for EEVEE, 32 for Cycles | per pixel |
@@ -81,7 +136,7 @@ out, and the rest negatives by geometry - covered, cut off, smeared, or no card 
 The output is `images/`, `detect/labels/`, `locate/labels/` and `classes.txt`, the source of truth
 of a generated dataset; at the end the script runs the CLI's `rebuild`, which derives the
 classification folders and `data.yaml` from it as for any dataset. `render3d.jsonl` records every
-chosen frame - what it was and why, how long it took, on which device, and the sequence's light,
+chosen frame - what it was and why, how long it took, on which device, and the sequence's framing, light,
 exposure and metered paper - and `render3d-summary.json` adds it up.
 
 ## A job, as the Dataset Tool writes it
@@ -100,7 +155,7 @@ blender --background --factory-startup --python src/tools/render3d/render_table.
   "sequences": [
     { "stem": "french-8-seed3",
       "params": { "deck": "french", "played": 8, "laid": 1, "table": "random", "light": "random",
-                  "hand": true, "camera": "handheld", "seed": 3, "fps": 30, "size": 640 },
+                  "hand": true, "camera": "handheld", "framing": "edge", "seed": 3, "fps": 30, "size": 640 },
       "frames": null }
   ]
 }
@@ -114,7 +169,7 @@ their label files, and the ambiguous frames are left out without being rendered.
 `params` are those of the *Simulate table* page: `deck` (`french`, `german`), `played` (cards
 already on the pile), `laid` (cards laid during the sequence, 1.6 s each), `table` (`felt`, `solid`,
 `speckle`, `checker`, `tartan`, `wood`, `laminate`), `light` (`ceiling`, `lamp`, `diffuse`, `hdri`),
-`hand`, `camera` (`handheld`, `steady`, `sweep`), `seed`, `fps` and `size`. `random` draws a value
+`hand`, `camera` (`handheld`, `steady`, `sweep`), `framing` (defaults to `random`), `seed`, `fps` and `size`. `random` draws a value
 from the seed.
 
 ## Light, finish and tone
@@ -235,8 +290,15 @@ stops in the median and 0.37 at most.
 
 ## Speed
 
-Measured on an Apple M4 Max (40 GPU cores) at 640 × 640, one card laid per sequence, with the GPU
-shared with other work:
+On an Apple M4 Max at 640 × 640, EEVEE with 16 samples took about 16 s for 36 preview frames
+including metering and labels. The same job took about 12 s with the earlier hand and flat plane.
+It used the German deck, five cards, wood, ceiling light and seeds 1, 7 and 13 with frames
+4, 24, 29, 31, 33–36, 38, 42, 48 and 57 for each seed. Framing and the number of glare checks
+can change, so the difference covers the whole update. The four full previews listed under
+[Framing](#framing) took 121 s for 264 frames combined.
+
+The following figures are from the earlier renderer on an M4 Max (40 GPU cores) at 640 × 640,
+one card laid per sequence, with the GPU shared with other work.
 
 | Renderer | Rendering alone | Everything | |
 |---|---|---|---|

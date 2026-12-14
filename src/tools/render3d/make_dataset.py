@@ -48,7 +48,7 @@ def find_blender(explicit: str | None) -> str:
     raise SystemExit("Blender not found: pass --blender, set $BLENDER, or put blender on the path")
 
 
-def sequence_params(seed: int, index: int, frames_per_sequence: int) -> dict:
+def sequence_params(seed: int, index: int, frames_per_sequence: int, framing: str = "random") -> dict:
     rng = random.Random(seed * 1_000_003 + index)
     params = S.Params(
         deck="french" if index % 2 == 0 else "german",
@@ -59,6 +59,7 @@ def sequence_params(seed: int, index: int, frames_per_sequence: int) -> dict:
         hand=rng.random() < 0.9,
         camera=rng.choices(S.CAMERA_PATHS, weights=[0.7, 0.15, 0.15])[0],
         seed=rng.randrange(1 << 30),
+        framing=framing,
     )
     total = S.resolve(params)["frames"]
     frames = sorted(rng.sample(range(total), min(rng.randint(1, frames_per_sequence), total)))
@@ -72,6 +73,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--frames-per-sequence", type=int, default=2, help="at most this many frames of a sequence, at least one")
     parser.add_argument("--engine", choices=["eevee", "cycles"], default="eevee")
+    parser.add_argument("--framing", choices=["random", *S.FRAMINGS], default="random",
+                        help="where to look on the table (random mixes edge and centre)")
     parser.add_argument("--samples", type=int, default=None, help="per pixel; 16 for EEVEE and 32 for Cycles if not given")
     parser.add_argument("--blender", default=None)
     parser.add_argument("--keep", action="store_true", help="add to an existing output folder instead of replacing it")
@@ -92,7 +95,7 @@ def main() -> int:
         # sized to what is still missing rather than rendering a full one for nothing.
         missing = args.count - written
         batch = max(1, min(BATCH, round(missing / (KEPT_SHARE * (1 + args.frames_per_sequence) / 2)) + 1))
-        sequences = [sequence_params(args.seed, index + k, args.frames_per_sequence) for k in range(batch)]
+        sequences = [sequence_params(args.seed, index + k, args.frames_per_sequence, args.framing) for k in range(batch)]
         index += batch
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
             json.dump({"cards_root": str(ROOT / "data/cards"), "output": str(args.out), "mode": "dataset",

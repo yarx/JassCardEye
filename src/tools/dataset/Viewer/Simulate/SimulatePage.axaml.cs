@@ -47,6 +47,7 @@ public partial class SimulatePage : UserControl
         Selected(LightBox),
         HandBox.IsChecked == true,
         Selected(CameraBox),
+        Selected(FramingBox),
         (int)(SeedBox.Value ?? 1),
         EngineBox.SelectedIndex == 1 ? "cycles" : "eevee");
 

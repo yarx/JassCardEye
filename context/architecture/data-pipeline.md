@@ -507,17 +507,26 @@ sessions (see the [renderer
 notes](../../src/tools/render3d/README.md#reference-recordings-and-motion)). Cards are 57 × 89 × 0.3
 mm slabs with rounded corners and the scan as their face. A deck is glossy (60 % of sequences, a
 clear coat of weight 0.2-0.5 and roughness 0.1-0.22 over a base of 0.4-0.6) or matte (40 %,
-roughness 0.45-0.7). The hand is a mesh with a tapered wrist, bent fingers and a thumb. It holds one
-point of the card's rim until release. The phone casts a shadow from behind the lens. Tables are
-procedural cloths (felt, solid, speckle, checker, tartan, 55 % together) or varnished wood (30 %)
-and laminate (15 %), whose coat mirrors the lamp as a sheen across the table. Wood pores break up
-that reflection. EEVEE adds ambient occlusion within 18 mm of a surface. The camera favours views
-from above within the 2D generator's ranges - tilt 0-60°, field of view 45-55°, 1.8-4.2 card heights
-away - and is held by hand, steady, or sweeping sideways. The shares are estimates.
+roughness 0.45-0.7). A left or right hand holds the rim between thumb and index finger.
+A [21-bone armature](../../src/tools/render3d/README.md#hand-rig) moves a continuous skin mesh.
+The wrist bends during approach while the fingers stay on the rim. At release, the thumb
+lifts and the fingers open in turn. Extra keys between frames capture the separation of
+the fingers and the card during the open shutter. The phone casts a shadow from behind the lens.
+
+**The table and camera.** A dining table with a rounded edge stands in a furnished room. Its
+surface is cloth (felt, solid, speckle, checker, tartan, 55 % together), varnished wood (30 %)
+or laminate (15 %). The varnish mirrors the lamp and wood pores break up the reflection.
+EEVEE adds ambient occlusion within 18 mm of a surface. The camera favours views from above
+within the 2D generator's ranges – tilt 0–60°, field of view 45–55°, 1.8–4.2 card heights away –
+and is held by hand, steady, or sweeping sideways. Focus stays near the pile, so the chairs and
+floor beyond the edge blur with distance. The default framing mixes the edge (55 %) and centre
+(45 %). For an edge view the camera backs off to at least 2.65 card heights and the line of
+sight determines where the table ends. The optional `room` view looks across the pile towards a
+chair. The dimensions and shares are estimates.
 
 **The light.** Half the sequences are lit by ceiling lamps: one to three discs or rectangles 20-60
 cm across, drawn towards the small end, as ceiling lights 1.4-2.0 m or pendants 0.7-1.2 m above the
-pile, the first within 35 cm of the middle of the table, the room around them adding 20-60 % of the
+pile, the first within 35 cm of the pile, the room around them adding 20-60 % of the
 light on the pile. In 60 % of them - 30 % of all sequences - the first lamp is a small one, 5-15 cm
 across like a bulb or a spot, put where the camera sees its mirror image on the laid card, at most
 1.5 m to the side and on a point the phone does not hide; the phone hides every point tried in about
@@ -579,7 +588,8 @@ white between them counts too, and it measures a grey ink, which red and yellow 
 format above, so a dataset of 3D frames trains with `train.py` unchanged.
 
 The glare, dataset and speed measurements below refer to the renderer before the changes
-to the hand, motion, camera, materials and exposure.
+to the hand, motion, camera, room, materials and exposure. The [renderer
+notes](../../src/tools/render3d/README.md#speed) include a timing with the furnished room.
 
 **Rendered glare against real glare.** Measured the same way on both - the card's face warped onto
 its scan, the darkest channel's spread in windows 0.2 card widths wide against the scan's - the

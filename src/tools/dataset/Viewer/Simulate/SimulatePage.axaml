@@ -53,6 +53,14 @@
                             <ComboBoxItem Content="steady"/>
                             <ComboBoxItem Content="sweep"/>
                         </ComboBox>
+                        <TextBlock Text="Framing" Classes="field"/>
+                        <ComboBox Name="FramingBox" HorizontalAlignment="Stretch" SelectedIndex="0"
+                                  ToolTip.Tip="Random mixes the table centre and edge. Room looks across the cards towards the opposite chair.">
+                            <ComboBoxItem Content="random"/>
+                            <ComboBoxItem Content="centre"/>
+                            <ComboBoxItem Content="edge"/>
+                            <ComboBoxItem Content="room"/>
+                        </ComboBox>
                         <TextBlock Text="Seed" Classes="field"/>
                         <NumericUpDown Name="SeedBox" Minimum="0" Maximum="1000000000" Increment="1" Value="1" FormatString="0"/>
                         <TextBlock Text="Renderer" Classes="field"/>

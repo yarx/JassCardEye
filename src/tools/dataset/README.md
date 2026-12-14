@@ -311,9 +311,12 @@ dataset. The renderer, its parameters and its rules are in
   hand lays the card**, how the **camera** moves (held by hand, steady, or sweeping sideways), the
   **seed**, and the **renderer** - EEVEE, about ten times faster, or Cycles. `random` draws the value
   from the seed, so the same settings give the same scene again.
-- **Render** writes the scene into a job and starts Blender without a window; the progress counts the
-  frames, **Stop** ends it. Two seconds of counting - one card laid, 66 frames - take about twelve
-  seconds with EEVEE on an M4 Max, a little more when many frames need the glare check. The frames land
+- **Framing** places the pile near the middle of the table (`centre`) or near a visible edge (`edge`).
+  The default `random` mixes the two. Choose `room` for a lower view across the cards towards the
+  opposite chair. The lens stays focused near the pile.
+- **Render** writes the scene into a job and starts Blender without a window. The progress counts the
+  frames and **Stop** ends it. A 66-frame preview takes about half a minute with EEVEE on an M4 Max,
+  depending on how many frames need the glare check. The frames land
   in `output/simulate/<scene>/`, and **Open a render…** shows one again.
 - **In the middle** the 3D frame with its label: the top card's outline in green for a positive, red for
   a negative and amber for the ambiguous band a dataset leaves out, a dot on its first corner, and below

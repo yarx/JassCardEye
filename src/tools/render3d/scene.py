@@ -5,7 +5,7 @@ the light stands, how the camera shakes - is decided here, and `render_table.py`
 renders it. The same seed therefore gives the same scene on every machine, whatever the renderer then
 makes of it on a CPU or a GPU (see "3D counting sequences" in context/architecture/data-pipeline.md).
 
-Units are metres; the table is the plane z = 0, the pile lies around the origin. Time is in seconds
+Units are metres; the tabletop ends at z = 0, the pile lies around the origin. Time is in seconds
 from the start of the sequence.
 """
 from __future__ import annotations
@@ -28,6 +28,7 @@ TABLE_WEIGHTS = [0.15, 0.1, 0.1, 0.1, 0.1, 0.3, 0.15]
 GLOSSY_TABLES = ("wood", "laminate")
 LIGHTS = ["ceiling", "lamp", "diffuse", "hdri"]
 LIGHT_WEIGHTS = [0.5, 0.15, 0.15, 0.2]
+FRAMINGS = ["edge", "centre", "room"]
 CAMERA_PATHS = ["handheld", "steady", "sweep"]
 HDRIS = ["interior.exr", "courtyard.exr", "city.exr", "forest.exr", "studio.exr", "sunrise.exr", "sunset.exr",
          "night.exr"]
@@ -128,6 +129,7 @@ class Params:
     seed: int = 1
     fps: int = 30
     size: int = 640
+    framing: str = "random"
 
     def validated(self) -> "Params":
         if self.deck not in DECKS:
@@ -135,7 +137,7 @@ class Params:
         if self.played < 0 or self.laid < 0 or self.played + self.laid > 36:
             raise ValueError("played + laid must stay within the 36 cards of a deck")
         for value, allowed, name in ((self.table, TABLES, "table"), (self.light, LIGHTS, "light"),
-                                     (self.camera, CAMERA_PATHS, "camera")):
+                                     (self.camera, CAMERA_PATHS, "camera"), (self.framing, FRAMINGS, "framing")):
             if value != "random" and value not in allowed:
                 raise ValueError(f"{name} must be random or one of {', '.join(allowed)}")
         return self
@@ -170,10 +172,16 @@ def resolve(params: Params) -> dict:
                      "rotation": rng.uniform(0, 2 * math.pi)})
 
     camera = _camera(p, rng)
+    if p.framing == "room":
+        # Look across the pile towards the opposite seat. Keep the wrist
+        # to one side of the phone when the camera is low.
+        camera["tilt"] = math.radians(motion.uniform(53, 59))
+        camera["roll"] = motion.uniform(-0.14, 0.14)
+        camera["distance"] = motion.uniform(3.3, 4.0) * CARD_H
     duration = LEAD_SECONDS + p.laid * LAY_SECONDS + TAIL_SECONDS
 
     laid = []
-    side = motion.uniform(-1.45, 1.45)
+    side = motion.choice((-1.38, 1.38)) if p.framing == "room" else motion.uniform(-1.45, 1.45)
     for j in range(p.laid):
         start = LEAD_SECONDS + j * LAY_SECONDS
         # The hand comes from the player's side of the table, which is roughly where the phone is.
@@ -194,7 +202,7 @@ def resolve(params: Params) -> dict:
             "carry_pitch": math.radians(rng.uniform(10, 24)),
             "toss": toss,
             "speed": speed,
-            "drop_height": rng.uniform(0.040, 0.065) if toss else rng.uniform(0.020, 0.027),
+            "drop_height": rng.uniform(0.040, 0.065) if toss else rng.uniform(0.025, 0.031),
             "approach": rng.uniform(0.27, 0.38) if toss else rng.uniform(0.45, 0.65),
             "spin": rng.uniform(-3.5, 3.5) if toss else rng.uniform(-0.5, 0.5),
             "slide": (-slide * math.cos(entry), -slide * math.sin(entry)),
@@ -202,6 +210,7 @@ def resolve(params: Params) -> dict:
         })
 
     table = _table(p, rng)
+    room = _room(p, camera, table, laid)
     finish = _finish(rng)
     light = _light(p, rng, camera, top_rest(pile, laid), duration)
     return {
@@ -211,6 +220,7 @@ def resolve(params: Params) -> dict:
         "pile": pile,
         "laid": laid,
         "table": table,
+        "room": room,
         "finish": finish,
         "light": light,
         "hand": _hand(rng) if p.hand else None,
@@ -272,6 +282,63 @@ def _table(p: Params, rng: random.Random) -> dict:
     if kind in GLOSSY_TABLES:
         table.update(coat=1.0, coat_roughness=rng.uniform(*TABLE_COAT_ROUGHNESS[kind]))
     return table
+
+
+def _room(p: Params, camera: dict, table: dict, laid: list[dict]) -> dict:
+    """The long edge runs along local Y. Positive X points into the table from the player's seat."""
+    rng = random.Random(f"room/{p.seed}")
+    # Replaying the resolved framing from render3d.jsonl must give the same furniture.
+    framing = p.framing
+    if framing == "random":
+        framing = "edge" if random.Random(f"framing/{p.seed}").random() < 0.55 else "centre"
+    width, length = rng.uniform(0.80, 1.03), rng.uniform(1.45, 2.15)
+    camera["aperture"] = rng.uniform(10, 17)  # equivalent f-number on Blender's 36 mm sensor
+    if framing == "edge":
+        # Give even a close view space for the pile, a margin and a strip of floor.
+        camera["distance"] = max(camera["distance"], 2.65 * CARD_H)
+        camera["target"] = tuple(x * 0.55 for x in camera["target"])
+    eye, target = camera_pose(camera, 0, 1)
+    right, up, back = camera_axes(eye, target, camera["roll"], camera["azimuth"])
+    # Intersect the plane through the lens and a line in the image with the tabletop.
+    # This keeps the edge in view across the range of roll, tilt and field of view.
+    side = rng.choice((-1, 1))
+    if laid:
+        entry = laid[0]["entry"]
+        side = 1 if math.cos(entry) * right[0] + math.sin(entry) * right[1] > 0 else -1
+    slope = rng.uniform(-0.20, 0.20)
+    span = rng.uniform(0.27, 0.42) * 2 * math.tan(camera["fov"] / 2)
+    normal = _add(_add(_scale(right, side), _scale(up, slope)), _scale(back, span))
+    horizontal = math.hypot(*normal[:2])
+    angle = math.atan2(-normal[1], -normal[0])
+    if framing == "room":
+        camera["aperture"] *= 0.56
+        angle = camera["azimuth"]
+        inset = rng.uniform(0.125, 0.175)
+    elif framing == "edge":
+        # 43 mm of scatter plus a 53 mm half diagonal and clearance for the roundover.
+        inset = _dot(normal, eye) / horizontal
+        if inset < 0.103:
+            correction = min(0.034, 0.103 - inset)
+            camera["target"] = tuple(x + correction * n / horizontal
+                                     for x, n in zip(camera["target"], normal))
+            inset = 0.103
+        inset = min(inset, width / 2)
+    else:
+        inset = width * rng.uniform(0.41, 0.50)
+    table.update(width=width, length=length, height=rng.uniform(0.72, 0.77),
+                 thickness=rng.uniform(0.029, 0.049), bevel=rng.uniform(0.003, 0.008),
+                 inset=inset, angle=angle, along=rng.uniform(-0.20, 0.20))
+    if table["kind"] == "wood":
+        table["rotation"] = rng.uniform(-0.045, 0.045)
+        table["seam"] = rng.uniform(0.10, 0.24) if rng.random() < 0.65 else None
+        knots = random.Random(f"oak/{p.seed}")
+        table["knot"] = (inset - width / 2 + knots.uniform(-0.10, 0.18), -table["along"] + knots.uniform(-0.18, 0.18))
+    return {"framing": framing,
+            "chair": rng.choice([(0.035, 0.044, 0.053), (0.095, 0.060, 0.044), (0.06, 0.089, 0.079),
+                                 (0.18, 0.14, 0.09)]),
+            "chair_offset": rng.uniform(-0.36, 0.36), "chair_angle": rng.uniform(-0.20, 0.20),
+            "floor": rng.uniform(0.55, 1.4), "rug": rng.random() < 0.4,
+            "mat": rng.choice([-1, 1]) if table["kind"] == "wood" and rng.random() < 0.45 else 0}
 
 
 def _finish(rng: random.Random) -> dict:
@@ -401,8 +468,9 @@ def aim_time(top: dict, duration: float) -> float:
 def _hand(rng: random.Random) -> dict:
     # Skin from light to dark, as linear sRGB.
     tone = rng.uniform(0, 1)
-    light, dark = (0.58, 0.31, 0.22), (0.15, 0.064, 0.038)
-    return {"skin": lerp(light, dark, tone), "size": rng.uniform(0.9, 1.12)}
+    light, dark = (0.54, 0.285, 0.225), (0.14, 0.060, 0.042)
+    return {"skin": lerp(light, dark, tone), "size": rng.uniform(0.89, 1.09),
+            "left": rng.random() >= 0.5, "curl": rng.uniform(0.78, 1.12)}
 
 
 # --- Poses over time -------------------------------------------------------------------------------
@@ -453,7 +521,52 @@ def laid_card_resting(card: dict, t: float) -> bool:
 
 
 def grip_heading(card: dict, yaw: float) -> float:
-    return card["entry"] + math.pi + yaw - card["rotation"]
+    # Keep the pinch on a straight section of the rim. Approaching a corner
+    # diagonally would put the supporting fingers through the face.
+    angle = card["entry"] - card["rotation"]
+    edge = round(angle / (math.pi / 2)) * (math.pi / 2)
+    return yaw + math.pi + edge + max(-0.18, min(0.18, angle - edge))
+
+
+def finger_release(card: dict, t: float) -> tuple[float, float]:
+    """Open quickly enough to clear the tilting card, easing out as the rim slips free."""
+    elapsed = t - (card["start"] + RELEASE * LAY_SECONDS)
+    lift = min(1.0, max(0.0, elapsed / 0.052))
+    return lift * (2 - lift), smoothstep(elapsed / 0.105)
+
+
+def joint_angles(hand: dict, card: dict, t: float) -> dict:
+    """Local joint rotations in degrees about the axes of the resting grip.
+
+    The thumb and index stay locked until release. The outer fingers flex
+    slightly during approach, then open in sequence as the wrist draws back.
+    """
+    elapsed = t - (card["start"] + RELEASE * LAY_SECONDS)
+    reach = smoothstep(1 + elapsed / card["approach"])
+    thumb, index = finger_release(card, t)
+    flick = 1.0 if card["toss"] else 0.72
+    withdraw = smoothstep(elapsed / 0.21)
+    wrist = (3 * reach - 8 * withdraw, 10 * (1 - reach) - 8 * withdraw,
+             math.degrees(card["carry_turn"]) * (1 - reach) * 0.7 + 7 * withdraw)
+    lift = thumb * flick
+    tip = smoothstep((elapsed - 0.012) / 0.070) * flick
+    support = min(1.0, max(0.0, elapsed / 0.045))
+    support *= 2 - support
+    angles = {
+        "wrist": wrist,
+        "thumb": [(2 * lift, -4 * lift, 3 * lift), (0, -8 * lift, 4 * lift), (0, -9 * tip, 0)],
+        "index": [(0, 0, -support), (0, 2 * support, -3 * index),
+                  (-6 * support, 0, -10 * index), (-5 * index, 0, -6 * index)],
+    }
+    for i, name in enumerate(("middle", "ring", "little")):
+        delay = 0.009 + 0.011 * i
+        curl = 10 * (hand["curl"] - 0.95) - 2 * (1 - reach)
+        extend = smoothstep((elapsed - delay) / 0.128) * flick
+        distal = smoothstep((elapsed - delay - 0.018) / 0.135) * flick
+        angles[name] = [(0, 0, curl * 0.25 - extend), (0, 2 * extend, curl - 5 * extend),
+                        ((-4 + 2 * i) * extend, 0, curl - (16 - i * 2) * extend),
+                        (0, 4 * distal, curl - 12 * distal)]
+    return angles
 
 
 def hand_pose(card: dict, t: float) -> tuple[tuple[float, float, float], float, float] | None:

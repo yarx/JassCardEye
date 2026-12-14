@@ -37,6 +37,9 @@ from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scene as S  # noqa: E402
+from hand import build_hand, pose_hand  # noqa: E402
+from interior import build_interior  # noqa: E402
+from materials import principled  # noqa: E402
 
 # The rules of the 2D generator (DatasetOptions and SceneRandomizer), applied to what the scene holds.
 MARGIN_PIXELS = 3.0            # a positive lies this far clear of the border
@@ -94,15 +97,6 @@ def card_mesh(name: str) -> bpy.types.Mesh:
     bm.to_mesh(mesh)
     bm.free()
     return mesh
-
-
-def principled(name: str, color=(0.8, 0.8, 0.8), roughness: float = 0.5) -> tuple[bpy.types.Material, bpy.types.Node]:
-    material = bpy.data.materials.new(name)
-    material.use_nodes = True
-    bsdf = material.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
-    bsdf.inputs["Roughness"].default_value = roughness
-    return material, bsdf
 
 
 def face_material(label: str, cards_root: Path, deck: str, finish: dict) -> bpy.types.Material:
@@ -204,15 +198,60 @@ def table_material(table: dict) -> bpy.types.Material:
                 links.new(offset, node.inputs[2])
             return node.outputs[0]
 
+        # The fibres flow around an elliptical knot. Displace the coordinates
+        # across the grain, with a stronger deflection near the dark core.
+        relative = nodes.new("ShaderNodeVectorMath")
+        relative.operation = "SUBTRACT"
+        links.new(coords.outputs["Object"], relative.inputs[0])
+        relative.inputs[1].default_value = (*table["knot"], table["thickness"] / 2)
+        ellipse = nodes.new("ShaderNodeVectorMath")
+        ellipse.operation = "MULTIPLY"
+        links.new(relative.outputs[0], ellipse.inputs[0])
+        ellipse.inputs[1].default_value = (76, 33, 1)
+        radius = nodes.new("ShaderNodeVectorMath")
+        radius.operation = "LENGTH"
+        links.new(ellipse.outputs[0], radius.inputs[0])
+        warp = nodes.new("ShaderNodeMath")
+        warp.operation = "EXPONENT"
+        links.new(multiply_add(radius.outputs["Value"], -1.6, 0.0), warp.inputs[0])
+        bend = nodes.new("ShaderNodeVectorMath")
+        bend.operation = "SCALE"
+        links.new(relative.outputs[0], bend.inputs[0])
+        links.new(multiply_add(warp.outputs[0], 2.8, 0.0), bend.inputs["Scale"])
+        warped = nodes.new("ShaderNodeVectorMath")
+        warped.operation = "ADD"
+        links.new(coords.outputs["Object"], warped.inputs[0])
+        links.new(bend.outputs[0], warped.inputs[1])
+        links.new(warped.outputs[0], mapping.inputs["Vector"])
         contour = noise(1.3, 2, 0.8)
-        grain = noise(17, 3, 0.27)
-        pores = noise(105, 2, 0.55)
+        grain = noise(23, 4, 0.42)
+        pores = noise(88, 2, 0.85)
         rings = nodes.new("ShaderNodeMath")
         rings.operation = "SINE"
         links.new(multiply_add(contour, 95, grain), rings.inputs[0])
-        tone = multiply_add(grain, 1.15, multiply_add(pores, 1.35, -1.05))
-        tone = multiply_add(contour, 0.58, tone)
-        links.new(multiply_add(rings.outputs[0], 0.085, tone), mix.inputs["Factor"])
+        tone = multiply_add(grain, 0.95, multiply_add(pores, 1.48, -1.02))
+        tone = multiply_add(contour, 0.44, tone)
+        tone = multiply_add(rings.outputs[0], 0.13, tone)
+        tone = multiply_add(warp.outputs[0], 0.48, tone)
+        links.new(tone, mix.inputs["Factor"])
+        if table["seam"] is not None:
+            # An irregular join in the albedo and varnish, never a second surface
+            # protruding through the underside of the bottom card.
+            separate = nodes.new("ShaderNodeSeparateXYZ")
+            links.new(coords.outputs["Object"], separate.inputs["Vector"])
+            offset = multiply_add(contour, 0.011, table["width"] / 2 - table["seam"] - 0.0055)
+            distance = nodes.new("ShaderNodeMath")
+            distance.operation = "ABSOLUTE"
+            links.new(multiply_add(separate.outputs["X"], 1.0, offset), distance.inputs[0])
+            groove = multiply_add(distance.outputs[0], -1100, multiply_add(grain, 0.9, 1.25))
+            groove.node.use_clamp = True
+            joint = nodes.new("ShaderNodeMix")
+            joint.data_type = "RGBA"
+            links.new(groove, joint.inputs["Factor"])
+            links.new(mix.outputs[2], joint.inputs[6])
+            joint.inputs[7].default_value = (0.014, 0.008, 0.004, 1)
+            pores = multiply_add(groove, -4.0, pores)
+            mix = joint
         bump = nodes.new("ShaderNodeBump")
         bump.inputs["Distance"].default_value = 0.00012
         bump.inputs["Strength"].default_value = 0.32
@@ -292,78 +331,6 @@ def build_lights(scene: bpy.types.Scene, light: dict) -> None:
         scene.collection.objects.link(obj)
 
 
-def hand_mesh(hand: dict) -> bpy.types.Mesh:
-    """Loft the wrist, palm and bent fingers in millimetres around the grip.
-
-    Local x points along the fingers. The card lies at z=0 between the pads
-    of the fingers and the thumb. Overlapping roots stay inside the palm.
-    """
-    vertices, faces = [], []
-    steps = 20
-    scale = hand["size"] * 0.001
-
-    def loft(sections):
-        # Each transverse section gives centre x/y/z and half-width and height.
-        start = len(vertices)
-        for x, y, z, w, h in sections:
-            for i in range(steps):
-                a = math.tau * i / steps
-                vertices.append((x * scale, (y + w * math.cos(a)) * scale, (z + h * math.sin(a)) * scale))
-        end = len(vertices) - steps
-        faces.append(tuple(reversed(range(start, start + steps))))
-        for base in range(start, end, steps):
-            for i in range(steps):
-                a, b = base + i, base + (i + 1) % steps
-                faces.append((a, b, b + steps, a + steps))
-        faces.append(tuple(range(end, end + steps)))
-
-    loft([(-390, -15, 115, 43, 40), (-220, -10, 65, 36, 33), (-160, -6, 43, 30, 25),
-          (-124, -3, 29, 27, 20), (-108, -2, 23, 28, 19), (-92, 0, 18, 32, 19),
-          (-71, 2, 14, 40, 21), (-55, 1, 10, 40, 19), (-43, 0, 7, 38, 16),
-          (-34, 0, 5, 34, 13), (-29, 0, 3, 27, 9), (-26, 0, 2, 18, 4)])
-    for y, tip, r in ((26, 13, 9), (8, 18, 9.5), (-10, 13, 8.7), (-26, 3, 7.3)):
-        loft([(-53, y, 7, r, r), (-38, y, 4, r * 1.08, r * 1.12),
-              (-26, y * 0.98, -3, r, r), (-16, y * 0.94, -8, r, r * 0.93),
-              (-8, y * 0.91, -9, r * 0.94, 8), (tip - 8, y * 0.89, -7.4, r * 0.92, 7.2),
-              (tip - 3, y * 0.88, -7, r * 0.74, 6), (tip, y * 0.87, -7, 2, 2)])
-    loft([(-89, 17, 18, 11, 12), (-71, 26, 17, 17, 18), (-56, 34, 15, 16, 16),
-          (-39, 37, 14, 13, 13), (-25, 33, 12, 12, 11), (-16, 28, 11, 12, 11),
-          (-10, 24, 10, 11, 10), (0, 17, 9.6, 11, 9.4), (9, 11, 9, 10, 8.8),
-          (15, 7, 8, 7, 6.4), (18, 5, 8, 2, 2)])
-
-    # A curved thumbnail follows the last phalanx.
-    nail_start = len(faces)
-    loft([(-4, 20, 19, 2, 0.4), (-2, 19, 18.6, 6.6, 1.1), (4, 15, 18.1, 7.6, 1.4),
-          (10, 11, 16.9, 7.5, 1.2), (13, 9, 15.8, 6, 0.9), (15, 8, 14.8, 3, 0.45)])
-    mesh = bpy.data.meshes.new("hand")
-    mesh.from_pydata(vertices, [], faces)
-    for poly in mesh.polygons:
-        poly.use_smooth = True
-        if poly.index >= nail_start:
-            poly.material_index = 1
-    return mesh
-
-
-def hand_materials(mesh: bpy.types.Mesh, color) -> None:
-    skin, bsdf = principled("skin", color, 0.52)
-    bsdf.inputs["Subsurface Weight"].default_value = 0.15
-    bsdf.inputs["Subsurface Scale"].default_value = 0.003
-    nodes, links = skin.node_tree.nodes, skin.node_tree.links
-    coords = nodes.new("ShaderNodeTexCoord")
-    noise = nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 95
-    noise.inputs["Detail"].default_value = 5
-    links.new(coords.outputs["Object"], noise.inputs["Vector"])
-    tint = nodes.new("ShaderNodeMix")
-    tint.data_type = "RGBA"
-    tint.inputs[6].default_value = (*S._scale(color, 0.73), 1)
-    tint.inputs[7].default_value = (*S._scale(color, 1.21), 1)
-    links.new(noise.outputs["Fac"], tint.inputs["Factor"])
-    links.new(tint.outputs[2], bsdf.inputs["Base Color"])
-    mesh.materials.append(skin)
-    mesh.materials.append(principled("nail", S.lerp(color, (0.60, 0.32, 0.29), 0.35), 0.35)[0])
-
-
 def pose_matrix(position, heading_or_yaw: float, tilt: float, tilt_heading: float) -> Matrix:
     """Turn about z by `heading_or_yaw`, then tilt about the horizontal axis left of `tilt_heading`."""
     axis = Vector((-math.sin(tilt_heading), math.cos(tilt_heading), 0))
@@ -371,7 +338,7 @@ def pose_matrix(position, heading_or_yaw: float, tilt: float, tilt_heading: floa
     return Matrix.Translation(position) @ rotation
 
 
-def key(obj: bpy.types.Object, matrix: Matrix, frame: int, previous: Quaternion | None) -> Quaternion:
+def key(obj: bpy.types.Object, matrix: Matrix, frame: float, previous: Quaternion | None) -> Quaternion:
     location, rotation, _ = matrix.decompose()
     if previous is not None and rotation.dot(previous) < 0:
         rotation.negate()                       # no half turn between two keys that mean the same pose
@@ -397,9 +364,7 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
     configure_engine(scene, engine, samples)
 
     # Table and lights.
-    bpy.ops.mesh.primitive_plane_add(size=8.0)
-    table = bpy.context.active_object
-    table.data.materials.append(table_material(scene_data["table"]))
+    build_interior(scene, scene_data["table"], scene_data["room"], table_material(scene_data["table"]))
     build_lights(scene, scene_data["light"])
     scene.view_settings.view_transform = S.VIEW_TRANSFORM
     scene.view_settings.look = "None"
@@ -425,17 +390,14 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
 
     hand = None
     if scene_data["hand"] is not None and laid:
-        mesh = hand_mesh(scene_data["hand"])
-        hand_materials(mesh, scene_data["hand"]["skin"])
-        hand = bpy.data.objects.new("hand", mesh)
-        smooth = hand.modifiers.new("round joints", "SUBSURF")
-        smooth.levels = smooth.render_levels = 2
-        hand.rotation_mode = "QUATERNION"
-        scene.collection.objects.link(hand)
+        hand = build_hand(scene, scene_data["hand"])
 
     camera_data = bpy.data.cameras.new("phone")
     camera_data.angle = scene_data["camera"]["fov"]
     camera_data.clip_start = 0.005
+    camera_data.dof.use_dof = True
+    camera_data.dof.focus_distance = scene_data["camera"]["distance"]
+    camera_data.dof.aperture_fstop = scene_data["camera"]["aperture"]
     camera = bpy.data.objects.new("phone", camera_data)
     camera.rotation_mode = "QUATERNION"
     scene.collection.objects.link(camera)
@@ -450,9 +412,14 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
     body.parent = camera
     body.location = S.PHONE_OFFSET                       # the lens sits near the top of the phone
 
-    # Every object that moves gets a key on every frame, from the poses scene.py computes.
+    # A release can fall between two camera frames. Sample both the playing
+    # hand and the card through separation, including for shutter-time rays.
     previous: dict[str, Quaternion | None] = {}
-    for f in range(frames):
+    samples_at = set(range(frames))
+    for card in scene_data["laid"]:
+        release = card["start"] + S.RELEASE * S.LAY_SECONDS
+        samples_at.update(round((release + dt) * fps, 5) for dt in (0, 0.008, 0.018, 0.030, 0.045, 0.065))
+    for f in sorted(samples_at):
         t = f / fps
         position, target = S.camera_pose(scene_data["camera"], t, scene_data["duration"])
         view = scene_data["camera"]
@@ -472,7 +439,8 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
             card = scene_data["laid"][index]
             held_time = max(card["start"], min(t, card["start"] + S.LAY_SECONDS))
             grip, heading, pitch = S.hand_pose(card, held_time)
-            matrix = pose_matrix(grip, heading, pitch, heading)
+            angles = S.joint_angles(scene_data["hand"], card, held_time)
+            matrix = pose_matrix(grip, heading, pitch, heading) @ pose_hand(hand, scene_data["hand"], angles, f)
             previous["hand"] = key(hand, matrix, f, previous.get("hand"))
 
     for obj in [camera, *laid, *([hand] if hand else [])]:
@@ -920,6 +888,7 @@ def main() -> int:
             slim["light"].update(exposure=summary["exposure"], metered_paper=summary["metered_paper"])
             slim["finish"] = summary["scene"]["finish"]["kind"]
             slim["table"] = summary["scene"]["table"]["kind"]
+            slim["framing"] = summary["scene"]["room"]["framing"]
             with log.open("a") as handle:
                 handle.write(json.dumps(slim) + "\n")
         print(f"render3d: {summary['stem']}: {len(summary['render_seconds'])} frames on {summary['device']}, "

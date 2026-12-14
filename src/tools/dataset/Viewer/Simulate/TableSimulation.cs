@@ -13,11 +13,11 @@ namespace JassCardEye.Dataset.Viewer.Simulate;
 
 /// <summary>What a counting sequence is rendered from - the parameters of <c>scene.py</c>.</summary>
 internal sealed record SimulationParams(
-    string Deck, int Played, string Table, string Light, bool Hand, string Camera, int Seed, string Engine)
+    string Deck, int Played, string Table, string Light, bool Hand, string Camera, string Framing, int Seed, string Engine)
 {
     /// <summary>A folder name that says what was rendered, so a render can be opened again and recognised.</summary>
     public string Stem => string.Create(CultureInfo.InvariantCulture,
-        $"{Deck}-{Played}-{Table}-{Light}-{(Hand ? "hand" : "nohand")}-{Camera}-{Engine}-seed{Seed}");
+        $"{Deck}-{Played}-{Table}-{Light}-{(Hand ? "hand" : "nohand")}-{Camera}-{Framing}-{Engine}-seed{Seed}");
 }
 
 /// <summary>One rendered frame and its label, as <c>render_table.py</c> wrote it into frames.json.</summary>
@@ -133,7 +133,7 @@ internal static class TableSimulation
                 new
                 {
                     stem = p.Stem,
-                    @params = new { deck = p.Deck, played = p.Played, laid = 1, table = p.Table, light = p.Light, hand = p.Hand, camera = p.Camera, seed = p.Seed },
+                    @params = new { deck = p.Deck, played = p.Played, laid = 1, table = p.Table, light = p.Light, hand = p.Hand, camera = p.Camera, framing = p.Framing, seed = p.Seed },
                 },
             },
         };
