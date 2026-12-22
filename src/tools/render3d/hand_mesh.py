@@ -10,8 +10,9 @@ from materials import principled
 
 
 def skin_material():
-    material, bsdf = principled("skin", roughness=0.46)
-    bsdf.inputs["Subsurface Weight"].default_value = 0.26
+    material, bsdf = principled("skin", roughness=0.58)
+    bsdf.inputs["Subsurface Weight"].default_value = 0.20
+    bsdf.inputs["Specular IOR Level"].default_value = 0.32
     bsdf.inputs["Subsurface Scale"].default_value = 0.0032
     nodes, links = material.node_tree.nodes, material.node_tree.links
     colour = nodes.new("ShaderNodeVertexColor")
@@ -105,8 +106,9 @@ class Skin:
         self.weights.append(weights)
         self.folds.extend(lines)
         if colour is None:
-            tone = Vector((1 + 0.24 * blush, 1 - 0.14 * blush, 1 + 0.07 * blush))
-            colour = self.base * tone * (1 - 0.40 * fold)
+            tone = Vector((1 + 0.07 * blush, 1 - 0.11 * blush, 1 - 0.05 * blush))
+            crease = Vector((1 - 0.30 * fold, 1 - 0.48 * fold, 1 - 0.50 * fold))
+            colour = self.base * tone * crease
         self.colours.append((*colour, 1))
         return len(self.vertices) - 1
 
@@ -294,7 +296,7 @@ def finger(skin, digit, points, previous, radius):
                 pos = centre + rotation @ (a - centre)
                 direction = rotation @ incoming
                 fold = 1 if t == 0.5 else 0
-                w = r * (0.99 + 0.055 * math.sin(math.pi * t) - 0.055 * fold)
+                w = r * (0.98 + 0.075 * math.sin(math.pi * t) - 0.10 * fold)
                 rings.append((pos, direction, w, w, blend(before, after, t), fold))
         tip_start = rings[-1][0]
 
@@ -333,9 +335,9 @@ def finger(skin, digit, points, previous, radius):
                 p += axis * ((3 - row) * c*c * 1.3)
                 plate = row in range(1, 7)
                 p += up * ((1 if thumb else -1) * (0.37 if plate else 0.06))
-                colour = skin.base.lerp(Vector((0.59, 0.29, 0.255)), 0.42 if plate else 0.05)
-                if row in (1, 6):
-                    colour = colour.lerp(Vector((0.84, 0.71, 0.59)), 0.44 if row == 6 else 0.20)
+                colour = skin.base * (Vector((1.10, 0.97, 0.98)) if plate else Vector((1, 0.96, 0.95)))
+                if row == 6:
+                    colour = colour.lerp(Vector((0.80, 0.68, 0.58)), 0.35)
             blush = 0.26 + 0.7 * max(0, -nail_side) + 0.36 * i / len(rings)
             # Alternate the sign between successive hinges, keeping the
             # nail beds and fingertip pads outside the band of folds.
@@ -356,6 +358,6 @@ def finger(skin, digit, points, previous, radius):
 def build_skin(scene, rig, hand, rays, local):
     skin = Skin(hand, local)
     bases = palm(skin, list(rays))
-    for (name, points), loop, radius in zip(rays.items(), bases, (11.0, 9.3, 9.1, 8.6, 7.5)):
+    for (name, points), loop, radius in zip(rays.items(), bases, (11.0, 9.3, 8.7, 8.1, 7.0)):
         finger(skin, name, points, loop, radius)
     skin.bind(scene, rig, not hand["left"])

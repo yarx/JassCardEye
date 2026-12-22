@@ -349,6 +349,26 @@ def key(obj: bpy.types.Object, matrix: Matrix, frame: float, previous: Quaternio
     return rotation
 
 
+def build_fan(scene: bpy.types.Scene, fan: dict, frames: int, card_object) -> bpy.types.Object:
+    grip = bpy.data.objects.new("held fan", None)
+    grip.rotation_mode = "QUATERNION"
+    scene.collection.objects.link(grip)
+    build_hand(scene, fan["hand"]).parent = grip
+    lengthwise = Matrix.Rotation(-math.pi / 2, 4, "Z")
+    for card in fan["cards"]:
+        obj = card_object(card["label"])
+        obj.parent = grip
+        along = Matrix.Translation((S.CARD_H / 2 - S.FAN_GRIP_DEPTH, 0, card["depth"]))
+        flip = Matrix.Rotation(math.pi if card["upside_down"] else 0, 4, "Z")
+        location, rotation, _ = (Matrix.Rotation(card["turn"], 4, "Z") @ along @ lengthwise @ flip).decompose()
+        obj.location, obj.rotation_quaternion = location, rotation
+    previous = None
+    for f in range(frames):
+        position, heading = S.fan_pose(fan, f / max(1, frames - 1))
+        previous = key(grip, pose_matrix(position, heading, fan["tilt"], heading), f, previous)
+    return grip
+
+
 def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict:
     scene = reset()
     params = scene_data["params"]
@@ -391,6 +411,7 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
     hand = None
     if scene_data["hand"] is not None and laid:
         hand = build_hand(scene, scene_data["hand"])
+    fan = build_fan(scene, scene_data["fan"], frames, card_object) if scene_data["fan"] is not None else None
 
     camera_data = bpy.data.cameras.new("phone")
     camera_data.angle = scene_data["camera"]["fov"]
@@ -443,7 +464,7 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
             matrix = pose_matrix(grip, heading, pitch, heading) @ pose_hand(hand, scene_data["hand"], angles, f)
             previous["hand"] = key(hand, matrix, f, previous.get("hand"))
 
-    for obj in [camera, *laid, *([hand] if hand else [])]:
+    for obj in [camera, *laid, *([hand] if hand else []), *([fan] if fan else [])]:
         if obj.animation_data and obj.animation_data.action:
             for curve in fcurves(obj.animation_data):
                 for point in curve.keyframe_points:

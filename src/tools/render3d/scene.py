@@ -110,6 +110,17 @@ GRAVITY = 9.81
 SLIDE_SECONDS = 0.055
 LEAD_SECONDS, TAIL_SECONDS = 0.2, 0.4
 
+FAN_SHARE = 0.45
+FAN_CARDS = (1, 9)
+FAN_SPREAD = math.radians(8), math.radians(17)
+FAN_REACH = (0.085, 0.20)
+FAN_HEIGHT = (0.035, 0.11)
+FAN_TILT = math.radians(-22), math.radians(12)
+FAN_HIGHEST_OF_CAMERA_DISTANCE = 0.5
+FAN_SWAY_METRES, FAN_SWAY_TURN = 0.012, 0.06
+FAN_GRIP_DEPTH = 0.012
+FOREARM_CLEARANCE = 0.30
+
 
 def class_id(label: str) -> int:
     suit, rank = label.split("_", 1)
@@ -130,6 +141,7 @@ class Params:
     fps: int = 30
     size: int = 640
     framing: str = "random"
+    held_fan: bool = True          # now and then another player holds open cards beside the pile
 
     def validated(self) -> "Params":
         if self.deck not in DECKS:
@@ -224,6 +236,7 @@ def resolve(params: Params) -> dict:
         "finish": finish,
         "light": light,
         "hand": _hand(rng) if p.hand else None,
+        "fan": _fan(p, camera, labels[p.played + p.laid:]) if p.held_fan else None,
         "camera": camera,
     }
 
@@ -466,11 +479,40 @@ def aim_time(top: dict, duration: float) -> float:
 
 
 def _hand(rng: random.Random) -> dict:
-    # Skin from light to dark, as linear sRGB.
-    tone = rng.uniform(0, 1)
-    light, dark = (0.54, 0.285, 0.225), (0.14, 0.060, 0.042)
-    return {"skin": lerp(light, dark, tone), "size": rng.uniform(0.89, 1.09),
+    mostly_light = rng.uniform(0, 1) ** 2.2
+    light, dark = (0.65, 0.375, 0.335), (0.16, 0.072, 0.050)
+    return {"skin": lerp(light, dark, mostly_light), "size": rng.uniform(0.89, 1.09),
             "left": rng.random() >= 0.5, "curl": rng.uniform(0.78, 1.12)}
+
+
+def _fan(p: Params, camera: dict, undealt: list[str]) -> dict | None:
+    rng = random.Random(f"fan/{p.seed}")
+    if rng.random() >= FAN_SHARE or not undealt:
+        return None
+    count = min(rng.randint(*FAN_CARDS), len(undealt))
+    side = rng.uniform(0, 2 * math.pi)
+    reach = rng.uniform(*FAN_REACH)
+    tilt = rng.uniform(*FAN_TILT)
+    height = rng.uniform(*FAN_HEIGHT) + FOREARM_CLEARANCE * max(0.0, math.sin(-tilt))
+    spread = rng.uniform(*FAN_SPREAD)
+    return {
+        "hand": _hand(rng),
+        "x": reach * math.cos(side), "y": reach * math.sin(side),
+        "z": min(height, FAN_HIGHEST_OF_CAMERA_DISTANCE * camera["distance"]),
+        "heading": side + math.pi + rng.uniform(-0.9, 0.9), "tilt": tilt,
+        "sway": [(rng.uniform(-1, 1) * FAN_SWAY_METRES, rng.uniform(-1, 1) * FAN_SWAY_METRES,
+                  rng.uniform(-1, 1) * FAN_SWAY_TURN) for _ in range(3)],
+        "cards": [{"label": label, "turn": (i - (count - 1) / 2) * spread + rng.uniform(-0.03, 0.03),
+                   "upside_down": rng.random() < 0.5, "depth": (count - 1 - i) * -1.2 * CARD_T}
+                  for i, label in enumerate(undealt[:count])],
+    }
+
+
+def fan_pose(fan: dict, progress: float) -> tuple[tuple[float, float, float], float]:
+    """Where the fan is held and which way it points, `progress` running from 0 to 1 over the sequence."""
+    before, after = (fan["sway"][:2], fan["sway"][1:])[progress >= 0.5]
+    dx, dy, turn = lerp(before, after, smoothstep(progress * 2 % 1 if progress < 1 else 1))
+    return (fan["x"] + dx, fan["y"] + dy, fan["z"]), fan["heading"] + turn
 
 
 # --- Poses over time -------------------------------------------------------------------------------

@@ -268,6 +268,32 @@ def check_framing() -> None:
     check(seen == {"centre", "edge"}, "random views should cover the centre and edge")
 
 
+def check_held_fan() -> None:
+    held = 0
+    for seed in range(300):
+        params = S.Params(deck=("french", "german")[seed % 2], played=seed % 35, laid=1, seed=seed)
+        scene = S.resolve(params)
+        without = S.resolve(S.Params(**{**scene["params"], "held_fan": False}))
+        check(without["fan"] is None and all(scene[k] == without[k] for k in scene if k not in ("fan", "params")),
+              f"seed {seed}: the held fan changes the rest of the scene")
+        fan = scene["fan"]
+        if fan is None:
+            continue
+        held += 1
+        on_table = {card["label"] for card in scene["pile"] + scene["laid"]}
+        in_hand = [card["label"] for card in fan["cards"]]
+        check(1 <= len(in_hand) == len(set(in_hand)) and not on_table & set(in_hand),
+              f"seed {seed}: a card is held and lies on the table, or is held twice")
+        check(all(label.split("_")[0] in S.DECKS[params.deck] for label in in_hand),
+              f"seed {seed}: a held card of the other deck")
+        poses = [S.fan_pose(fan, i / 60) for i in range(61)]
+        check(all(0 < z <= S.FAN_HIGHEST_OF_CAMERA_DISTANCE * scene["camera"]["distance"] for (_, _, z), _ in poses),
+              f"seed {seed}: the fan is in the table or in front of the phone")
+        check(all(math.dist(a, b) < 0.002 and abs(turn - other) < 0.01
+                  for (a, turn), (b, other) in zip(poses, poses[1:])), f"seed {seed}: the fan jumps")
+    check(0.35 < held / 300 < 0.55, f"{held} of 300 scenes show a held fan")
+
+
 def main() -> int:
     left, right = [S.camera_axes((x, 0, 0.3), (0, 0, 0), 0.6, 0.4) for x in (-0.0001, 0.0001)]
     check(all(S._dot(a, b) > 0.999 for a, b in zip(left, right)), "the camera rolls across the vertical")
@@ -323,6 +349,7 @@ def main() -> int:
             S.Params(table=table, light=light).validated()
 
     check_framing()
+    check_held_fan()
     check_light_and_material()
     check_aimed_glare()
     check_tone()

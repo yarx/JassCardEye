@@ -48,9 +48,15 @@ The following choices approximate those observations. The shares and speeds are 
   prescribed path with rigid cards. The pile stays still on impact.
 - The thumb presses from above and the index finger supports the card. The hand opens at release
   with a smaller movement for a gentle placement. The extra height above the pile leaves the
-  index finger space to withdraw. Hand size, skin tone, curl and handedness vary.
-  Only the playing hand is modelled,
-  even when the recordings show the other hand holding the rest of the deck.
+  index finger space to withdraw. Hand size, skin tone, curl and handedness vary. Most hands
+  are light. In the recordings the linear colour of the skin is 0.45-0.73 / 0.25-0.38 / 0.20-0.34
+  (red / green / blue) of the card paper beside it; a light rendered hand measured
+  0.68 / 0.36 / 0.25.
+- In 45 % of the scenes another player holds open cards beside or over the pile: one to nine
+  cards the round has not dealt, fanned by 8-17° per card, 3-17 cm above the table and swaying by
+  about a centimetre. The recordings show such cards in the middle of the picture, and two of the
+  false counts on them were cards held in a hand. They never carry a label: only the card on top of
+  the pile does. `held_fan: false` leaves them out and changes nothing else in the scene.
 - The pile radius varies from 0.20 to 0.48 card heights. The camera aims up to 0.29 card
   heights off centre on each axis. It favours views from above, particularly on the steady path.
   A fixed horizontal reference keeps the phone from spinning as it crosses the vertical.
@@ -103,7 +109,8 @@ The dimensions, furnishings and split between views are assumptions.
 
 For a repeatable preview use `deck=german`, `played=5`, `table=wood` and `light=ceiling`.
 Try `edge` with seeds 14 and 28 for the grip, seed 1 for a toss, and `room` with seed 7 for a
-placement. The 600-image dataset and glare comparison below predate the furnished room and hand.
+placement. The 600-image dataset and glare comparison below predate the furnished room, the hand
+and the held cards.
 
 ## A dataset
 
