@@ -45,6 +45,12 @@ on:
         description: 'Variant c: motion blur, defocus, noise, exposure, compression'
         type: boolean
         default: false
+      extra_dataset:
+        description: "Variant c: a second dataset by its name in the run store (blank = none)"
+        default: ""
+      extra_repeat:
+        description: "How often an epoch sees the second dataset"
+        default: "1"
       keep_epochs:
         description: 'Keep the weights of every epoch'
         type: boolean
@@ -145,6 +151,8 @@ jobs:
           IN_WHOLE_CARDS: ${{ inputs.whole_cards }}
           IN_CAMERA_EFFECTS: ${{ inputs.camera_effects }}
           IN_KEEP_EPOCHS: ${{ inputs.keep_epochs }}
+          IN_EXTRA_DATASET: ${{ inputs.extra_dataset }}
+          IN_EXTRA_REPEAT: ${{ inputs.extra_repeat }}
           IN_MAX_HOURS: ${{ inputs.max_hours }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
@@ -167,6 +175,10 @@ jobs:
           number imgsz "$IN_IMGSZ"
           number batch "$IN_BATCH"
           number max_hours "$IN_MAX_HOURS"
+          number extra_repeat "$IN_EXTRA_REPEAT"
+          case "$IN_EXTRA_DATASET" in
+            *[!A-Za-z0-9._-]*) echo "::error::extra_dataset may only hold letters, digits, dot, underscore and dash."; exit 1 ;;
+          esac
           case "$IN_CLOSE_MOSAIC" in
             ''|*[!0-9]*) echo "::error::close_mosaic must be a whole number, got '$IN_CLOSE_MOSAIC'"; exit 1 ;;
           esac
@@ -197,6 +209,9 @@ jobs:
             --batch $IN_BATCH --workers 16 --device 0 --close-mosaic $IN_CLOSE_MOSAIC"
           if [ "$IN_WHOLE_CARDS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --whole-cards"; fi
           if [ "$IN_CAMERA_EFFECTS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --camera-effects"; fi
+          if [ -n "$IN_EXTRA_DATASET" ]; then
+            TRAIN_ARGS="$TRAIN_ARGS --extra-dataset $IN_EXTRA_DATASET --extra-repeat $IN_EXTRA_REPEAT"
+          fi
           if [ "$IN_KEEP_EPOCHS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --save-period 1"; fi
           # Arithmetic expansion evaluates what it is given, and an array subscript inside it runs
           # commands - which is why max_hours is checked to be a plain number above.

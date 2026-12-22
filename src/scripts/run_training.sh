@@ -38,6 +38,8 @@ CLOSE_MOSAIC=""
 WARMUP_EPOCHS=""
 SAVE_PERIOD=""
 WHOLE_CARDS=""
+EXTRA_DATASET=""
+EXTRA_REPEAT=1
 CAMERA_EFFECTS=""
 DEVICE=auto
 OUT="$REPO/artifacts"
@@ -51,6 +53,7 @@ usage() {
     echo "Options: --variant (comma separated, or 'all') --size --count --seed --epochs --imgsz"
     echo "         --batch --workers --close-mosaic --warmup-epochs --device --out --run-id --python"
     echo "         --whole-cards --camera-effects --save-period (variant c, see train.py --help)"
+    echo "         --extra-dataset (a name in the run store, see fetch_dataset.py) --extra-repeat"
     echo "         --no-upload (keep the results local even when Azure is configured)"
     exit "${1:-0}"
 }
@@ -69,6 +72,8 @@ while [ $# -gt 0 ]; do
         --warmup-epochs) WARMUP_EPOCHS=$2; shift 2 ;;
         --save-period)   SAVE_PERIOD=$2; shift 2 ;;
         --whole-cards)   WHOLE_CARDS=1; shift ;;
+        --extra-dataset) EXTRA_DATASET=$2; shift 2 ;;
+        --extra-repeat)  EXTRA_REPEAT=$2; shift 2 ;;
         --camera-effects) CAMERA_EFFECTS=1; shift ;;
         --device)        DEVICE=$2; shift 2 ;;
         --out)           OUT=$2; shift 2 ;;
@@ -230,6 +235,12 @@ echo "   generated in ${GEN_SECONDS}s"
 echo "   dataset on disk: $(du -sh "$DATASET" 2>/dev/null | cut -f1), $(df -h "$DATASET" | awk 'NR==2 {print $4}') free"
 
 "$PYTHON" src/tools/check_dataset.py "$DATASET"
+
+if [ -n "$EXTRA_DATASET" ]; then
+    echo "== fetch extra dataset ${EXTRA_DATASET} =="
+    rm -rf "$REPO/output/extra"
+    "$PYTHON" src/scripts/fetch_dataset.py "$EXTRA_DATASET" "$REPO/output/extra"
+fi
 checkpoint running
 
 # ---------------------------------------------------------------- 3. train each variant
@@ -267,6 +278,7 @@ for VARIANT in $VARIANT_LIST; do
         ${WARMUP_EPOCHS:+--warmup-epochs "$WARMUP_EPOCHS"} \
         ${SAVE_PERIOD:+--save-period "$SAVE_PERIOD"} \
         ${WHOLE_CARDS:+--whole-cards} \
+        ${EXTRA_DATASET:+--extra-data "$REPO/output/extra" --extra-repeat "$EXTRA_REPEAT"} \
         ${CAMERA_EFFECTS:+--camera-effects}
     TRAIN_EXIT=$?
     set -e
