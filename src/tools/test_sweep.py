@@ -83,10 +83,10 @@ class Fake(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path.endswith("/pods"):
-            self._send(200, json.dumps([
+            self._send(200, json.dumps({"pods": [
                 {"id": "alive", "name": "run-alive", "createdAt": really_ago(hours=1)},
                 {"id": "dead", "name": "run-dead", "createdAt": really_ago(hours=3)},
-            ]).encode())
+            ], "pagination": {}}).encode())
         elif "run-alive" in self.path:
             self._send(200, json.dumps({"state": "running",
                                         "updated_at": really_ago(minutes=1),
@@ -118,6 +118,7 @@ def test_wiring() -> None:
              "AZURE_STORAGE_CONTAINER": "training-runs", "AZURE_STORAGE_SAS_TOKEN": "sas",
              "TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": ""})
     server.shutdown()
+    server.server_close()
 
     print("\nend to end against a stand-in for both services:")
     print("".join(f"  {line}\n" for line in result.stdout.strip().splitlines()))
@@ -129,6 +130,13 @@ def test_wiring() -> None:
         FAILURES.append("the pod with no training behind it was not reported")
     if "left alone" not in result.stdout:
         FAILURES.append("the healthy pod was not left alone")
+
+    unreachable = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve().parents[2] / "src" / "scripts" / "sweep_pods.py")],
+        capture_output=True, text=True, env={**os.environ, "RUNPOD_API_BASE": base, "RUNPOD_API_KEY": "k"})
+    print(f"  with the API gone: exit {unreachable.returncode}, {unreachable.stdout.strip()}")
+    if unreachable.returncode == 0:
+        FAILURES.append("a sweep that could not list any pod passed as a clean one")
 
 
 def main() -> int:

@@ -37,7 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runstore  # noqa: E402
 
-RUNPOD_API = os.environ.get("RUNPOD_API_BASE", "https://rest.runpod.io/v1")
+RUNPOD_API = os.environ.get("RUNPOD_API_BASE", "https://api.runpod.io/v2")
 
 KEEP, TERMINATE, REPORT = "keep", "terminate", "report"
 
@@ -105,6 +105,10 @@ def get(url: str, headers: dict | None = None, timeout: int = 20) -> bytes | Non
         return None
 
 
+class ListingUnavailable(Exception):
+    pass
+
+
 class Cloud:
     """The RunPod side. Reading a run's manifest is runstore's job, not this one's."""
 
@@ -113,13 +117,9 @@ class Cloud:
 
     def pods(self) -> list[dict]:
         raw = get(f"{RUNPOD_API}/pods", {"Authorization": f"Bearer {self.key}"})
-        if not raw:
-            return []
-        listing = json.loads(raw)
-        # The listing is sometimes a bare array, sometimes wrapped - accept both.
-        if isinstance(listing, dict):
-            listing = listing.get("data") or listing.get("pods") or []
-        return [p for p in listing if p.get("id")]
+        if raw is None:
+            raise ListingUnavailable(f"{RUNPOD_API}/pods did not answer")
+        return [pod for pod in json.loads(raw)["pods"] if pod.get("id")]
 
     def terminate(self, pod_id: str) -> bool:
         request = urllib.request.Request(f"{RUNPOD_API}/pods/{pod_id}", method="DELETE",
@@ -163,7 +163,13 @@ def main() -> int:
     counts = {KEEP: 0, TERMINATE: 0, REPORT: 0}
     flagged = []
 
-    for pod in cloud.pods():
+    try:
+        pods = cloud.pods()
+    except ListingUnavailable as problem:
+        print(f"::error::The pods could not be listed, so nothing was checked. {problem}")
+        return 1
+
+    for pod in pods:
         name = pod.get("name") or ""
         action, reason = decide(pod, runstore.read_json(name), now,
                                 args.stale_minutes, args.hard_max_hours)
