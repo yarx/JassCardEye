@@ -1,0 +1,137 @@
+"""Training augmentation for the detector, beyond what Ultralytics offers.
+
+Whole cards: the generator labels a card only when it lies completely inside the image, but mosaic and
+random scaling cut cards afterwards and Ultralytics keeps the label down to a tenth of the box. With
+`whole_cards` a card that lost more than CUT_TOLERANCE of its box becomes background again.
+
+Camera effects: blur from motion and focus, a low-resolution readout, sensor noise, exposure and video
+compression, each drawn independently per image.
+"""
+
+from __future__ import annotations
+
+import random
+
+import cv2
+import numpy as np
+from ultralytics.data.augment import Mosaic, RandomPerspective
+from ultralytics.data.dataset import YOLODataset
+from ultralytics.models.yolo.detect import DetectionTrainer
+
+CUT_TOLERANCE = 0.05
+EFFECT_PROBABILITY = 0.25
+MOTION_BLUR_PIXELS = (3, 21)
+DEFOCUS_SIGMA = (0.5, 2.5)
+READOUT_SCALE = (0.4, 0.9)
+NOISE_SIGMA = (2.0, 14.0)
+GAMMA = (0.6, 1.7)
+JPEG_QUALITY = (30, 85)
+
+
+def box_areas(boxes: np.ndarray) -> np.ndarray:
+    return np.maximum(boxes[:, 2] - boxes[:, 0], 0) * np.maximum(boxes[:, 3] - boxes[:, 1], 0)
+
+
+def remains_whole(before: np.ndarray, after: np.ndarray) -> np.ndarray:
+    return box_areas(after) >= (1 - CUT_TOLERANCE) * np.maximum(box_areas(before), 1e-9)
+
+
+class WholeCardMosaic(Mosaic):
+    def _cat_labels(self, mosaic_labels):
+        canvas = self.imgsz * 2
+        for labels in mosaic_labels:
+            boxes = labels["instances"].bboxes
+            whole = remains_whole(boxes, np.clip(boxes, 0, canvas))
+            labels["instances"] = labels["instances"][whole]
+            labels["cls"] = labels["cls"][whole]
+        return super()._cat_labels(mosaic_labels)
+
+
+class WholeCardPerspective(RandomPerspective):
+    @staticmethod
+    def box_candidates(box1, box2, **_):
+        return remains_whole(box1.T, box2.T)
+
+
+def motion_blur(image: np.ndarray) -> np.ndarray:
+    length = random.randint(*MOTION_BLUR_PIXELS)
+    centre = (length - 1) / 2
+    line = np.zeros((length, length), np.float32)
+    line[int(centre)] = 1
+    turned = cv2.warpAffine(line, cv2.getRotationMatrix2D((centre, centre), random.uniform(0, 180), 1),
+                            (length, length))
+    return cv2.filter2D(image, -1, turned / turned.sum())
+
+
+def defocus(image: np.ndarray) -> np.ndarray:
+    return cv2.GaussianBlur(image, (0, 0), random.uniform(*DEFOCUS_SIGMA))
+
+
+def low_resolution_readout(image: np.ndarray) -> np.ndarray:
+    height, width = image.shape[:2]
+    scale = random.uniform(*READOUT_SCALE)
+    small = cv2.resize(image, (int(width * scale), int(height * scale)), interpolation=cv2.INTER_AREA)
+    return cv2.resize(small, (width, height), interpolation=cv2.INTER_LINEAR)
+
+
+def exposure(image: np.ndarray) -> np.ndarray:
+    curve = (np.linspace(0, 1, 256) ** random.uniform(*GAMMA) * 255).astype(np.uint8)
+    return cv2.LUT(image, curve)
+
+
+def sensor_noise(image: np.ndarray) -> np.ndarray:
+    noise = np.zeros(image.shape, np.int16)
+    cv2.setRNGSeed(random.getrandbits(31))
+    cv2.randn(noise, 0, random.uniform(*NOISE_SIGMA))
+    return np.clip(image.astype(np.int16) + noise, 0, 255).astype(np.uint8)
+
+
+def compression(image: np.ndarray) -> np.ndarray:
+    _, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, random.randint(*JPEG_QUALITY)])
+    return cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+
+
+class CameraEffects:
+    IN_THE_ORDER_A_CAMERA_ADDS_THEM = (motion_blur, defocus, low_resolution_readout, exposure, sensor_noise,
+                                       compression)
+
+    def __call__(self, labels):
+        for effect in self.IN_THE_ORDER_A_CAMERA_ADDS_THEM:
+            if random.random() < EFFECT_PROBABILITY:
+                labels["img"] = np.ascontiguousarray(effect(labels["img"]))
+        return labels
+
+
+class CardDataset(YOLODataset):
+    whole_cards = False
+    camera_effects = False
+
+    def build_transforms(self, hyp=None):
+        transforms = super().build_transforms(hyp)
+        if not self.augment:
+            return transforms
+        if self.whole_cards:
+            geometry = transforms.transforms[0].transforms
+            for position, step in enumerate(geometry):
+                if type(step) is Mosaic:
+                    geometry[position] = WholeCardMosaic(self, imgsz=self.imgsz, p=hyp.mosaic)
+                elif type(step) is RandomPerspective:
+                    geometry[position] = WholeCardPerspective(
+                        degrees=hyp.degrees, translate=hyp.translate, scale=hyp.scale, shear=hyp.shear,
+                        perspective=hyp.perspective, pre_transform=step.pre_transform)
+        if self.camera_effects:
+            transforms.insert(-1, CameraEffects())
+        return transforms
+
+
+def card_trainer(whole_cards: bool, camera_effects: bool) -> type[DetectionTrainer]:
+    class CardTrainer(DetectionTrainer):
+        def build_dataset(self, img_path, mode="train", batch=None):
+            dataset = super().build_dataset(img_path, mode, batch)
+            if mode == "train":
+                dataset.__class__ = CardDataset
+                dataset.whole_cards, dataset.camera_effects = whole_cards, camera_effects
+                dataset.transforms = dataset.build_transforms(hyp=self.args)
+            return dataset
+
+    return CardTrainer

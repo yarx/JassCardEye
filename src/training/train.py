@@ -241,6 +241,12 @@ def main() -> int:
         help="dataloader processes; Ultralytics uses 0 on MPS, which makes image decoding the "
              "bottleneck - try 8 there",
     )
+    p.add_argument("--whole-cards", action="store_true",
+                   help="variant c: drop the label of a card that mosaic or scaling has cut off")
+    p.add_argument("--camera-effects", action="store_true",
+                   help="variant c: motion blur, defocus, noise, exposure and compression on training images")
+    p.add_argument("--save-period", type=int, default=-1,
+                   help="keep the weights of every n-th epoch, not only the best and the last")
     p.add_argument("--name", default=None, help="run name (default: the variant)")
     p.add_argument("--run-id", default=None,
                    help="the run this variant belongs to; enables the per-epoch progress report")
@@ -284,6 +290,13 @@ def main() -> int:
     if args.warmup_epochs is not None:
         extra["warmup_epochs"] = args.warmup_epochs
 
+    if args.whole_cards or args.camera_effects:
+        if args.variant != "c":
+            raise SystemExit("--whole-cards and --camera-effects exist for variant c only")
+        from augmentation import card_trainer
+
+        extra["trainer"] = card_trainer(args.whole_cards, args.camera_effects)
+
     model = YOLO(weights)
     if args.run_id and args.artifacts:
         install_progress(model, args.variant, args.run_id, args.artifacts)
@@ -297,6 +310,7 @@ def main() -> int:
         project=str(REPO / "output" / "training"),
         name=args.name or args.variant,
         exist_ok=True,
+        save_period=args.save_period,
         # Cards are point-symmetric, but a mirrored card is a different card - never flip.
         fliplr=0.0,
         flipud=0.0,

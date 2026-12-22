@@ -36,6 +36,9 @@ BATCH=64
 WORKERS=""
 CLOSE_MOSAIC=""
 WARMUP_EPOCHS=""
+SAVE_PERIOD=""
+WHOLE_CARDS=""
+CAMERA_EFFECTS=""
 DEVICE=auto
 OUT="$REPO/artifacts"
 # Both filled in once the arguments are known - see below.
@@ -47,6 +50,7 @@ usage() {
     sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     echo "Options: --variant (comma separated, or 'all') --size --count --seed --epochs --imgsz"
     echo "         --batch --workers --close-mosaic --warmup-epochs --device --out --run-id --python"
+    echo "         --whole-cards --camera-effects --save-period (variant c, see train.py --help)"
     echo "         --no-upload (keep the results local even when Azure is configured)"
     exit "${1:-0}"
 }
@@ -63,6 +67,9 @@ while [ $# -gt 0 ]; do
         --workers)       WORKERS=$2; shift 2 ;;
         --close-mosaic)  CLOSE_MOSAIC=$2; shift 2 ;;
         --warmup-epochs) WARMUP_EPOCHS=$2; shift 2 ;;
+        --save-period)   SAVE_PERIOD=$2; shift 2 ;;
+        --whole-cards)   WHOLE_CARDS=1; shift ;;
+        --camera-effects) CAMERA_EFFECTS=1; shift ;;
         --device)        DEVICE=$2; shift 2 ;;
         --out)           OUT=$2; shift 2 ;;
         --run-id)        RUN_ID=$2; shift 2 ;;
@@ -257,7 +264,10 @@ for VARIANT in $VARIANT_LIST; do
         --name "$VARIANT_RUN" \
         ${WORKERS:+--workers "$WORKERS"} \
         ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"} \
-        ${WARMUP_EPOCHS:+--warmup-epochs "$WARMUP_EPOCHS"}
+        ${WARMUP_EPOCHS:+--warmup-epochs "$WARMUP_EPOCHS"} \
+        ${SAVE_PERIOD:+--save-period "$SAVE_PERIOD"} \
+        ${WHOLE_CARDS:+--whole-cards} \
+        ${CAMERA_EFFECTS:+--camera-effects}
     TRAIN_EXIT=$?
     set -e
     TRAIN_SECONDS=$(( $(date +%s) - TRAIN_START ))
