@@ -246,6 +246,8 @@ def main() -> int:
         help="dataloader processes; Ultralytics uses 0 on MPS, which makes image decoding the "
              "bottleneck - try 8 there",
     )
+    p.add_argument("--fine-tune-rate", type=float, default=None,
+                   help="with --model: start at this low learning rate instead of the rate for a fresh training")
     p.add_argument("--whole-cards", action="store_true",
                    help="variant c: drop the label of a card that mosaic or scaling has cut off")
     p.add_argument("--camera-effects", action="store_true",
@@ -297,6 +299,10 @@ def main() -> int:
         extra["close_mosaic"] = args.close_mosaic
     if args.warmup_epochs is not None:
         extra["warmup_epochs"] = args.warmup_epochs
+
+    if args.fine_tune_rate is not None:
+        extra.update(optimizer="SGD", momentum=0.9, lr0=args.fine_tune_rate, lrf=0.1,
+                     warmup_epochs=0.2, warmup_bias_lr=args.fine_tune_rate)
 
     if args.whole_cards or args.camera_effects:
         if args.variant != "c":

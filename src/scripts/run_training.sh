@@ -40,6 +40,8 @@ SAVE_PERIOD=""
 WHOLE_CARDS=""
 EXTRA_DATASET=""
 EXTRA_REPEAT=1
+START_RUN=""
+FINE_TUNE_RATE=0.002
 CAMERA_EFFECTS=""
 DEVICE=auto
 OUT="$REPO/artifacts"
@@ -54,6 +56,7 @@ usage() {
     echo "         --batch --workers --close-mosaic --warmup-epochs --device --out --run-id --python"
     echo "         --whole-cards --camera-effects --save-period (variant c, see train.py --help)"
     echo "         --extra-dataset (a name in the run store, see fetch_dataset.py) --extra-repeat"
+    echo "         --start-run (an earlier run whose best weights are trained on) --fine-tune-rate"
     echo "         --no-upload (keep the results local even when Azure is configured)"
     exit "${1:-0}"
 }
@@ -74,6 +77,8 @@ while [ $# -gt 0 ]; do
         --whole-cards)   WHOLE_CARDS=1; shift ;;
         --extra-dataset) EXTRA_DATASET=$2; shift 2 ;;
         --extra-repeat)  EXTRA_REPEAT=$2; shift 2 ;;
+        --start-run)     START_RUN=$2; shift 2 ;;
+        --fine-tune-rate) FINE_TUNE_RATE=$2; shift 2 ;;
         --camera-effects) CAMERA_EFFECTS=1; shift ;;
         --device)        DEVICE=$2; shift 2 ;;
         --out)           OUT=$2; shift 2 ;;
@@ -241,6 +246,12 @@ if [ -n "$EXTRA_DATASET" ]; then
     rm -rf "$REPO/output/extra"
     "$PYTHON" src/scripts/fetch_dataset.py "$EXTRA_DATASET" "$REPO/output/extra"
 fi
+if [ -n "$START_RUN" ]; then
+    echo "== start from ${START_RUN} =="
+    for VARIANT in $VARIANT_LIST; do
+        "$PYTHON" src/scripts/fetch_weights.py "$START_RUN" "$VARIANT" "$REPO/output/start/${VARIANT}.pt"
+    done
+fi
 checkpoint running
 
 # ---------------------------------------------------------------- 3. train each variant
@@ -279,6 +290,7 @@ for VARIANT in $VARIANT_LIST; do
         ${SAVE_PERIOD:+--save-period "$SAVE_PERIOD"} \
         ${WHOLE_CARDS:+--whole-cards} \
         ${EXTRA_DATASET:+--extra-data "$REPO/output/extra" --extra-repeat "$EXTRA_REPEAT"} \
+        ${START_RUN:+--model "$REPO/output/start/${VARIANT}.pt" --fine-tune-rate "$FINE_TUNE_RATE"} \
         ${CAMERA_EFFECTS:+--camera-effects}
     TRAIN_EXIT=$?
     set -e

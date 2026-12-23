@@ -51,6 +51,12 @@ on:
       extra_repeat:
         description: "How often an epoch sees the second dataset"
         default: "1"
+      start_run:
+        description: "Train on from the best weights of this earlier run (blank = from the pretrained model)"
+        default: ""
+      fine_tune_rate:
+        description: "Learning rate when training on from an earlier run"
+        default: "0.002"
       keep_epochs:
         description: 'Keep the weights of every epoch'
         type: boolean
@@ -153,6 +159,8 @@ jobs:
           IN_KEEP_EPOCHS: ${{ inputs.keep_epochs }}
           IN_EXTRA_DATASET: ${{ inputs.extra_dataset }}
           IN_EXTRA_REPEAT: ${{ inputs.extra_repeat }}
+          IN_START_RUN: ${{ inputs.start_run }}
+          IN_FINE_TUNE_RATE: ${{ inputs.fine_tune_rate }}
           IN_MAX_HOURS: ${{ inputs.max_hours }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
@@ -178,6 +186,14 @@ jobs:
           number extra_repeat "$IN_EXTRA_REPEAT"
           case "$IN_EXTRA_DATASET" in
             *[!A-Za-z0-9._-]*) echo "::error::extra_dataset may only hold letters, digits, dot, underscore and dash."; exit 1 ;;
+          esac
+          case "$IN_START_RUN" in
+            *[!A-Za-z0-9-]*) echo "::error::start_run must be a run id, got '$IN_START_RUN'"; exit 1 ;;
+          esac
+          case "$IN_FINE_TUNE_RATE" in
+            0.*[!0-9]*|0.) echo "::error::fine_tune_rate must be a decimal below 1"; exit 1 ;;
+            0.*) ;;
+            *) echo "::error::fine_tune_rate must be a decimal below 1"; exit 1 ;;
           esac
           case "$IN_CLOSE_MOSAIC" in
             ''|*[!0-9]*) echo "::error::close_mosaic must be a whole number, got '$IN_CLOSE_MOSAIC'"; exit 1 ;;
@@ -211,6 +227,9 @@ jobs:
           if [ "$IN_CAMERA_EFFECTS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --camera-effects"; fi
           if [ -n "$IN_EXTRA_DATASET" ]; then
             TRAIN_ARGS="$TRAIN_ARGS --extra-dataset $IN_EXTRA_DATASET --extra-repeat $IN_EXTRA_REPEAT"
+          fi
+          if [ -n "$IN_START_RUN" ]; then
+            TRAIN_ARGS="$TRAIN_ARGS --start-run $IN_START_RUN --fine-tune-rate $IN_FINE_TUNE_RATE"
           fi
           if [ "$IN_KEEP_EPOCHS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --save-period 1"; fi
           # Arithmetic expansion evaluates what it is given, and an array subscript inside it runs
