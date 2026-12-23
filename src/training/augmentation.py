@@ -5,7 +5,9 @@ random scaling cut cards afterwards and Ultralytics keeps the label down to a te
 `whole_cards` a card that lost more than CUT_TOLERANCE of its box becomes background again.
 
 Camera effects: blur from motion and focus, a low-resolution readout, sensor noise, exposure and video
-compression, each drawn independently per image.
+compression, each drawn independently per image. The reflection of a lamp belongs to them: where it washes
+out a patch as large as a pip, the card can no longer be told from its neighbour in rank and becomes
+background.
 """
 
 from __future__ import annotations
@@ -26,6 +28,10 @@ READOUT_SCALE = (0.4, 0.9)
 NOISE_SIGMA = (2.0, 14.0)
 GAMMA = (0.6, 1.7)
 JPEG_QUALITY = (30, 85)
+GLARE_PROBABILITY = 0.15
+GLARE_RADIUS = (0.04, 0.30)
+GLARE_STRENGTH = (0.4, 2.0)
+HIDDEN_PIP = 0.12
 
 
 def box_areas(boxes: np.ndarray) -> np.ndarray:
@@ -91,6 +97,39 @@ def compression(image: np.ndarray) -> np.ndarray:
     return cv2.imdecode(encoded, cv2.IMREAD_COLOR)
 
 
+class LampGlare:
+    def __call__(self, labels):
+        image, instances = labels["img"], labels["instances"]
+        if not len(instances):
+            return labels
+        height, width = image.shape[:2]
+        instances.convert_bbox("xyxy")
+        instances.denormalize(width, height)
+        readable = np.ones(len(instances), bool)
+        for card, box in enumerate(instances.bboxes):
+            if random.random() < GLARE_PROBABILITY:
+                image, readable[card] = self.shine_on(image, box)
+        labels["img"] = np.ascontiguousarray(image)
+        labels["instances"], labels["cls"] = instances[readable], labels["cls"][readable]
+        return labels
+
+    @staticmethod
+    def shine_on(image, box):
+        x1, y1, x2, y2 = box
+        side = min(x2 - x1, y2 - y1)
+        radius, strength = side * random.uniform(*GLARE_RADIUS), random.uniform(*GLARE_STRENGTH)
+        stretch, turn = random.uniform(1, 1.6), random.uniform(0, np.pi)
+        x = (x1 + x2) / 2 + random.uniform(-0.3, 0.3) * (x2 - x1)
+        y = (y1 + y2) / 2 + random.uniform(-0.3, 0.3) * (y2 - y1)
+        rows, columns = np.ogrid[: image.shape[0], : image.shape[1]]
+        along = (columns - x) * np.cos(turn) + (rows - y) * np.sin(turn)
+        across = (rows - y) * np.cos(turn) - (columns - x) * np.sin(turn)
+        distance = ((along / stretch) ** 2 + across ** 2) / max(radius, 1) ** 2
+        light = np.minimum(strength * np.exp(-distance), 1)[..., None].astype(np.float32)
+        washed_out = 2 * radius * np.sqrt(np.log(max(strength / 0.85, 1)))
+        return (image + (255 - image.astype(np.float32)) * light).astype(np.uint8), washed_out < HIDDEN_PIP * side
+
+
 class CameraEffects:
     IN_THE_ORDER_A_CAMERA_ADDS_THEM = (motion_blur, defocus, low_resolution_readout, exposure, sensor_noise,
                                        compression)
@@ -120,6 +159,7 @@ class CardDataset(YOLODataset):
                         degrees=hyp.degrees, translate=hyp.translate, scale=hyp.scale, shear=hyp.shear,
                         perspective=hyp.perspective, pre_transform=step.pre_transform)
         if self.camera_effects:
+            transforms.insert(-1, LampGlare())
             transforms.insert(-1, CameraEffects())
         return transforms
 
