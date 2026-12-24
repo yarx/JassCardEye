@@ -16,8 +16,9 @@ permissions:
 # Three cheap checks on every push to main and every pull request, none of which trains anything:
 #
 # - dataset: builds the .NET side, generates a small synthetic dataset, rebuilds the derived parts of
-#   the real one, and checks the run plan, the dataset's consistency, the pod watchdog, when a training
-#   run counts as finished, and how the dataset tool reads a session's recognition log.
+#   the real one, and checks the run plan, the dataset's consistency, the pod watchdog, how a pod is
+#   rented, when a training run counts as finished, and how the dataset tool reads a session's
+#   recognition log.
 # - scoring: the Jass scoring and the pile, compiled on Linux with nothing but Foundation.
 # - android: the Android unit tests, a debug build and a shrunk release bundle without a key.
 #
@@ -71,6 +72,9 @@ jobs:
       # what holds it to account.
       - name: 🐕 Check the pod watchdog
         run: python src/tools/test_sweep.py
+
+      - name: 🚀 Check how a pod is rented
+        run: python src/tools/test_create_pod.py
 
       # Whether a training run counts as finished decides which run a release without a run id takes
       # its model from. It follows what each variant left behind, not its exit code.
