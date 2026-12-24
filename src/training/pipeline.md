@@ -29,8 +29,6 @@ This document says how the pipeline works and how to operate it.
 
 ## Needs attention
 
-- **RunPod retires its REST API v1 on 15 November 2026.** Every RunPod call in this pipeline uses
-  v1; "On the API version" at the end lists what has to move.
 - **The sweep acts on every pod of the RunPod account**, not only on pods this pipeline created: any
   pod older than 26 hours is terminated, and any pod older than an hour without a run folder is
   reported at every sweep.
@@ -135,8 +133,8 @@ The launch job then
 
 1. names the run, `<UTC date>-<UTC time>-<short commit>`,
 2. picks the image - `:latest`, unless `image_tag` names another,
-3. creates the pod through the RunPod API, named after the run and carrying everything it needs in
-   its environment,
+3. creates the pod through the RunPod API (`src/scripts/create_pod.py`), named after the run and
+   carrying everything it needs in its environment,
 4. waits up to 20 minutes for the run's first `manifest.json` to appear in Azure - and if none does,
    deletes the pod and fails rather than leaving a GPU billing for nothing,
 5. writes the pod id, the image, the results folder and the ceiling into the run summary.
@@ -149,8 +147,9 @@ stay: the pod clones with the job's own `GITHUB_TOKEN`, which expires when the j
 
 ### The pod
 
-`docker/start.sh` is the pod's whole life. Everything it needs arrives as environment variables when
-the pod is created:
+`docker/start.sh` is the pod's whole life. The pod fetches it from the commit that trains, so a
+change to it takes effect with the run that carries it; the copy in the image serves a pod opened by
+hand. Everything it needs arrives as environment variables when the pod is created:
 
 | Variable | Set by | Meaning |
 |---|---|---|
@@ -169,10 +168,10 @@ commit and takes the token out of its git configuration straight after the check
 **The pod's name is the run id**, and the sweep relies on it: it finds a pod's run by the pod's name.
 A pod renamed by hand can no longer be judged by its run.
 
-The GPU types are written into `train.yml`, taken from the "GPU ID" column of
-<https://docs.runpod.io/references/gpu-types>. Five are offered in this order of preference - A100
-80GB PCIe, H100 80GB HBM3, H100 NVL, H100 PCIe, L40S - and RunPod takes the first that is free.
-Capacity is never guaranteed, and for a model this small even the last of them is ample. Each pod
+The GPU types are written into `src/scripts/create_pod.py`, taken from the "GPU ID" column of
+<https://docs.runpod.io/references/gpu-types>. RunPod places one type per request, so the script
+offers five in this order of preference - A100 80GB PCIe, H100 80GB HBM3, H100 NVL, H100 PCIe,
+L40S - until one is free. Capacity is never guaranteed, and for a model this small even the last of them is ample. Each pod
 gets one GPU, a 120 GB container disk and no network volume, so whatever is on the pod is gone with
 it. The disk is sized for the dataset: the generator writes every variant, about 86 KB per image, so
 500 000 images take ~43 GB and a million ~86 GB.
@@ -313,7 +312,7 @@ for.
 
 | | Mechanism | Covers | Blind to |
 |---|---|---|---|
-| **1** | `docker/start.sh` traps its own exit and calls `DELETE /v1/pods/<id>`, ten attempts over five minutes. The training runs under `timeout $MAX_RUN_SECONDS`, which sends TERM and five minutes later KILL. | Normal end, a failing script, a hung training, a crashed variant. | A container killed outright, or one that cannot reach the RunPod API. |
+| **1** | `docker/start.sh` traps its own exit and calls `DELETE /v2/pods/<id>`, ten attempts over five minutes. RunPod deletes the pod itself when the container ends (`terminateOnExit`) and stops it an hour after its ceiling (`stopAt`). The training runs under `timeout $MAX_RUN_SECONDS`, which sends TERM and five minutes later KILL. | Normal end, a failing script, a hung training, a crashed variant. | A container killed outright, or one that cannot reach the RunPod API. |
 | **2** | When layer 1 cannot delete the pod, the pod says so on Telegram at once - no key, or the HTTP code it got back. | A self-termination that is broken rather than absent: somebody can act within minutes. | It is an alarm, not an action. A container killed outright cannot raise it either. |
 | **3** | `src/scripts/sweep_pods.py`, every half hour in `cleanup-orphan-pods`, reads the manifest of the run the pod is named after and removes the pod when the run says `finished` or `failed`, when `updated_at` is more than an hour old, or when the pod is older than the run's own ceiling plus half an hour. | A crashed or wedged container - the case nothing inside the pod can report. | Up to 90 minutes - an hour of silence plus the interval - and GitHub's scheduling slack. Any pod whose manifest it cannot read. |
 | **4** | An absolute age cap in the same sweep, 26 hours, applied to every pod of the RunPod account whatever its run claims. | Everything above failing at once; pods created by hand. | Nothing. This is the floor. |
@@ -321,9 +320,10 @@ for.
 Details that matter:
 
 - **Stop is not terminate.** A pod that merely stops still bills for its disk. Every layer issues
-  `DELETE`, never a stop - and so does the launch job when a pod never writes a manifest.
+  `DELETE`, and so does the launch job when a pod never writes a manifest. Only RunPod's own
+  `stopAt` stops; layer 4 clears what it leaves.
 - **Ending a run by hand** is the same call: *Terminate* (not *Stop*) in the RunPod console, or
-  `curl -X DELETE https://rest.runpod.io/v1/pods/<pod id> -H "Authorization: Bearer $RUNPOD_API_KEY"`.
+  `curl -X DELETE https://api.runpod.io/v2/pods/<pod id> -H "Authorization: Bearer $RUNPOD_API_KEY"`.
   The pod id is in the launch job's summary and in the manifest (`machine.pod_id`). What was uploaded
   until then stays in the run folder; its manifest keeps saying `running` with an `updated_at` that
   no longer moves.
@@ -333,7 +333,8 @@ Details that matter:
   clear both comfortably. The tight ceiling is the pod's own `timeout`, not this sweep.
 - **Whenever layer 3 or 4 has to act, layer 1 failed.** The sweep says so loudly - in the workflow
   summary and on Telegram - because a self-termination that quietly stopped working would otherwise
-  only ever surface as a bill. A dry run writes the summary and sends nothing.
+  only ever surface as a bill. A dry run writes the summary and sends nothing. A sweep that cannot
+  list the pods fails instead of passing as a clean one.
 - **The sweep runs every half hour**, at minutes 13 and 43, rather than every few hours. With no
   completion event to catch an orphan the moment it appears, the interval plus the stale threshold
   *is* the worst case a dead pod bills for. GitHub starts scheduled runs late and now and then skips
@@ -532,6 +533,8 @@ run has no inputs.
 | `src/training/notify.py` | the Telegram messages; silent when unconfigured |
 | `src/scripts/runstore.py` | the one place that knows where a run's records live and how to read one |
 | `src/scripts/wait_for_run.py` | what the launch job waits for: the run's first manifest |
+| `src/scripts/create_pod.py` | rents the pod, type by type until one is free, and deletes it when it never came alive |
+| `src/tools/test_create_pod.py` | checks that against a stand-in server in CI |
 | `src/scripts/sweep_pods.py` | the watchdog's judgement, testable without renting anything |
 | `src/tools/test_sweep.py` | holds that judgement to account in CI: eleven decisions, and one sweep against a stand-in server |
 | `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished |
@@ -550,14 +553,11 @@ most expensive judgement in the project in both directions, so it lives in a scr
 also has to run on a laptop, which rules out `date -d`.
 
 The pipeline's own Python - `write_run_json.py`, `write_manifest.py`, `runstore.py`,
-`wait_for_run.py`, `sweep_pods.py`, `notify.py` - uses the standard library only, because it runs on
+`create_pod.py`, `wait_for_run.py`, `sweep_pods.py`, `notify.py` - uses the standard library only,
+because it runs on
 the pod's and the runners' bare Python, where no virtual environment exists. Only `train.py` and
 `export.py` need Ultralytics.
 
-**On the API version.** Every RunPod call uses `https://rest.runpod.io/v1`, which RunPod retires on
-**15 November 2026**. The successor is `https://api.runpod.io/v2`, with nested request fields
-(`image`, `disk`, `gpu: {id, count}`) and list responses wrapped as `{"pods": [...]}`. Five calls in
-three places have to move: creating the pod and deleting it after a failed wait in `train.yml`; the
-self-termination in `docker/start.sh`, which is baked into the image and so needs an image build;
-and listing and deleting in `src/scripts/sweep_pods.py`, whose base URL comes from `RUNPOD_API_BASE`
-and whose listing already accepts a wrapped array.
+**On the API version.** Every RunPod call uses `https://api.runpod.io/v2`: creating and deleting a pod
+in `src/scripts/create_pod.py`, the self-termination in `docker/start.sh`, and listing and deleting in
+`src/scripts/sweep_pods.py`. `RUNPOD_API_BASE` points the two scripts at a stand-in for the tests.

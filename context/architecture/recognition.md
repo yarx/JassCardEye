@@ -26,7 +26,7 @@ off. Every value below is judged by false counts first, and so is every change t
 | 10 | Live threshold | **0.6**: a detection below it does not exist for the app | `minConfidence` in `LiveDetectionModel`, applied in `DetectorRecognizer` | the same | set by hand, not measured |
 | 11 | Deck filter | cards of the deck not in play are dropped before the stability rule sees them | `LiveDetectionModel` | the same | a round is played with one deck, chosen in the start sheet |
 | 12 | Top card | the remaining detection with the highest confidence | `LiveDetectionModel` | the same | same |
-| 13 | Stability rule | **Run** (*Serie*, default): the same top card in N frames in a row. **Majority** (*Mehrheit*): N of the last 2N−1 frames, with no other card that is not yet counted appearing more than once. N is 3, adjustable from 1 to 10 | `PileTracker`, `StabilityRule` | the same | both defaults set by hand, not measured; which rule is the better trade is reasoning, not a measurement |
+| 13 | Stability rule | **Run** (*Serie*, default): the same top card in N frames in a row. **Majority** (*Mehrheit*): N of the last 2N−1 frames, with no other card that is not yet counted appearing more than once. N is 5, adjustable from 1 to 10 | `PileTracker`, `StabilityRule` | the same | N measured on recorded sessions, see below; which rule is the better trade is reasoning, not a measurement |
 | 14 | Pile | a card counts once; a card removed by hand is not counted again until another card, or none, has been on top; *Reset* empties the pile | `PileTracker` | the same | same, `check_pile.swift` and `PileTrackerTest` |
 | 15 | Feedback | the tap and the tick sound for a counted card - never for a mere detection | `Haptics`, `CardSound` | the same | same |
 
@@ -55,9 +55,23 @@ threshold decides which detections exist at all; the rule decides how long one h
   settings - not the apps' threshold and stability rule.
 - **Compute units** move a confidence in the second or third decimal: the same Core ML model on the
   Neural Engine against the CPU. In Python, GPU and CPU give the same values.
+- **Frames that have to agree** (N of *Serie*), offline on 10 recorded sessions of one iPhone (203 laid
+  cards), scored against checked ground truth at the live threshold. Wrong counts - a card that was never
+  laid, or one counted before it lay - and missed cards:
 
-The live threshold, the number of frames and the choice of the default rule are **not** among them:
-they are set by hand.
+  | N | Model trained on 200 000 images, as recorded | The same, fine-tuned with 3D sequences, six conditions |
+  |---|---|---|
+  | 3 | 13 wrong, 22 missed | 1 wrong, 28 missed |
+  | 4 | - | 0 wrong, 37 missed |
+  | 5 | 10 wrong, 30 missed | 0 wrong, 42 missed |
+  | 6 | - | 0 wrong, 48 missed |
+
+  The six conditions are the sessions as recorded and with darkness, blur, warm light, noise or smaller
+  cards laid over them, 1218 laid cards together. N is one above the smallest value without a wrong
+  count, because a wrong count weighs more than a missed card. The value was chosen on these sessions, so
+  they do not prove it.
+
+The live threshold and the choice of the default rule are **not** among them: they are set by hand.
 
 ## How a value is checked
 

@@ -64,6 +64,7 @@ dotnet run -c Release --project src/tools/dataset/Cli -- rebuild --dataset data/
 python3 src/tools/check_run_plan.py
 python3 src/tools/check_dataset.py output/dataset data/real/val
 python3 src/tools/test_sweep.py
+python3 src/tools/test_create_pod.py
 python3 src/tools/test_manifest.py
 python3 src/tools/render3d/test_scene.py
 dotnet run -c Release --project src/tools/dataset/Checks
