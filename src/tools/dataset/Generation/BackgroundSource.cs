@@ -44,13 +44,13 @@ public sealed class BackgroundSource
             }
         }
 
-        DrawPlanePattern(canvas, spec.ProceduralSeed, camera, size);
+        DrawPlanePattern(canvas, spec, camera, size);
     }
 
     // Procedural pattern as a tiling texture on the table plane, projected in perspective.
-    private static void DrawPlanePattern(SKCanvas canvas, int seed, PinholeCamera camera, int size)
+    private static void DrawPlanePattern(SKCanvas canvas, BackgroundSpec spec, PinholeCamera camera, int size)
     {
-        var pattern = TableTexture.Create(seed);
+        var pattern = spec.Wood ? TableTexture.CreateWood(spec.ProceduralSeed) : TableTexture.Create(spec.ProceduralSeed);
         try
         {
             var (world2pixel, worldRect) = PlaneProjection.ForCamera(camera, size);

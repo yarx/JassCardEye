@@ -146,6 +146,9 @@ classification folders and `data.yaml` from it as for any dataset. `render3d.jso
 chosen frame - what it was and why, how long it took, on which device, and the sequence's framing, light,
 exposure and metered paper - and `render3d-summary.json` adds it up.
 
+To train on such a dataset in the cloud it is rendered once and put into the run store; see
+[src/training/pipeline.md](../../training/pipeline.md#the-fine-tuning-recipe).
+
 ## A job, as the Dataset Tool writes it
 
 ```bash

@@ -34,6 +34,33 @@ on:
         default: '640'
       batch:
         default: '64'
+      close_mosaic:
+        description: 'Last epochs that train without mosaic'
+        default: '10'
+      whole_cards:
+        description: 'Variant c: a card cut off by mosaic or scaling loses its label'
+        type: boolean
+        default: false
+      camera_effects:
+        description: "Variant c: motion blur, defocus, noise, exposure, compression and a lamp's reflection"
+        type: boolean
+        default: false
+      extra_dataset:
+        description: "Variant c: a second dataset by its name in the run store (blank = none)"
+        default: ""
+      extra_repeat:
+        description: "How often an epoch sees the second dataset"
+        default: "1"
+      start_run:
+        description: "Train on from the best weights of this earlier run (blank = from the pretrained model)"
+        default: ""
+      fine_tune_rate:
+        description: "Learning rate when training on from an earlier run"
+        default: "0.002"
+      keep_epochs:
+        description: 'Keep the weights of every epoch'
+        type: boolean
+        default: false
       max_hours:
         description: 'Ceiling for the training itself; the pod stops itself at this'
         default: '20'
@@ -126,6 +153,14 @@ jobs:
           IN_EPOCHS: ${{ inputs.epochs }}
           IN_IMGSZ: ${{ inputs.imgsz }}
           IN_BATCH: ${{ inputs.batch }}
+          IN_CLOSE_MOSAIC: ${{ inputs.close_mosaic }}
+          IN_WHOLE_CARDS: ${{ inputs.whole_cards }}
+          IN_CAMERA_EFFECTS: ${{ inputs.camera_effects }}
+          IN_KEEP_EPOCHS: ${{ inputs.keep_epochs }}
+          IN_EXTRA_DATASET: ${{ inputs.extra_dataset }}
+          IN_EXTRA_REPEAT: ${{ inputs.extra_repeat }}
+          IN_START_RUN: ${{ inputs.start_run }}
+          IN_FINE_TUNE_RATE: ${{ inputs.fine_tune_rate }}
           IN_MAX_HOURS: ${{ inputs.max_hours }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
@@ -148,6 +183,25 @@ jobs:
           number imgsz "$IN_IMGSZ"
           number batch "$IN_BATCH"
           number max_hours "$IN_MAX_HOURS"
+          number extra_repeat "$IN_EXTRA_REPEAT"
+          case "$IN_EXTRA_DATASET" in
+            *[!A-Za-z0-9._-]*) echo "::error::extra_dataset may only hold letters, digits, dot, underscore and dash."; exit 1 ;;
+          esac
+          case "$IN_START_RUN" in
+            *[!A-Za-z0-9-]*) echo "::error::start_run must be a run id, got '$IN_START_RUN'"; exit 1 ;;
+          esac
+          case "$IN_FINE_TUNE_RATE" in
+            0.*[!0-9]*|0.) echo "::error::fine_tune_rate must be a decimal below 1"; exit 1 ;;
+            0.*) ;;
+            *) echo "::error::fine_tune_rate must be a decimal below 1"; exit 1 ;;
+          esac
+          if [ "$IN_VARIANTS" != c ] && { [ "$IN_WHOLE_CARDS" = true ] || [ "$IN_CAMERA_EFFECTS" = true ] \
+              || [ -n "$IN_EXTRA_DATASET" ]; }; then
+            echo "::error::whole_cards, camera_effects and extra_dataset exist for variant c only"; exit 1
+          fi
+          case "$IN_CLOSE_MOSAIC" in
+            ''|*[!0-9]*) echo "::error::close_mosaic must be a whole number, got '$IN_CLOSE_MOSAIC'"; exit 1 ;;
+          esac
 
           # "all", or a comma separated list of the four approaches - the same set
           # src/scripts/run_training.sh expands and src/training/train.py accepts.
@@ -172,7 +226,16 @@ jobs:
           export TRAIN_ARGS="--variant $IN_VARIANTS --size $IN_SIZE \
             --count $IN_COUNT --seed $IN_SEED \
             --epochs $IN_EPOCHS --imgsz $IN_IMGSZ \
-            --batch $IN_BATCH --workers 16 --device 0"
+            --batch $IN_BATCH --workers 16 --device 0 --close-mosaic $IN_CLOSE_MOSAIC"
+          if [ "$IN_WHOLE_CARDS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --whole-cards"; fi
+          if [ "$IN_CAMERA_EFFECTS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --camera-effects"; fi
+          if [ -n "$IN_EXTRA_DATASET" ]; then
+            TRAIN_ARGS="$TRAIN_ARGS --extra-dataset $IN_EXTRA_DATASET --extra-repeat $IN_EXTRA_REPEAT"
+          fi
+          if [ -n "$IN_START_RUN" ]; then
+            TRAIN_ARGS="$TRAIN_ARGS --start-run $IN_START_RUN --fine-tune-rate $IN_FINE_TUNE_RATE"
+          fi
+          if [ "$IN_KEEP_EPOCHS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --save-period 1"; fi
           # Arithmetic expansion evaluates what it is given, and an array subscript inside it runs
           # commands - which is why max_hours is checked to be a plain number above.
           export MAX_RUN_SECONDS=$(( IN_MAX_HOURS * 3600 ))

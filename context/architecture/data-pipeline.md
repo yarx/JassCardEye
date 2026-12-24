@@ -12,6 +12,7 @@
 | `data/cards/{deck}/{suit}/{rank}.jpg` | the 72 card scans | the cards of every rendered scene |
 | `data/negatives/` | 25 photographs of card-free everyday scenes | a quarter of the negatives |
 | `data/real/val/` | hand-labelled phone photos and video frames | validation only, never training |
+| `data/real/sessions/` | the verified ground truth of ten recorded counting sessions | judging a model end to end, never training |
 
 The scans are 1710×2670 pixels – the proportion of a real Jass card (57×89 mm) – JPEG at quality 75
 with 4:2:0 subsampling and no colour profile or metadata. The French deck is AGMüller's standard deck,
@@ -28,10 +29,16 @@ photos, HEIC included, to that format.
 
 1. **Background** – table surface or Jass mat, generated for every image (`TableTexture`): a uniformly
    repeating pattern at a card-appropriate tile size – solid colour, felt, speckle, checker or tartan –
-   in random cloth colours, never "the whole mat" with a frame. It lies as a tiling texture on the
-   **table plane (z=0)** and is projected with the **same camera** as the cards, so it gets the
-   identical tilt and vanishing point. Own photos can be passed instead (`--backgrounds`); they are
-   drawn flat and do not follow the tilt.
+   in random cloth colours, never "the whole mat" with a frame. A quarter of the generated tables
+   (`--wood-tables`) are **varnished wood** instead: boards 11–16 cm wide with a seam between them, in
+   a light to medium wood tone (hue 20–40°, saturation 35–70 %, brightness 55–85 %, where the cloths
+   stay at 28–58 %), with grain lines of irregular spacing and strength and fine fibres along the
+   board. Real counting happens on dining tables as much as on mats, and a light, glossy table under a
+   lamp is where the real sessions went wrong; with cloth colours alone the only light wood the model
+   ever saw was in card-free photos. The table lies as a tiling texture on the **table plane (z=0)**
+   and is projected with the **same camera** as the cards, so it gets the identical tilt and vanishing
+   point. Own photos can be passed instead (`--backgrounds`); they are drawn flat and do not follow the
+   tilt.
 2. **0..35 underlying cards** – distinct cards from the rest of *the same deck*, scattered around the
    centre and rotated in the table plane. The maximum of 35 plus the top card is exactly one deck. A
    pile is never mixed: a Jass is played with the French deck or the German one, so a frame showing
@@ -112,8 +119,85 @@ For realistic, camera-dependent light and shadow (`SceneLight`):
   follow `ShadowSoftness`: a lamp throws the shadow clearly to one side, diffuse light leaves little
   more than a soft darkening under the card. A top card smeared by strong motion is in the air and
   casts none.
-- **Exposure** over the whole image, then a gentle **vignette** darkening the image corners, as a lens
-  does.
+- **Exposure** and the **light colour** over the whole image, then the **lamp's reflection**, then a
+  gentle **vignette** darkening the image corners, as a lens does.
+
+### Light colour
+
+A phone's white balance corrects a warm lamp only in part, and the real sessions show what is left: the
+top card's paper white, measured as B90/R90 – the 90th percentile of blue over that of red inside the
+card's box – lies between 0.86 and 1.10 for nine cards in ten, most of them around 0.90–0.98
+(`src/tools/measure_card_white.py`). The 90th percentile lands on the paper, the brightest large area
+of a card, rather than on the print, and is barely moved by the few table pixels the box takes in beside
+a turned card:
+
+| Real frames | min | p5 | median | p95 | max |
+|---|---|---|---|---|---|
+| ten recorded sessions, every tenth frame after each card landed (783 cards) | 0.737 | 0.856 | 0.935 | 1.105 | 1.237 |
+| the same sessions, only frames where the app showed a card (637 cards) | 0.814 | 0.866 | 0.939 | 1.105 | 1.241 |
+| `data/real/val` (513 cards) | 0.813 | 0.885 | 0.967 | 1.034 | 1.065 |
+
+The first row takes its frames from the session test set and its boxes from the shipped model's
+detections at any score; the second, from the app's own log, leaves out exactly the frames the model
+missed, and those include the warmest – a German session under a warm lamp goes down to 0.74 there.
+The cool end is one French session (`20260914-214608`) whose camera overshot a warm lamp: half of its
+frames lie above 1.15.
+
+The scans are bluer than most of it: their paper measures B/R 1.09 (French) and 1.13 (German), G/R 1.08
+and 1.10 – a property of the scanner, not of the cards; the German suits alike, the French red suits
+about 2 % bluer than the black ones. Under a warm cast the model read German cards as bells, the only
+yellow suit, so the paper's colour has to vary in training at least as much as it does at a table.
+
+The cards are therefore first brought to the paper of a fully balanced camera, B/R 0.965 and G/R 1
+(`ScanPaperWhite`), and each image then gets a light colour (`LightColour`), drawn as the paper white it
+produces:
+
+| Share | Paper B/R | |
+|---|---|---|
+| 10 % | 0.74–0.85 | deep warm: the warmest real frames, and the cast that turned German cards into bells |
+| 35 % | 0.85–0.94 | warm: a lamp the camera left warm, most real evening frames |
+| 35 % | 0.94–1.02 | near neutral, most of `data/real/val` |
+| 12 % | 1.02–1.12 | cool: the blue edge of `data/real/val` and of the sessions |
+| 8 % | 1.12–1.25 | a camera that overshoots a warm lamp, as in session `20260914-214608` |
+
+The scans' own paper, 1.09 and 1.13, lies in the two cool bands. Green follows blue along the line
+fitted to the medians of the ten sessions and of the two decks in `data/real/val`, G/R = 1 + 0.5 ×
+(B/R − 0.965); the camera's neutral paper is where that line reaches G/R 1. Both steps
+keep the brightness (Rec. 601 luma). The scan correction belongs to the cards alone; the light colour
+is applied with the exposure to the whole picture – the light falls on table and cards alike, and a
+table looks the same under the same light whichever deck lies on it. At B/R 0.965 the table keeps the
+colours it was generated in. Measured on the 1395 labelled cards of a 2000-image run, the paper comes out
+0.005 above the drawn value: p5 0.795, median 0.956, p95 1.176, the same for both decks.
+`--light-colour off` renders the scans' own colour instead.
+
+### The lamp's reflection
+
+Card faces are coated, varnished tables are glossy, and a lamp shows on them as a soft white wash where
+the mirror law puts it: in the real frames 0.3–0.5 card widths across, sometimes up to 0.9, near-white
+at 232–245 and almost never clipped, fixed in the picture while the cards move under it. It lowers the
+contrast of pips, index and suit colour – a bells 9 lost its middle pips and was counted as a 6.
+
+In 75 % of the lamp-lit scenes (`--glare`) the lamp is reflected (`LampGlare`, `LampReflection`):
+
+- **Where.** The lamp stands 3–9 card heights above its light centre. The reflection lies on the line
+  from the camera's foot to the lamp's, where the angles to camera and lamp are equal – the mirror point,
+  on the plane of the top card's face. A camera looking straight down sees the lamp reflected near the
+  pile; a tilted one only when the lamp is behind the pile, as at a real table. Nothing aims it at the
+  card: in 12 % of the frames with a fully visible top card it falls on that card with a strength of 0.3
+  or more.
+- **On the cards.** A soft spot clipped to the faces of the cards lying on the pile – not to a card in
+  the air, which covers it: 0.3–0.5 card widths at half strength (0.5–0.9 in 30 % of them), stretched
+  along the line to the camera by 1/cos of the viewing angle up to 2.5 times, peak strength 0.50–0.95,
+  with a halo 2–3.5 times as wide at 0.10–0.30. Its profile, 1/(1 + 1.657 u²)², has a soft tail, like a
+  real highlight.
+- **On the table.** Only varnished wood shows the lamp: a streak 0.5–1.5 card widths across, 2–4 times
+  as long divided by the cosine of the viewing angle, up to 8 card widths, at 0.20–0.50. Cloth is matte.
+- **Colour.** It is blended over the picture, `out = picture × (1 − a) + glare × a`, after the light
+  colour, in the colour the camera records the lamp in: its brightest channel 238–252 (252–255 in 8 %),
+  blue to red a little warmer than the paper's, `B/R − 0.4 × (0.965 − B/R)` under a warm light. Measured
+  on the 68 cards of a 2000-image run where its strength reaches 0.7, the brightest channel peaks at
+  218–242 (the 99.5th percentile inside the card's box; 10th to 90th percentile over the cards, median
+  230); in 2 of those boxes a tenth to a fifth of the pixels reach 250, in the others at most a few.
 
 ## Camera model
 
@@ -138,15 +222,20 @@ ranges live in `RandomizerOptions`. Deck and tilt come from `RunPlan` instead (s
 | `CameraDistance` | Camera proximity (smaller = closer) | 1.8 (near) – 4.2 (far) |
 | `Exposure` | Exposure factor (1 = neutral) | 0.8–1.2 |
 | `Light` | Mood, centre, falloff, residual brightness, shadow, fill light | centre within 2.6; lamp (65 %): radius 1.4–3.6, ambient 0.45–0.78; diffuse (35 %): radius 4.5–8, ambient 0.82–0.97; shadow strength 0.30–0.55 (×0.55 when diffuse); fill light on 30 % of the lamp scenes |
-| `Background` | Table surface | generated pattern; with `--backgrounds`, a photo for 85 % of the frames |
+| `Background` | Table surface | generated pattern, varnished wood for 25 % of them; with `--backgrounds`, a photo for 85 % of the frames |
 | `ImageSize` | Edge length of the square image | 640 |
 
 Further values in `RandomizerOptions`: `CardThicknessMillimeters` (0.3), `UnderCardRadius` (0.55, the
 scatter of the heap), `TopCardJitter` (0.32), and `AlignedStackRadius` (0.014) with
-`AlignedStackRotationDegrees` (2.5) for the residual mess of a squared deck.
+`AlignedStackRotationDegrees` (2.5) for the residual mess of a squared deck. The light colour, the wood
+tables and the lamp's reflection are not `GenerationParameters`: they are drawn from a stream of their
+own (see *Reproducibility*), with the ranges in `RandomizerOptions` given under *Light colour* and *The
+lamp's reflection*.
 
-Not modelled: tilted or standing cards, a hand in the frame, and shadows cast by anything but the cards.
-The 3D counting sequences render those (see *3D counting sequences*).
+Not modelled: tilted or standing cards, a hand in the frame, shadows cast by anything but the cards,
+white or other bright table tops, mixed light (a warm lamp beside daylight has one colour here), and the
+reflection of the phone's torch next to the lens. The hand, its shadow and the card in flight are what the
+3D counting sequences render (see *3D counting sequences*).
 
 ## Label variants (three approaches A/B/C)
 
@@ -195,6 +284,61 @@ touches the border is the ambiguous band and does not enter the dataset: a new p
 saved, and a sample already in the dataset is removed with **"Delete sample"** – the counterpart of the
 generator drawing the scene again. The dataset tool warns when a marked card touches the border.
 
+## A card the lamp washes out is not labelled
+
+The rule above is about the border; the lamp's reflection gets the same treatment. A card is a negative
+when the reflection washes out all of its corner indices or makes its value ambiguous, and the band in
+between is left out. Whether the reflection leaves the top card readable is decided before rendering,
+from its strength `a` on a grid of 20 × 30 cells over the card in its own coordinates – `u` across, `v`
+along, both 0–1 (`GlareLabelRule`):
+
+- A cell is **washed out** at `a` ≥ 0.85: the print under it keeps at most 15 % of its contrast. That
+  level is taken from the real case behind the rule, session `20261009-203218`, frame 79, a bells 9 the
+  app counted as a 6: there the pips that kept 45–55 % of their contrast are plainly pips, the one that
+  kept 22 % is faint but there, and the one that kept 6 % is gone.
+- **Corner index:** the four blocks of 5 × 5 cells, `u` ≤ 0.25 or ≥ 0.75 and `v` ≤ 1/6 or ≥ 5/6. An
+  index is lost when the mean `a` over its block reaches 0.85. The blocks hold the numerals of the German
+  deck and the corner pips of the French one with the numeral inside them; the German *König*, *Ober*
+  and *Under* write their name further along the edge, the German aces carry nothing there and the
+  French court cards only a suit mark. A reflection 0.3–0.9 card widths across never covers all four
+  corners, so this criterion does not fire in practice: in 200 000 images the least washed corner
+  reached at most 0.32.
+- **Face:** the share of the cells with `u` and `v` in 0.1–0.9 that are washed out. It does not fire in
+  practice either – the largest share in 200 000 images was 0.13 – and stays for wider reflections and
+  for photos.
+- **Pips of a 9:** the share of the card's print that lies under washed-out cells, counted in pips. The
+  print of a 9 is mostly its pips – measured on the eight scans, the centre pip's place holds 1.02–1.15
+  ninths of the print on the French 9s, the bells and the shields, and 0.8 on the acorns and roses, whose
+  stems and leaves print too – so that share times nine is about the number of pips gone. Print is every
+  pixel of the scan that differs from its paper white by at least 30 % of the paper's brightness in one
+  channel (`CardImageSource`).
+
+| Top card | Result |
+|---|---|
+| all four corner indices lost, or half of the face or more washed out | **negative** |
+| a 9 of either deck with half a pip or more washed out | **negative** |
+| everything else – a 7, 8 or 10 with washed pips included | **positive**, labelled |
+| within 0.05 of the corner limit, 0.1 of the face limit or a quarter pip of the 9's limit, and no limit passed by more than that | *borderline*: the reflection is drawn again, keeping the scene; after 8 borderline draws the frame keeps no reflection |
+
+A limit passed by more than its band decides, whatever the band of another limit says: a 9 short of a
+whole pip is a negative even while the washed share of its face sits near 0.5.
+
+The 9 is the rank glare makes ambiguous. Its corner numeral is a 6 turned round, so its rank rests on
+the count of its pips, and glare only takes pips away: the real 9 above lost one pip and most of another,
+and the app counted a 6. A 6 cannot become anything else. A 7, an 8 or a French 10 with washed pips still
+shows its value in a readable corner index, so it is not ambiguous and keeps its label – as a negative it
+would teach the model to miss readable cards. The German 10 is a banner, and court cards and aces are
+read by their figure; for all of them only the index and the face as a whole count. The band is skipped
+for the same reason as at the border: almost identical pictures must not land in opposite classes.
+In the 200 000 images of seed 1, 7 of the 140 082 fully visible top cards became negatives this way -
+all of them 9s with about one pip faint or gone - and 42 borderline reflections were drawn again: a
+reflection strong and wide enough to wash out a pip is rare, as it is at a real table. Every such frame
+is listed as `unreadable_under_glare` in `look.csv`, which also gives every 9 its washed pips.
+
+New photos are labelled by the same rule: a card the lamp washes out like that is saved with **"No card
+(N)"**, and one that is hard to call is not saved. The photos already in `data/real/val` have not been
+reviewed against it.
+
 ## Negatives (no card)
 
 About 30 % of the images (`--negatives`, default 0.3) are **negatives**: frames in which no card should
@@ -209,6 +353,8 @@ be recognised.
   placement is found, the top card is thrown instead.
 - **Clipped top card** – a frame whose top card is clearly cut off by the border (see above) is a
   negative whatever the draw.
+- **Washed out by the lamp** – a fully visible top card the lamp's reflection makes unreadable (see *A
+  card the lamp washes out is not labelled*).
 - **Real photographs** – a quarter of all negatives, see below.
 
 **Motion blur** models a card that moved while the shutter was open: the warped card is rendered once
@@ -268,6 +414,7 @@ default JPEG quality 90 an image takes about 65 KB, so a standard run of 200 000
 output/dataset/
 ├── images/NNNNNN.jpg              # the shared 640×640 images, rendered once
 ├── classes.txt                    # the 72 class names (from JassCardEye.Dataset.Cards)
+├── look.csv                       # per image: light colour, wood table, lamp glare, glare verdict
 ├── detect/                        # variant C: detector, 72 classes
 │   ├── images/                    #   hard links to the shared images (no extra storage)
 │   ├── labels/NNNNNN.txt          #   classId cx cy w h
@@ -283,6 +430,13 @@ output/dataset/
     ├── train/<class>/NNNNNN.jpg   #   rectified crop, 246×384
     └── val/                       #   hard-link mirror of train/
 ```
+
+`look.csv` is a record, not a label: one row per image with what became of it (`card`, `negative`,
+`unreadable_under_glare`, `photo`), its deck, the paper B/R its light colour was drawn for, whether the
+table is wood and the lamp reflected, and for a fully visible top card the reflection's peak strength on
+it, the washed-out share of its face, for a 9 its washed pips, and the mean strength on its least washed
+corner. It lets a model's
+mistakes be split by the conditions they happened under, and lets the shares above be counted.
 
 Shared images are referenced via **hard link**, so they cost no extra storage, and are **copied** where
 hard links are unavailable – on a different volume, where every image then takes about five times the
@@ -488,6 +642,40 @@ What the tool marks as an **anomaly** is a heuristic, not ground truth
 - **Count against its neighbourhood** - a card was counted while most of the four frames on either side
   named another.
 
+## The session test set
+
+`data/real/sessions/` holds the verified ground truth of ten counting sessions recorded with *Session
+aufzeichnen* on one iPhone (iPhone18,2) in September and October 2026: 203 laid cards, three French and
+seven German sessions, under diffuse room light and warm overhead lamps, on oak tables - most of them
+varnished - a white desk and a steel counter. The landing frames were checked frame by frame, so a file
+says which card landed on the pile on which frame, not what a model made of it. The videos, about 300 MB
+together, are not in the repository: they lie in the YARX Dropbox as one ZIP per session, and are
+unzipped into `output/sessions/` to be evaluated, each into a folder as the app packed it.
+
+One file per session, `<session>.json`:
+
+| Key | Content |
+|---|---|
+| `info` | the session info the app wrote: deck, threshold, stability rule and frames, device, lens, model |
+| `frames` | the number of frames of the video |
+| `segments` | stretches counted on one pile, cut where the pile was cleared; each with the cards laid in it and the frame each first landed on - what a model is scored against |
+| `pile_events` | every event on the pile: `laid`, `removed`, `pile_cleared` and `other`, with frame, time and how sure it is |
+| `off_pile_cards` | cards in view but not on the pile - in the hand, in flight, at the edge of the frame - with their time span |
+| `conditions` | time spans of glare, glare on the cards, camera motion, hands in view and the lighting |
+
+`src/training/evaluate_sessions.py` runs a model over every frame, takes the top card as the apps do –
+the best-scoring detection of the deck in play, at the session's threshold – and counts it on a port of
+`PileTracker` with the session's stability rule, a fresh pile per segment. A counted card is **false**
+when it was not laid in that segment, **premature** when it was counted more than 2 s before it landed or
+before a card laid ahead of it, **early** when it was the next card and counted up to 2 s before it
+landed, and **correct** from half a second before it landed on; a laid card never counted is **missed**.
+The shipped model (run 20260917-0000-75d6401) counts 172 correctly, 1 early, 9 premature, 6 false and
+misses 21, each session at the settings it was recorded with. At the apps' default of five agreeing
+frames it is 166 correct, 7 premature, 3 false and 30 missed.
+
+These ten sessions are what the light colour and the glare were measured on, so a model trained with
+them has to be confirmed on new recordings - ideally under a warm lamp and on a second phone.
+
 ## 3D counting sequences
 
 The 2D generator draws still piles. What sets off false alarms at a real table is the moment in
@@ -496,8 +684,9 @@ shadows of the hand and the phone, the pile half covered, the phone shaking - an
 table mirrored in a glossy card. `src/tools/render3d` renders that as a 3D animation in Blender and
 takes one or two frames of each sequence. A frame's label starts from the scene, which is known
 exactly; a glare check measured on renders then decides whether a mirrored lamp makes the card
-unreadable. It is an experiment next to the 2D generator, not a replacement: the 2D generator stays
-what a training run uses.
+unreadable. It is an experiment next to the 2D generator, not a replacement: a training run generates its
+images in 2D and sees 3D sequences only when it names a stored dataset of them (`--extra-dataset`, see
+[pipeline.md](../../src/training/pipeline.md#the-fine-tuning-recipe)).
 
 **The scene** comes from a seed in `scene.py`. Each pile starts with 0–35 cards from one deck
 without repeats. Each play lasts 1.6 s. A hand tosses the card in 70 % of plays and sets it down
@@ -653,15 +842,8 @@ images of a seed it was not trained on (10 000, seed 2) it is right on 99.9 % of
 card is harder than another, so what is left to learn is the difference between the generated images
 and a real table, not a card.
 
-**On the recorded sessions** the picture is clearer. Ten sessions recorded on one iPhone in
-September and October 2026 - 203 cards laid, the ground truth checked by hand, several under warm
-ceiling lamps on varnished wood - were run offline through each model and replayed through a Python
-port of `PileTracker` with the threshold 0.6 and each session's stability rule. The recordings,
-their checked ground truth, the port and the scoring script live in `output/sessions/` on the
-owner's machine and are not in the repository. A card is *correct* when it was counted as it was
-laid, *early* when it was counted up to two seconds before as the next card in line, *premature*
-when it was counted still earlier or out of turn - typically while it was still in a hand - and
-*false* when it was never laid in that game:
+**On the recorded sessions** the picture is clearer. The same four models on the
+[session test set](#the-session-test-set), each session at the settings it was recorded with:
 
 | Model | correct | early | premature | false | missed |
 |---|---|---|---|---|---|
@@ -680,11 +862,14 @@ shipped run's image passes, with every model still improving at the last epoch -
 trained once, its 3D half came from about 333 scenes of the earlier renderer, and its validation set
 has no lamp glare. On the validation frames the mix looked no worse than 2D alone; on the sessions
 it counts twice as many cards as 2D alone with as many false counts but more premature ones, and
-both are far from the shipped model. Whether frames of today's renderer lower the false counts is a
-question for a run at the shipped model's scale - 200 000 2D images with some tens of thousands of
-3D frames against the same number of extra 2D images, or a fine-tuning from the shipped weights,
-with more than one seed and scored on the sessions. 3D renders at a small fraction of the 2D
-generator's rate, and a change to the training run's data is the owner's decision.
+both are far from the shipped model.
+
+A fine-tuning from the shipped weights with frames of today's renderer answers more. On the sessions, at
+five agreeing frames, 60 000 2D images alone bring the wrong counts from 10 to 0 but miss 22 cards; with
+10 000 3D frames beside them it is 0 wrong and 8 missed. One run each, so the size of the gain is
+uncertain. The runs that followed all train on both. They are compared in
+[src/training/README.md](../../src/training/README.md#fine-tuning-for-fewer-wrong-counts). 3D renders at a
+small fraction of the 2D generator's rate, which is why it is rendered once and stored.
 
 ## Consistency checks
 
@@ -697,12 +882,24 @@ generator's rate, and a change to the training run's data is the owner's decisio
   it, for a set of awkward counts, by asking the CLI's `plan` command.
 - **`src/tools/dataset/Checks`** checks how the dataset tool reads a recognition log - what it
   accepts and what it refuses - the anomaly rules, and the rules a label proposal follows: the corner
-  order of an oriented box, the way back from the stored square to the photo, and the thresholds. `src/tools/check_recorder.swift` checks on a Mac
-  that the iOS recorder's rows describe its frames; `SessionRecorderTest` holds the Android rows to the
-  same columns.
+  order of an oriented box, the way back from the stored square to the photo, and the thresholds. It
+  also holds the generator's look to account: that each deck's scans are brought to the camera's
+  neutral paper and a light colour then gives that paper the drawn blue-to-red at the same brightness,
+  that the lamp's reflection obeys the law of reflection, and the glare label rule - a nine losing a pip
+  is no card, a glare between its pips or too weak to wash the print out leaves it a card, a six, seven,
+  eight or French ten with a readable index stays a card, half a pip is the borderline band, and a limit
+  passed clearly decides even while another sits in its band.
+- **`src/tools/test_evaluate_sessions.py`** holds the session scoring to account: the pile port against
+  the cases of `src/tools/check_pile.swift` in the same order, the top card of a frame, every outcome of
+  a counted card, and that each ground-truth file's segments are its pile events cut where the pile was
+  cleared. A port that drifted from the app would score a model on rules no phone runs, and a segment
+  that no longer matched the events it was cut from would move cards between piles unnoticed. It needs
+  nothing but the standard library.
+- **`src/tools/check_recorder.swift`** checks on a Mac that the iOS recorder's rows describe its frames;
+  `SessionRecorderTest` holds the Android rows to the same columns.
 - **CI** (`.github/workflows/ci.yml`, Ubuntu) builds the solution, generates 300 images with seed 1,
   rebuilds `data/real/val`, and runs both dataset checks on the generated dataset and on the real set,
-  and the dataset tool's checks.
+  the session scoring check and the dataset tool's checks.
   `src/scripts/run_training.sh` runs `check_dataset.py` on the real set before generating and on the
   generated dataset afterwards.
 
@@ -712,17 +909,24 @@ A run is deterministic from `--seed` and `--count`: the same seed, count, code a
 identical dataset, bit for bit, on any machine. That is why datasets are regenerated for every training
 run rather than stored.
 
-- **One random stream per image.** Each image draws from its own stream, seeded from (seed, index) with
-  a splitmix64 step – never from a stream shared by the run, and never from a framework hash, which is
-  randomised per process. Image *i* therefore does not depend on the images before it.
+- **Two random streams per image.** Each image draws its scene from its own stream, seeded from (seed,
+  index) with a splitmix64 step – never from a stream shared by the run, and never from a framework
+  hash, which is randomised per process. Image *i* therefore does not depend on the images before it.
+  Its look – light colour, wood table, the lamp's reflection and its redraws – comes from a second
+  stream, seeded the same way with a fixed offset. A scene therefore does not depend on its look:
+  switching the light colour off or changing a glare range leaves every card, the camera and the lamp
+  where they were, and only the frames the glare rule turns into negatives change their label. With
+  `--light-colour off --wood-tables 0 --glare 0` every image is its plain scene, byte for byte.
 - **The count is part of the identity.** Tilt and deck come from `RunPlan.For(i, count)`, so a dataset
   is **not** prefix-stable: the first 500 images of a 5000-image run are not those of a 500-image run.
   Datasets of different sizes are independent samples of the same distribution, not subsets of each
   other.
 - **Parallel without changing the result.** Images render in parallel (`--parallel`, default one per
-  processor), and the output is bit-identical to a single-threaded run. Measured on a machine with 12
-  cores: about 13 images/s on one thread and about 120 images/s in parallel. Depending on the machine,
-  a 200 000-image run takes between 20 and 65 minutes.
+  processor), and the output is bit-identical to a single-threaded run. Measured on a machine with 16
+  cores: about 14 images/s on one thread and 175 images/s in parallel, a 200 000-image run in 19
+  minutes. The look costs about a seventh (one thread: 16.7 images/s without it, 14.3 with it).
+  Depending on the machine, a 200 000-image run takes between 20 and 70 minutes; on the training pods
+  30–45 ([pipeline.md](../../src/training/pipeline.md)).
 - **A rare scene variant draws no extra random numbers**, or every existing seed would change; the
   squared deck is built that way.
 

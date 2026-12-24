@@ -22,9 +22,12 @@ public readonly record struct CardPlacement(Card Card, Vector2 Center, float Rot
 
 /// <summary>
 /// Description of the background. Either an image (<see cref="ImagePath"/>) or, if none is set, a
-/// procedurally generated Jass mat with the given seed.
+/// procedurally generated Jass mat or, with <c>Wood</c>, a varnished wooden table with the given seed.
 /// </summary>
-public readonly record struct BackgroundSpec(string? ImagePath, int ProceduralSeed);
+public readonly record struct BackgroundSpec(string? ImagePath, int ProceduralSeed, bool Wood = false)
+{
+    public bool IsVarnishedWood => Wood && ImagePath is null;
+}
 
 /// <summary>
 /// Scene lighting as a point light above the table. Creates a brighter area around
@@ -49,7 +52,8 @@ public readonly record struct SceneLight(
     Vector2 FillCenter = default,
     float FillRadius = 0f,
     float FillStrength = 0f,
-    float ShadowSoftness = 0.35f);
+    float ShadowSoftness = 0.35f,
+    bool Diffuse = false);
 
 /// <summary>
 /// The knobs of a scene. <c>null</c> means "choose randomly via the <see cref="SceneRandomizer"/>";
@@ -124,7 +128,9 @@ public sealed record Scene(
     Deck Deck,
     Vector2 TopCardMotion = default,
     FlyingCard? Flying = null,
-    bool AlignedStack = false)
+    bool AlignedStack = false,
+    LightColour? Colour = null,
+    LampGlare? Glare = null)
 {
     /// <summary>The topmost card – the label refers solely to it. Only valid when cards are present.</summary>
     public CardPlacement TopCard => Cards[^1];
@@ -138,6 +144,10 @@ public static class CardGeometry
 {
     /// <summary>Card height in world units (reference measure).</summary>
     public const float WorldHeight = 1.0f;
+
+    public const float CornerRadiusFraction = 0.08f;
+
+    private const int PointsPerRoundedCorner = 6;
 
     /// <summary>Card width in world units (height × aspect ratio).</summary>
     public const float WorldWidth = 0.64f;
@@ -157,6 +167,36 @@ public static class CardGeometry
         for (int i = 0; i < 4; i++)
             pixels[i] = camera.Project(world[i]);
         return pixels;
+    }
+
+    public static Vector2[] ProjectOutline(CardPlacement placement, PinholeCamera camera)
+    {
+        float hw = WorldWidth / 2f, hh = WorldHeight / 2f;
+        float radius = CornerRadiusFraction * MathF.Min(WorldWidth, WorldHeight);
+        (float X, float Y, float StartDegrees)[] arcs =
+        [
+            (+hw - radius, +hh - radius, 0f),
+            (-hw + radius, +hh - radius, 90f),
+            (-hw + radius, -hh + radius, 180f),
+            (+hw - radius, -hh + radius, 270f),
+        ];
+        float rad = placement.RotationDegrees * MathF.PI / 180f;
+        float cos = MathF.Cos(rad), sin = MathF.Sin(rad);
+        var outline = new Vector2[arcs.Length * PointsPerRoundedCorner];
+        int n = 0;
+        foreach (var arc in arcs)
+        {
+            for (int k = 0; k < PointsPerRoundedCorner; k++)
+            {
+                float angle = (arc.StartDegrees + 90f * k / (PointsPerRoundedCorner - 1)) * MathF.PI / 180f;
+                float lx = arc.X + radius * MathF.Cos(angle), ly = arc.Y + radius * MathF.Sin(angle);
+                outline[n++] = camera.Project(new Vector3(
+                    lx * cos - ly * sin + placement.Center.X,
+                    lx * sin + ly * cos + placement.Center.Y,
+                    placement.Height));
+            }
+        }
+        return outline;
     }
 
     /// <summary>Height of a projected card in pixels (mid top edge to mid bottom edge).</summary>

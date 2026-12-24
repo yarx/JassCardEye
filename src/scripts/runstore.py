@@ -134,7 +134,8 @@ def run_ids(auth: list[str] | None = None) -> list[str]:
     names = az("storage", "blob", "list", "--account-name", account(),
                "--container-name", CONTAINER, "--query", "[].name", "-o", "tsv",
                *(auth if auth is not None else az_auth())).split()
-    return sorted({name.split("/")[0] for name in names if "/" in name}, reverse=True)
+    folders = {name.split("/")[0] for name in names if "/" in name}
+    return sorted((folder for folder in folders if not folder.startswith("00-")), reverse=True)
 
 
 if __name__ == "__main__":  # a convenience for looking at a run from the command line

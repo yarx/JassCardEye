@@ -53,6 +53,10 @@ threshold decides which detections exist at all; the rule decides how long one h
 - **Accuracy** of the detector on the real validation set (`data/real/val`, 813 frames): mAP@50 0.908
   for the model trained on 200 000 images. This is the model alone, at Ultralytics' validation
   settings - not the apps' threshold and stability rule.
+- **Counting** on the ten recorded test sessions (`data/real/sessions`, 203 laid cards, one iPhone),
+  each at the settings it was recorded with: the shipped model counts 172 cards correctly, 1 early,
+  9 prematurely and 6 falsely, and misses 21 (`src/training/evaluate_sessions.py`). What later trainings
+  reach is in [src/training/README.md](../../src/training/README.md#fine-tuning-for-fewer-wrong-counts).
 - **Compute units** move a confidence in the second or third decimal: the same Core ML model on the
   Neural Engine against the CPU. In Python, GPU and CPU give the same values.
 - **Frames that have to agree** (N of *Serie*), offline on 10 recorded sessions of one iPhone (203 laid
@@ -80,6 +84,11 @@ The live threshold and the choice of the default rule are **not** among them: th
   `PileTracker` decides, lists the weakest cards (tab *Cards*), and shows from the session info which
   device, app, model and settings each session came from. See `context/architecture/data-pipeline.md`,
   "Session recordings".
+- **On the session test set.** `src/training/evaluate_sessions.py` runs a model over every frame of the
+  recorded test sessions and counts them the way the apps do - threshold, deck filter, top card,
+  stability rule and pile - against the verified ground truth, false counts first. It replays a model,
+  not a phone: the frames come from the recorded video, not the camera. See
+  `context/architecture/data-pipeline.md`, "The session test set".
 - **On the models.** `src/tools/compare_capture.py` runs a capture through both model files. It checks
   the models, not the apps: Vision's scaling, the Neural Engine's FP16 and each app's resampling are not
   part of it.
