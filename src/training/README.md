@@ -122,6 +122,41 @@ Runs of the box heads (`c`, `b1`) write publication-ready plots into their outpu
 The classifiers (`a`, `b2`) write only `results.csv` and their weights: Ultralytics 8.3.155 cannot
 plot classification training batches, so `train.py` turns plots off for them.
 
+## Counting on the real frames
+
+Ultralytics' validation ranks boxes and classes (mAP). What a counting app does on a frame is harsher:
+the best detection of the deck in play above the threshold of 0.6 names the right card, the wrong one, or
+nothing. `evaluate_real.py` asks every frame of `data/real/val` exactly that and counts the answers:
+
+```bash
+src/training/.venv/bin/python src/training/evaluate_real.py output/training/c/weights/best.pt output/training/other/weights/best.pt
+```
+
+| Column | |
+|---|---|
+| `correct` | the card on the frame, out of the frames with a card |
+| `missed` | nothing above the threshold, on a frame with a card; the next frame can still count it |
+| `false counts` | a card named that is not on the pile and is not the next one to be laid, out of all frames |
+| `on a card`, `on empty` | the false counts on frames with a card and on frames without one, out of each |
+| `harmless` | frames that named another card than the label, but one already on the pile or the one about to be laid |
+
+A video shows one pile laid in order, so for every frame it is known which cards already lie on the pile -
+those labelled on it or before it - and which comes next. Naming one of them puts nothing wrong on the
+slate: the pile counts a card once, and the card in the hand is on it a moment later. Every other card is
+a false count. A photo is a pile of its own, so there any other card is one. The videos lay a whole deck,
+so late in a video most cards are already on the pile; on a smaller pile - one team's tricks - more of
+the harmless frames would be false counts.
+
+The frames come from 15 recordings, and the frames of one video are not independent. Every rate is
+therefore given with a 95 % interval from 2000 resamplings of the recordings (seed 0), and with several
+models the difference of each to the first is resampled on the same recordings; a difference whose
+interval spans zero is marked *could be chance*.
+
+Single frames: the stability rule, which needs several frames to agree, is not applied, so these are the
+raw errors it has to catch. A `.tflite` - the model the Android app ships - is read through LiteRT and the
+app's own decoding instead of Ultralytics; that needs `ai-edge-litert`, which the export environment for
+Android has. `--json` writes every number, the intervals, and the outcome of every frame.
+
 ## Exporting for the apps
 
 Both apps run the same weights: `export.py` turns one `best.pt` into Core ML for iOS and macOS and
