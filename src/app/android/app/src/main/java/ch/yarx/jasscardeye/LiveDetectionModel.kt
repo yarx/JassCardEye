@@ -636,7 +636,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
 
     companion object {
         private const val TAG = "JassCardEye"
-        const val DEFAULT_FRAMES = 3
+        const val DEFAULT_FRAMES = 5
         /** The range the settings stepper offers - also what a stored value is checked against. */
         val FRAME_RANGE = 1..10
         /** Where a fresh install starts: the middle of both sliders. */
