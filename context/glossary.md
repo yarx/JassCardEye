@@ -34,7 +34,7 @@ table; the code uses the English tokens next to them.
 | **Start sheet** (*Neue Zählung*) | The screen before a session: deck, discipline, last trick, factor. |
 | **Pile** | The cards counted so far in a session, shown as chips. |
 | **Commit** | A card landing on the pile - once the stability rule accepts it, or when added by hand with *Karte fehlt?*. Tap and tick fire on a commit. |
-| **Stability rule** (*Zählweise*) | When a detection becomes a commit: *Serie* (the same top card in N frames in a row; the default) or *Mehrheit* (N of the last 2N−1 frames, with no other uncounted card appearing more than once). N is 3 by default, adjustable from 1 to 10. |
+| **Stability rule** (*Zählweise*) | When a detection becomes a commit: *Serie* (the same top card in N frames in a row; the default) or *Mehrheit* (N of the last 2N−1 frames, with no other uncounted card appearing more than once). N is 5 by default, adjustable from 1 to 10. |
 | **Suppressed card** | A card removed by tapping its chip; it is not counted again while it is still on top. |
 | **Demo** / **Freigeschaltet** | The free app with blurred points, and the app after the purchase. |
 | **Punkte zählen** | The one in-app purchase, product `ch.yarx.jasscardeye.counting`. |

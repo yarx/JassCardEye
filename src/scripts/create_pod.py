@@ -98,13 +98,6 @@ def send_patiently(method: str, path: str, key: str, body: dict | None = None,
     return status, answer
 
 
-def pods_already_rented(key: str) -> str:
-    status, answer = send_patiently("GET", "/pods", key)
-    if status != 200:
-        return f"unknown, HTTP {status}"
-    return ", ".join(f"{pod.get('name')} ({pod.get('status')})" for pod in answer.get("pods", [])) or "none"
-
-
 def create(environment: dict[str, str], key: str, now: datetime.datetime, sleep=time.sleep) -> dict:
     last_refusal = "no GPU type offered"
     for gpu_type in GPU_TYPES:
@@ -136,7 +129,6 @@ def main() -> int:
         print("::error::The pod could not be removed. Terminate it in the RunPod console.")
         return 1
 
-    print(f"Pods already rented: {pods_already_rented(key)}")
     try:
         pod = create(dict(os.environ), key, datetime.datetime.now(datetime.timezone.utc))
     except NoPod as refusal:

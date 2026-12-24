@@ -4,6 +4,7 @@ That verdict decides more than the wording of a message: a release started witho
 the newest run whose manifest says finished. It does not follow a variant's exit code - a variant
 can abort while Python shuts down, after all of its results are written - but what the variant left
 behind. `src/scripts/write_manifest.py` decides that, and this is what holds the rule to account.
+It also checks that the manifest records the recipe of a run: what was trained on, from where and how.
 Runs in CI, needs nothing but the standard library.
 
     python src/tools/test_manifest.py
@@ -88,15 +89,18 @@ def test_variants() -> None:
         check("run.json cut off", variant_record(root, "cut-off", EPOCHS), "unreadable")
 
 
+def start(root: Path, variants: str, *recipe: str) -> None:
+    subprocess.run([sys.executable, str(SCRIPTS / "write_manifest.py"), "--artifacts", str(root),
+                    "--init", "--run-id", "test", "--variants", variants, "--size", "n", "--count", "500",
+                    "--seed", "1", "--epochs", str(EPOCHS), "--imgsz", "640", "--batch", "64",
+                    "--git-sha", "0000000", *recipe], check=True, capture_output=True)
+
+
 def finish(root: Path, variants: str, *extra: str) -> subprocess.CompletedProcess:
     """A manifest for these variants, then the end of the run - through the script, as the run does it."""
-    script = str(SCRIPTS / "write_manifest.py")
-    subprocess.run([sys.executable, script, "--artifacts", str(root), "--init", "--run-id", "test",
-                    "--variants", variants, "--size", "n", "--count", "500", "--seed", "1",
-                    "--epochs", str(EPOCHS), "--imgsz", "640", "--batch", "64", "--git-sha", "0000000"],
-                   check=True, capture_output=True)
-    return subprocess.run([sys.executable, script, "--artifacts", str(root), "--finish", *extra],
-                          capture_output=True, text=True)
+    start(root, variants)
+    return subprocess.run([sys.executable, str(SCRIPTS / "write_manifest.py"), "--artifacts", str(root),
+                           "--finish", *extra], capture_output=True, text=True)
 
 
 def expect(what: str, root: Path, result: subprocess.CompletedProcess, printed: str) -> None:
@@ -141,9 +145,27 @@ def test_runs() -> None:
             FAILURES.append("--finish accepted a --state beside it")
 
 
+def test_recipe() -> None:
+    print("\nwhat a run was trained with:")
+    plain = {"start_run": None, "fine_tune_rate": None, "extra_dataset": None, "extra_repeat": None,
+             "whole_cards": False, "camera_effects": False, "close_mosaic": None}
+    fine_tuned = {"start_run": "20260101-1200-abc1234", "fine_tune_rate": 0.002, "extra_dataset": "table3d",
+                  "extra_repeat": 1, "whole_cards": True, "camera_effects": True, "close_mosaic": 1}
+    options = ("--start-run", "20260101-1200-abc1234", "--fine-tune-rate", "0.002", "--extra-dataset",
+               "table3d", "--extra-repeat", "1", "--whole-cards", "--camera-effects", "--close-mosaic", "1")
+    for what, given, expected in (("a plain run", (), plain), ("a fine-tuning", options, fine_tuned)):
+        with tempfile.TemporaryDirectory() as tmp:
+            start(Path(tmp), "c", *given)
+            recorded = json.loads((Path(tmp) / "manifest.json").read_text())["recipe"]
+        print(f"  {'ok  ' if recorded == expected else 'FAIL'} {what}")
+        if recorded != expected:
+            FAILURES.append(f"{what}: expected {expected}, got {recorded}")
+
+
 def main() -> int:
     test_variants()
     test_runs()
+    test_recipe()
     if FAILURES:
         print("\nFAILED:")
         for failure in FAILURES:

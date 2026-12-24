@@ -190,7 +190,12 @@ echo "   ${COUNT} images (seed ${SEED}), ${EPOCHS} epochs at ${IMGSZ}px"
 "$PYTHON" "$REPO/src/scripts/write_manifest.py" --artifacts "$OUT" --init \
     --run-id "$RUN_ID" --variants "$VARIANT_LIST" --size "$SIZE" \
     --count "$COUNT" --seed "$SEED" --epochs "$EPOCHS" --imgsz "$IMGSZ" --batch "$BATCH" \
-    --git-sha "$GIT_SHA"
+    --git-sha "$GIT_SHA" \
+    ${START_RUN:+--start-run "$START_RUN" --fine-tune-rate "$FINE_TUNE_RATE"} \
+    ${EXTRA_DATASET:+--extra-dataset "$EXTRA_DATASET" --extra-repeat "$EXTRA_REPEAT"} \
+    ${WHOLE_CARDS:+--whole-cards} \
+    ${CAMERA_EFFECTS:+--camera-effects} \
+    ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"}
 if [ "$UPLOAD" = 1 ] && [ -n "${AZURE_STORAGE_ACCOUNT:-}" ]; then
     echo "== check the way out =="
     "$REPO/src/scripts/upload_run.sh" "$OUT/manifest.json" "${RUN_ID}/manifest.json"

@@ -76,6 +76,13 @@ it breaks in a script that also runs on the desk.
 | `--imgsz` | `640` | rendered and trained image size |
 | `--batch` | `64` | |
 | `--workers`, `--close-mosaic`, `--warmup-epochs` | Ultralytics' own | handed to `train.py` only when given |
+| `--start-run` | none | train on from the best weights of this earlier run instead of the pretrained model |
+| `--fine-tune-rate` | `0.002` | the learning rate with `--start-run` |
+| `--extra-dataset` | none | variant c: a second dataset, by its name in the run store |
+| `--extra-repeat` | `1` | how often an epoch sees the second dataset |
+| `--whole-cards` | off | variant c: a card cut off by mosaic or scaling loses its label |
+| `--camera-effects` | off | variant c: blur, noise, exposure, compression and a lamp's reflection on the training images |
+| `--save-period` | off | keep the weights of every n-th epoch |
 | `--device` | `auto` | CUDA, else Apple MPS, else CPU |
 | `--out` | `artifacts/` | where the run is collected |
 | `--run-id` | `<UTC date>-<UTC time>-<short commit>` | the name of the run folder |
@@ -99,6 +106,11 @@ how. A dataset is identified by the commit, which carries the generator and the 
 and the image count, which decides each image's camera tilt and deck. The manifest records all three,
 so nothing has to be stored to guarantee comparability.
 
+The one exception is a dataset of [3D counting sequences](../tools/render3d/README.md). It needs Blender
+and hours to render, and its pixels are not the same on every machine, so it is rendered once and kept
+in the run store as `00-datasets/<name>.tar`. `src/scripts/fetch_dataset.py --upload <name> <folder>`
+puts one there, a run fetches it with `--extra-dataset <name>`, and the manifest records the name.
+
 What that buys: no dataset registry, and no upload and download of the images. What it costs: the
 generation time on the rented machine - 30–45 minutes for 200 000 images, a franc or so - against
 a much smaller pile of moving parts.
@@ -121,6 +133,13 @@ commit the branch pointed at when the run was dispatched.
 | `epochs` | `20` | a whole number above zero |
 | `imgsz` | `640` | a whole number above zero |
 | `batch` | `64` | a whole number above zero |
+| `close_mosaic` | `10` | a whole number: the last epochs, which train without mosaic |
+| `whole_cards`, `camera_effects` | off | variant c only; see [Fine-tuning](README.md#fine-tuning-for-fewer-wrong-counts) |
+| `extra_dataset` | blank, meaning none | variant c only: the name of a dataset in the run store |
+| `extra_repeat` | `1` | a whole number above zero |
+| `start_run` | blank, meaning the pretrained model | the id of a run that holds the same variants |
+| `fine_tune_rate` | `0.002` | a decimal below 1; used with `start_run` only |
+| `keep_epochs` | off | keeps the weights of every epoch, not only the best and the last |
 | `max_hours` | `20` | a whole number above zero: the ceiling at which the pod stops the training |
 | `image_tag` | blank, meaning `latest` | letters, digits, dot, underscore and dash; a commit of `main` runs the image built from it |
 
@@ -146,6 +165,34 @@ worth waiting for: the run script writes it before it renders a single image, so
 the image, the clone and the Azure credentials at once. That holds only when Azure is configured -
 without an account the wait passes immediately and proves nothing. The job has a second reason to
 stay: the pod clones with the job's own `GITHUB_TOKEN`, which expires when the job ends.
+
+### The fine-tuning recipe
+
+Run `20261223-0413-914822c` trained on from the shipped model for four epochs, on 20 000 generated images
+and 20 000 images of 3D sequences, and counts no card wrong on the recorded sessions:
+
+```bash
+gh workflow run train.yml --ref <branch> \
+    -f variants=c -f count=20000 -f seed=5 -f epochs=4 -f batch=32 -f close_mosaic=1 \
+    -f whole_cards=true -f camera_effects=true -f extra_dataset=table3d-20k \
+    -f start_run=20260917-0000-75d6401 -f fine_tune_rate=0.002 -f keep_epochs=true -f max_hours=2
+```
+
+It took a quarter of an hour on an A100, ten and a half minutes of it training. What each part is for
+and how the model counts is in [Fine-tuning](README.md#fine-tuning-for-fewer-wrong-counts).
+
+**`table3d-20k`** holds 20 000 images from about 15 000 sequences, 15 885 of them with a labelled card. It
+is four renders of 5000 images, `make_dataset.py --count 5000` with the seeds 101 to 104, put into one
+folder. Side by side on an M4 Max with EEVEE they took a little over four hours. A replacement can be
+rendered in one go:
+
+```bash
+python3 src/tools/render3d/make_dataset.py --count 20000 --seed 101 --out output/dataset3d
+AZURE_STORAGE_ACCOUNT=jasscardeye python3 src/scripts/fetch_dataset.py --upload <name> output/dataset3d
+```
+
+Give it a name of its own: an upload replaces a dataset of the same name, and the runs that name it in
+their manifest could then no longer be repeated.
 
 ### The pod
 
@@ -194,6 +241,9 @@ it. The disk is sized for the dataset: the generator writes every variant, about
     b1/ …
 ```
 
+Beside the runs lies `00-datasets/`, with the datasets a run can fetch. Everything that lists runs skips
+a folder whose name begins with `00-`.
+
 **A folder, not a zip.** A zip is complete only at the very end, which is the one moment a long run
 cannot be relied on to reach. A folder can be written into while the run is still going: the log and
 the manifest go up at every checkpoint, the manifest again after every epoch, and each variant the
@@ -236,6 +286,8 @@ holds it to account in CI.
 run_id  state  started_at  updated_at  finished_at  git_sha
 dataset          count, seed, generate_seconds, reproduce
 config           variants (in training order), model_size, epochs, imgsz, batch
+recipe           start_run, fine_tune_rate, extra_dataset, extra_repeat, whole_cards,
+                 camera_effects, close_mosaic
 current_variant  the variant training now
 progress         its epoch, the number of epochs, and the fitness so far
 machine          host, gpu, pod_id, github_run_id, max_run_seconds
@@ -243,6 +295,9 @@ variants         per variant: state (pending, finished, failed, unreadable), exi
                  note ("aborted after completion"), train_seconds,
                  headline ("mAP@50 …" or "top-1 …"), metrics
 ```
+
+Runs before the end of December 2026 have no `recipe`. For those the inputs are in the log of the launch
+job, whose id is `machine.github_run_id`.
 
 `max_run_seconds` is there so the watchdog can judge a run by the ceiling it was actually given. The
 `headline` is decided once, where the record is written, because which number says whether a variant
@@ -528,18 +583,22 @@ run has no inputs.
 |---|---|
 | `src/scripts/run_training.sh` | the entire run; works on a laptop and in the pod |
 | `src/training/train.py` | trains one variant with Ultralytics |
+| `src/training/augmentation.py` | the detector's own augmentation: whole cards, camera effects, a lamp's reflection |
 | `src/scripts/report_epoch.sh` | the one thing the training loop knows about the pipeline |
 | `src/scripts/write_run_json.py` | what one variant achieved |
 | `src/scripts/write_manifest.py` | the run-level record: state, parameters, every variant at a glance |
 | `src/scripts/upload_run.sh` | one file or folder into the run's folder in Azure; a no-op without an account |
 | `src/training/notify.py` | the Telegram messages; silent when unconfigured |
 | `src/scripts/runstore.py` | the one place that knows where a run's records live and how to read one |
+| `src/scripts/fetch_dataset.py` | brings a dataset of 3D sequences from the run store, or puts one there |
+| `src/scripts/fetch_weights.py` | brings the best weights of an earlier run, to train on from them |
 | `src/scripts/wait_for_run.py` | what the launch job waits for: the run's first manifest |
 | `src/scripts/create_pod.py` | rents the pod, type by type until one is free, and deletes it when it never came alive |
 | `src/tools/test_create_pod.py` | checks that against a stand-in server in CI |
 | `src/scripts/sweep_pods.py` | the watchdog's judgement, testable without renting anything |
 | `src/tools/test_sweep.py` | holds that judgement to account in CI: eleven decisions, and one sweep against a stand-in server |
-| `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished |
+| `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished, and what it records of the recipe |
+| `src/tools/test_augmentation.py` | checks which cards keep their label in a training image; needs the training environment |
 | `src/tools/check_dataset.py` | the consistency check the run applies to both datasets before training |
 | `src/training/fetch_run.py` | the way back: list runs, fetch one, export it with its provenance |
 | `src/training/export.py` | Core ML and LiteRT export, also used by `fetch_run.py` |
@@ -549,16 +608,14 @@ run has no inputs.
 | `.github/workflows/cleanup.yml` | `cleanup-orphan-pods`: the sweep, every half hour |
 | `.github/actions/fetch-model/action.yml` | how a release takes its model from a run |
 
-Creating a pod is orchestration and lives in `train.yml` as `curl` and `jq`, where its only caller
-is. Deciding whether to *destroy* one is not orchestration, and it does not live there: it is the
-most expensive judgement in the project in both directions, so it lives in a script with a test. It
-also has to run on a laptop, which rules out `date -d`.
+Deciding whether to *destroy* a pod is the most expensive judgement in the project in both directions, so
+it lives in a script with a test and not in the workflow. It also has to run on a laptop, which rules out
+`date -d`.
 
 The pipeline's own Python - `write_run_json.py`, `write_manifest.py`, `runstore.py`,
-`create_pod.py`, `wait_for_run.py`, `sweep_pods.py`, `notify.py` - uses the standard library only,
-because it runs on
-the pod's and the runners' bare Python, where no virtual environment exists. Only `train.py` and
-`export.py` need Ultralytics.
+`create_pod.py`, `wait_for_run.py`, `fetch_dataset.py`, `fetch_weights.py`, `sweep_pods.py`, `notify.py` -
+uses the standard library only, because it runs on the pod's and the runners' bare Python, where no
+virtual environment exists. Only `train.py`, `augmentation.py` and `export.py` need Ultralytics.
 
 **On the API version.** Every RunPod call uses `https://api.runpod.io/v2`: creating and deleting a pod
 in `src/scripts/create_pod.py`, the self-termination in `docker/start.sh`, and listing and deleting in

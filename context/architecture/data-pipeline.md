@@ -234,7 +234,8 @@ lamp's reflection*.
 
 Not modelled: tilted or standing cards, a hand in the frame, shadows cast by anything but the cards,
 white or other bright table tops, mixed light (a warm lamp beside daylight has one colour here), and the
-reflection of the phone's torch next to the lens.
+reflection of the phone's torch next to the lens. The hand, its shadow and the card in flight are what the
+3D counting sequences render (see *3D counting sequences*).
 
 ## Label variants (three approaches A/B/C)
 
@@ -669,10 +670,206 @@ when it was not laid in that segment, **premature** when it was counted more tha
 before a card laid ahead of it, **early** when it was the next card and counted up to 2 s before it
 landed, and **correct** from half a second before it landed on; a laid card never counted is **missed**.
 The shipped model (run 20260917-0000-75d6401) counts 172 correctly, 1 early, 9 premature, 6 false and
-misses 21, each session at the settings it was recorded with.
+misses 21, each session at the settings it was recorded with. At the apps' default of five agreeing
+frames it is 166 correct, 7 premature, 3 false and 30 missed.
 
 These ten sessions are what the light colour and the glare were measured on, so a model trained with
 them has to be confirmed on new recordings - ideally under a warm lamp and on a second phone.
+
+## 3D counting sequences
+
+The 2D generator draws still piles. What sets off false alarms at a real table is the moment in
+between: a hand carrying a card over the pile, the card in the air with real motion blur, the
+shadows of the hand and the phone, the pile half covered, the phone shaking - and a lamp over the
+table mirrored in a glossy card. `src/tools/render3d` renders that as a 3D animation in Blender and
+takes one or two frames of each sequence. A frame's label starts from the scene, which is known
+exactly; a glare check measured on renders then decides whether a mirrored lamp makes the card
+unreadable. It is an experiment next to the 2D generator, not a replacement: a training run generates its
+images in 2D and sees 3D sequences only when it names a stored dataset of them (`--extra-dataset`, see
+[pipeline.md](../../src/training/pipeline.md#the-fine-tuning-recipe)).
+
+**The scene** comes from a seed in `scene.py`. Each pile starts with 0–35 cards from one deck
+without repeats. Each play lasts 1.6 s. A hand tosses the card in 70 % of plays and sets it down
+gently in the rest. It falls under gravity, turns, then slides to a stop. The speed and release
+height depend on the type of play. The motion and framing take their cues from the ten recorded
+sessions (see the [renderer
+notes](../../src/tools/render3d/README.md#reference-recordings-and-motion)). Cards are 57 × 89 × 0.3
+mm slabs with rounded corners and the scan as their face. A deck is glossy (60 % of sequences, a
+clear coat of weight 0.2-0.5 and roughness 0.1-0.22 over a base of 0.4-0.6) or matte (40 %,
+roughness 0.45-0.7). A left or right hand holds the rim between thumb and index finger.
+A [21-bone armature](../../src/tools/render3d/README.md#hand-rig) moves a continuous skin mesh.
+The wrist bends during approach while the fingers stay on the rim. At release, the thumb
+lifts and the fingers open in turn. Extra keys between frames capture the separation of
+the fingers and the card during the open shutter. The phone casts a shadow from behind the lens.
+
+**The table and camera.** A dining table with a rounded edge stands in a furnished room. Its
+surface is cloth (felt, solid, speckle, checker, tartan, 55 % together), varnished wood (30 %)
+or laminate (15 %). The varnish mirrors the lamp and wood pores break up the reflection.
+EEVEE adds ambient occlusion within 18 mm of a surface. The camera favours views from above
+within the 2D generator's ranges – tilt 0–60°, field of view 45–55°, 1.8–4.2 card heights away –
+and is held by hand, steady, or sweeping sideways. Focus stays near the pile, so the chairs and
+floor beyond the edge blur with distance. The default framing mixes the edge (55 %) and centre
+(45 %). For an edge view the camera backs off to at least 2.65 card heights and the line of
+sight determines where the table ends. The optional `room` view looks across the pile towards a
+chair. The dimensions and shares are estimates.
+
+**The light.** Half the sequences are lit by ceiling lamps: one to three discs or rectangles 20-60
+cm across, drawn towards the small end, as ceiling lights 1.4-2.0 m or pendants 0.7-1.2 m above the
+pile, the first within 35 cm of the pile, the room around them adding 20-60 % of the
+light on the pile. In 60 % of them - 30 % of all sequences - the first lamp is a small one, 5-15 cm
+across like a bulb or a spot, put where the camera sees its mirror image on the laid card, at most
+1.5 m to the side and on a point the phone does not hide; the phone hides every point tried in about
+0.1 % of them. That lamp's size and the glossy decks' coat are calibrated to the glare of two
+evening sessions (below). The rest is a small lamp with hard shadows (15 %), a large diffuse source
+like a window (15 %), or one of Blender's HDRI panoramas (20 %). Lamps are 2700-6500 K, drawn
+towards warm (median 3650 K), and the camera's white balance removes only 20-70 % of their cast, so
+the original renders ranged from warm to the scans' own blue, with B/R of the paper 0.85 /
+0.99 / 1.10 (10th / 50th / 90th percentile of rendered positives), against 0.92 / 0.96 / 1.03 in
+`data/real/val` and session medians of 0.87-1.11 in the recorded sessions. The scans themselves are
+bluish (B/R 1.10 French, 1.14 German), which a neutral lamp keeps.
+
+**Tone like a phone's.** Phone video rolls highlights off instead of clipping them: the card paper
+of the real validation frames sits at 203 / 229 / 238 (10th / 50th / 90th percentile of the
+brightest pixels of the darkest channel in the label box), no label box has 5 % of its pixels at 250
+or above, and the cores of real lamp glare reach 244-247. Blender renders linear light;
+`render_table.py` applies the exposure, the *Khronos PBR Neutral* curve - which keeps colours up to
+the paper and compresses everything brighter towards white - and a highlight roll-off that bends
+every channel above level 238 smoothly towards 248, so a mirrored lamp becomes a soft wash rather
+than a clipped spot. `scene.py` holds both curves; the Khronos curve is within about one level (at
+most 1.4 in 255) of Blender's own view transform. The exposure of each sequence is set like a
+phone's automatic exposure. A neutral grey with the luminance of the measured paper at the pile
+targets a level drawn from the real distribution, 133 at its lowest and 244 at its highest.
+The brightest paper channel is limited to 246, the real paper's 99th percentile. This reduces
+the influence of the weak red channel in the scans on the brightness of the whole table.
+AgX and Filmic were measured and not taken: at the real paper level AgX turns the yellow of the
+bells into beige, and both squeeze the card white's B/R into 0.94-1.03, so they could not show the
+warm evening casts under which the shipped model reads German cards as bells.
+
+**The label** is decided from geometry, with the 2D generator's thresholds. The top card is the one
+resting on the pile; a laid card becomes it once it has settled. Its corners are projected; how much
+of its face is visible is measured by casting rays from the camera to points on it, at the start,
+middle and end of the open shutter, because a hand smearing across the card hides it too; its smear
+is how far the corners move while the shutter is open. A frame is a positive when the card lies 3 px
+clear of the border, at least 95 % visible and smeared by at most 0.09 card heights; a negative when
+it is at most 85 % in frame, at most 70 % visible, smeared by 0.25 or more, or when there is no card
+on the table yet; the rest is ambiguous and is neither rendered nor written into a dataset.
+
+A frame that would be a positive is then checked for glare, by the owner's rule: a card whose value
+glare makes unreadable is a negative, and the band in between is left out. Two extra renders at half
+size show the top card printed as plain paper and as ink (a tenth of the paper's brightness), both
+with the deck's gloss; their difference is the print, and what both share is the light the face
+mirrors. At the 12 × 18 points the visibility is measured on, that gives how much of the print's
+contrast is left in the darkest channel after the tone curve and the roll-off. A point with less
+than 0.15 of it is washed out, with less than 0.35 faint. The 0.15 is measured on the glare that
+made the shipped model read a Schellen 9 as a 6 (session `20261009-203218`, frames 76-85, the card's
+face warped onto its scan): in windows 0.2 card widths wide the print keeps 0.03-0.08 of its
+contrast at the least, a disc 0.31 card widths across around the glare 0.13-0.17, and a disc 0.49
+across 0.30-0.35 - 0.15 lies at the edge of that glare's core. All four corners washed out (the
+outer quarter of the width and sixth of the height) is a negative. On a card whose value is counted
+in pips - French 6-10, German 6-9 - washed-out points over 4 % of the face outside the corners make
+a negative, an assumption meant as about the area of one pip; any washed-out or faint point makes
+the frame ambiguous, which leaves out cards under a light glare - more misses - so that a 9 with a
+faint pip is never taught as a readable 9. On the other cards, the pictures, aces and the German 10,
+35 % washed out is a negative and 10 % washed out or 35 % faint ambiguous. The faint limit and the
+shares are assumptions. The check does not ask where on the face the pips are, so a wash over the
+white between them counts too, and it measures a grey ink, which red and yellow pips may keep better
+- a readable card is sometimes left out rather than one counted wrong. The labels are written in the
+format above, so a dataset of 3D frames trains with `train.py` unchanged.
+
+The glare, dataset and speed measurements below refer to the renderer before the changes
+to the hand, motion, camera, room, materials and exposure. The [renderer
+notes](../../src/tools/render3d/README.md#speed) include a timing with the furnished room.
+
+**Rendered glare against real glare.** Measured the same way on both - the card's face warped onto
+its scan, the darkest channel's spread in windows 0.2 card widths wide against the scan's - the
+glare in 8 frames of the sessions `20261009-203218` and `20261009-204652` washes out 4 / 13 / 21 %
+of the printed face (10th / 50th / 90th percentile) and is a bright spot 0.60 / 0.70 / 0.79 card
+widths across; the glare negatives of a 600-image dataset wash out 0 / 4 / 19 % and are 0.36 / 0.74
+/ 1.05 across, and none of their label boxes has 5 % of its darkest channel at 250 or above, as in
+the real frames. Larger lamps or a full coat make the rendered glare broader and brighter than any
+real glare measured; the aimed lamp's size and the coat are fitted to these frames. What still
+differs: the real sample is two sessions on one phone; renders sometimes lay a broad veil of a large
+lamp over the whole card, which the window measure cannot see and the real sample does not contain;
+and the check's own washed share (11 / 39 / 81 %) is larger than the image measure's, because it
+counts the blank paper between the pips and is meant to err towards a negative.
+
+**A dataset** of 600 images comes from about 460 sequences: 62 % of its images are positives, 10 %
+negatives because glare washes the card out, and the rest negatives by geometry; 16 % of the chosen
+frames were ambiguous and left out.
+
+**Reproducibility** is weaker than the 2D generator's, on purpose: the same seed gives the same
+scene - cards, poses, light, finish, camera path - but not the same pixels on every machine, since
+Blender renders differently on another GPU or on a CPU. The exposure and the glare check are
+measured on renders, so near a limit a frame can also be labelled differently by EEVEE and Cycles,
+and which frames of a dataset are left out can shift with it. On 20 test scenes EEVEE and Cycles
+give the same glare verdict in 19 and meter the exposure 0.02 stops apart in the median.
+`test_scene.py` holds the scene to its promises in CI.
+
+**Speed.** On an M4 Max, EEVEE renders about 8 frames/s and Cycles about 1 frame/s. A dataset - with
+Blender's start-up, the metering, the labels, the glare check and one or two frames per scene -
+comes out at about 2.5 images/s, 460 distinct scenes in 600 images in four minutes; the 2D generator
+makes about 120 images/s. By Blender's benchmark database an A100 renders Cycles at about three
+quarters of the M4 Max's rate; EEVEE on an A100 has not been measured.
+
+**What it does to false counts.** Three detectors (YOLO11n, 20 epochs, 640 px, validated on
+`data/real/val`) were trained on 3000 images each - 2D only, 3D only (EEVEE), and half of each - and
+asked about every real frame the way the apps ask (`src/training/evaluate_real.py`: the best card of
+the deck in play at the threshold 0.6, single frames, no stability rule). Their 3D frames came from
+the renderer as it was before the light, finish, tone and glare described above: ten frames from
+each of about 333 sequences, 74 % of them positives, the *Standard* view transform, which clipped a
+third of the card boxes, and glare only where a lamp happened to line up; the same seeds give other
+scenes today. A false count is a card named that is neither on the pile yet nor the next one to be
+laid; the brackets are the 95 % interval from resampling the 15 recordings:
+
+| Trained on | mAP50 | correct | missed | false counts | on a frame with a card | on an empty frame |
+|---|---|---|---|---|---|---|
+| 3000 2D | 0.54 | 27.5 % [19-35] | 62.0 % [54-71] | 4.5 % [3.4-5.7] | 21 | 16 |
+| 3000 3D | 0.59 | 37.8 % [34-42] | 38.0 % [34-43] | 7.6 % [5.2-11.3] | 58 | 4 |
+| 1500 2D + 1500 3D | 0.65 | 43.9 % [38-49] | 44.4 % [39-50] | 3.9 % [2.8-5.7] | 28 | 4 |
+| shipped, 200 000 2D | - | 87.3 % [79-93] | 9.4 % [4-17] | 2.3 % [1.0-3.8] | 3 | 16 |
+
+Out of 513 frames with a card and 300 without. Against the 2D model, on the same recordings, the mix
+recognises 16 points more cards [8.5 to 26] and puts a card on an empty frame 4 points less often [1
+to 6.4] - the hand and the card in flight doing what they are there for - but names more wrong cards
+where a card lies, so its false counts do not differ from the 2D model's by more than chance (−0.6
+points [−1.9 to +1.3]). 3D alone has clearly more false counts than 2D (+3.1 points [0.3 to 6.9]): a
+few hundred sequences show far fewer different piles than 3000 independent 2D scenes.
+
+The shipped model's false counts are nearly all a card in flight, read with the right suit and a
+wrong value - 9 of its 19 as a 7 - or the German Banner read twice as the King; 113 frames named
+another card than the label but one already on the pile or the one about to be laid. On synthetic
+images of a seed it was not trained on (10 000, seed 2) it is right on 99.9 % of the cards and no
+card is harder than another, so what is left to learn is the difference between the generated images
+and a real table, not a card.
+
+**On the recorded sessions** the picture is clearer. The same four models on the
+[session test set](#the-session-test-set), each session at the settings it was recorded with:
+
+| Model | correct | early | premature | false | missed |
+|---|---|---|---|---|---|
+| shipped, 200 000 2D | 172 | 1 | 9 | 6 | 21 |
+| 3000 2D | 58 | 1 | 10 | 7 | 134 |
+| 3000 3D | 103 | 3 | 19 | 21 | 78 |
+| 1500 2D + 1500 3D | 116 | 0 | 18 | 7 | 69 |
+
+All three 3000-image models are far worse than the shipped model: the mix, the best of them, counts
+56 cards fewer and twice as many before they are laid, with about as many false counts (7 against
+6); 3D alone more than triples the false counts.
+
+**Where that leaves 3D:** the 3000-image comparison says nothing about what 3D frames would do for
+the shipped model. It is not at that model's scale - 3000 images for 20 epochs, about a 67th of the
+shipped run's image passes, with every model still improving at the last epoch - each mix was
+trained once, its 3D half came from about 333 scenes of the earlier renderer, and its validation set
+has no lamp glare. On the validation frames the mix looked no worse than 2D alone; on the sessions
+it counts twice as many cards as 2D alone with as many false counts but more premature ones, and
+both are far from the shipped model.
+
+A fine-tuning from the shipped weights with frames of today's renderer answers more. On the sessions, at
+five agreeing frames, 60 000 2D images alone bring the wrong counts from 10 to 0 but miss 22 cards; with
+10 000 3D frames beside them it is 0 wrong and 8 missed. One run each, so the size of the gain is
+uncertain. The runs that followed all train on both. They are compared in
+[src/training/README.md](../../src/training/README.md#fine-tuning-for-fewer-wrong-counts). 3D renders at a
+small fraction of the 2D generator's rate, which is why it is rendered once and stored.
 
 ## Consistency checks
 

@@ -37,7 +37,7 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
   `stabilityRule` (`run`/`majority`), `cameraLens` (`wide`/`ultraWide`), `deck` (`french`/`german`),
   `hapticStrength`, `soundVolume`, `developerTools`. A stored value that is unusable falls back to its
   default; a missing feedback value must not read as 0, because 0 means off.
-- **Identical constants.** Live threshold 0.6 on the best class's score; stability 3 frames in 1-10;
+- **Identical constants.** Live threshold 0.6 on the best class's score; stability 5 frames in 1-10;
   feedback 0.5; statistics published 5 times a second; JPEG quality 95; file timestamps
   `yyyyMMdd-HHmmss-SSS`; the B locator floor 0.25. Every value on the way from the camera to a counted
   card, and where the two apps cannot be identical - model precision, capture size, torch strength,

@@ -92,6 +92,11 @@ same: 16 here, 64 in `src/scripts/run_training.sh` and the `train` workflow.
 | `--workers` | Ultralytics' | dataloader processes; Ultralytics uses 0 on MPS, which makes decoding the bottleneck - try 8 there |
 | `--close-mosaic` | Ultralytics' (10) | epochs at the end that run without mosaic augmentation |
 | `--warmup-epochs` | Ultralytics' (3) | epochs spent ramping the learning rate up |
+| `--fine-tune-rate` | | with `--model`: start at this low learning rate and train on instead of afresh |
+| `--extra-data`, `--extra-repeat` | none, `1` | `c` and `b1`: a second training dataset, and how often an epoch sees it |
+| `--whole-cards` | off | `c`: a card that mosaic or scaling cuts off loses its label |
+| `--camera-effects` | off | `c`: blur, noise, exposure, compression and a lamp's reflection on the training images |
+| `--save-period` | off | keep the weights of every n-th epoch |
 | `--train-data` | `output/dataset` | |
 | `--val-data` | `data/real/val` | |
 | `--name` | the variant | the name of the output folder |
@@ -105,6 +110,58 @@ for the whole training, and three warm-up epochs are 30 % of it - pass about 2-3
 Results land in `output/training/<name>/` (git-ignored): `<variant>` by default, `<run id>-<variant>`
 when `src/scripts/run_training.sh` calls it, which then copies the folder to `artifacts/<variant>/`.
 The datasets are staged for Ultralytics under `output/training/_stage/<variant>/`.
+
+## Fine-tuning for fewer wrong counts
+
+A wrong count costs more than a missed card, so what counts is a model that rather says nothing than
+something wrong. The recipe that gets there trains on from a finished model for a few epochs instead of
+starting afresh:
+
+| Part | What it is for |
+|---|---|
+| Train on from the shipped model, four epochs, SGD from 0.002 down to a tenth, batch 32 | The model already knows the cards; it only has to unlearn guessing. |
+| `--whole-cards` | The generator labels only cards that lie completely in the picture, but mosaic and scaling cut them afterwards and Ultralytics keeps the label. In a sample of 800 images 61 % of the labels lay on a card cut by more than 5 %, so the model learned to name a rank from half a card. |
+| `--camera-effects` | Motion blur, defocus, a low-resolution readout, exposure, noise and compression, each on a quarter of the images. A lamp's reflection falls on 15 % of the cards; where it washes out a patch as large as a pip, the card loses its label. |
+| Warm light, glare and wooden tables in the generated images | What the recorded sessions show; see [data-pipeline.md](../../context/architecture/data-pipeline.md#light-colour). |
+| `--extra-data` with 3D sequences, as many images as generated ones | Hands, cards held open beside the pile and cards in flight, which the 2D generator does not draw. |
+| `--close-mosaic 1` | The last epoch sees whole pictures. |
+
+The exact command and the 3D dataset are in
+[pipeline.md, "The fine-tuning recipe"](pipeline.md#the-fine-tuning-recipe).
+
+Counted on the recorded sessions with `evaluate_sessions.py --rule run --frames 5`, the apps' default
+rule, out of 203 laid cards. *Wrong* is false and premature together:
+
+| Run | Trained on | Correct | Wrong | Missed |
+|---|---|---|---|---|
+| `20260917-0000-75d6401`, shipped | 200 000 2D images, 20 epochs | 166 | 10 | 30 |
+| `20261222-2348-5c82469` | the same afresh, with today's generator and whole cards | 201 | 1 | 2 |
+| `20261222-2350-5c82469` | the same, with camera effects as well | 198 | 2 | 4 |
+| `20261223-0235-36ef0d5` | on from the shipped model, 60 000 2D | 181 | 0 | 22 |
+| `20261223-0230-36ef0d5` | the same and 10 000 3D | 195 | 0 | 8 |
+| `20261223-0329-914822c` | on from the shipped model, 10 000 2D and 10 000 3D | 195 | 1 | 7 |
+| `20261223-0335-914822c` | the same with another seed | 198 | 0 | 5 |
+| **`20261223-0413-914822c`** | on from the shipped model, 20 000 2D and 20 000 3D | 196 | 0 | 7 |
+| `20261223-0417-914822c` | the same with another seed | 195 | 0 | 8 |
+
+The runs of `914822c` also have the lamp's reflection among the camera effects; the earlier ones do not.
+
+- **As recorded, the sessions hardly separate these models; harder pictures do.** They were counted again
+  with darkness, blur, warm light, noise and smaller cards laid over them, 1218 laid cards with the
+  originals. There `20261223-0413-914822c` counts none wrong and misses 42, the shipped model 61 and 532.
+  That script is not part of the repository.
+- **On the real validation frames it holds as well.** `evaluate_real.py` finds 7 false counts instead of the
+  shipped model's 19 in 813 frames (−1.5 points [−2.5 to −0.4]) and 491 instead of 448 of 513 cards. The two
+  full trainings have 21 and 14 false counts there, no fewer than the shipped model beyond chance. These
+  frames also pick each run's best epoch.
+- **3D sequences keep the model from going shy.** Without them it stops counting wrong as well, but misses
+  22 cards instead of 8.
+- **A full training from the start is not enough.** It misses fewest cards on the sessions, but still counts
+  one or two wrong.
+- **What this does not show.** The recipe was chosen on these ten sessions of one iPhone, so they cannot
+  confirm it. That takes new recordings, under a warm lamp, with both decks and on a second phone.
+
+`src/tools/test_augmentation.py` checks which cards keep their label.
 
 ## Figures for the documentation
 
@@ -161,6 +218,41 @@ The shipped model, run `20260917-0000-75d6401`, counts 172 correctly, 1 early, 9
 6 falsely and misses 21 of the 203 laid cards; with `--device mps` its detections match those the
 analysis of the sessions was made with on every frame. These sessions are what the generator's light
 colour and glare were measured on, so a gain on them has to be confirmed on new recordings.
+
+## Counting on the real frames
+
+Ultralytics' validation ranks boxes and classes (mAP). What a counting app does on a frame is harsher:
+the best detection of the deck in play above the threshold of 0.6 names the right card, the wrong one, or
+nothing. `evaluate_real.py` asks every frame of `data/real/val` exactly that and counts the answers:
+
+```bash
+src/training/.venv/bin/python src/training/evaluate_real.py output/training/c/weights/best.pt output/training/other/weights/best.pt
+```
+
+| Column | |
+|---|---|
+| `correct` | the card on the frame, out of the frames with a card |
+| `missed` | nothing above the threshold, on a frame with a card; the next frame can still count it |
+| `false counts` | a card named that is not on the pile and is not the next one to be laid, out of all frames |
+| `on a card`, `on empty` | the false counts on frames with a card and on frames without one, out of each |
+| `harmless` | frames that named another card than the label, but one already on the pile or the one about to be laid |
+
+A video shows one pile laid in order, so for every frame it is known which cards already lie on the pile -
+those labelled on it or before it - and which comes next. Naming one of them puts nothing wrong on the
+slate: the pile counts a card once, and the card in the hand is on it a moment later. Every other card is
+a false count. A photo is a pile of its own, so there any other card is one. The videos lay a whole deck,
+so late in a video most cards are already on the pile; on a smaller pile - one team's tricks - more of
+the harmless frames would be false counts.
+
+The frames come from 15 recordings, and the frames of one video are not independent. Every rate is
+therefore given with a 95 % interval from 2000 resamplings of the recordings (seed 0), and with several
+models the difference of each to the first is resampled on the same recordings; a difference whose
+interval spans zero is marked *could be chance*.
+
+Single frames: the stability rule, which needs several frames to agree, is not applied, so these are the
+raw errors it has to catch. A `.tflite` - the model the Android app ships - is read through LiteRT and the
+app's own decoding instead of Ultralytics; that needs `ai-edge-litert`, which the export environment for
+Android has. `--json` writes every number, the intervals, and the outcome of every frame.
 
 ## Exporting for the apps
 
@@ -252,6 +344,7 @@ first.
 | File | Purpose |
 |---|---|
 | `train.py` | trains one variant |
+| `augmentation.py` | the detector's own augmentation: whole cards, camera effects and a lamp's reflection |
 | `export.py` | Core ML and LiteRT export, with one table of formats |
 | `fetch_run.py` | lists training runs in Azure, fetches one, and exports it with its provenance |
 | `notify.py` | the pipeline's Telegram messages |
