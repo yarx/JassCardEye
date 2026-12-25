@@ -329,7 +329,7 @@ from 0.
 
 A card laid onto a pile, rendered in 3D by Blender, and the label every frame of it would get in a
 dataset. The renderer, its parameters and its rules are in
-[src/tools/render3d/README.md](../render3d/README.md); what the experiment is for is in
+[src/tools/render3d/README.md](../render3d/README.md); what the 3D frames are for is in
 [data-pipeline.md, "3D counting sequences"](../../../context/architecture/data-pipeline.md#3d-counting-sequences).
 
 - **On the left** the scene: **Deck**, **Cards already on the pile**, **Table**, **Light**, whether **a

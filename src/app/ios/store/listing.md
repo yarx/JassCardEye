@@ -9,13 +9,14 @@ lesen.
 
 | Feld | Inhalt |
 |---|---|
-| Version | 1.0.0 |
-| Build | 1107, Modell der Variante c aus dem Trainingslauf `<run-id>` (steht in `models.json` des Builds) |
-| Eingereicht | zusammen mit dem In-App-Kauf in einer Übermittlung |
-| Freigabe | manuell - veröffentlicht wird von Hand |
+| Im Store | 1.0.1 (Build 1201) |
+| Nächste Version | 1.0.2 (Build 1204), in vier Sprachen, am 25.12.2026 zur Prüfung eingereicht; Veröffentlichung von Hand |
+| Modell | Variante c aus dem Trainingslauf `20261223-0413-914822c` (steht in `models.json` des Builds) |
+| In-App-Kauf | genehmigt; seine drei neuen Sprachen sind mit 1.0.2 eingereicht |
+| Freigabe | manuell - veröffentlicht wird von Hand; bei jeder neuen Version nachsehen, denn 1.0.1 stand auf automatisch |
 | Exportkonformität | wird nicht pro Build gefragt: `ITSAppUsesNonExemptEncryption` ist `NO` (`project.yml`) |
 
-## Produktseite (Version 1.0.0)
+## Produktseite (Version 1.0.2)
 
 | Feld | Inhalt |
 |---|---|
@@ -26,7 +27,7 @@ lesen.
 | Support-URL | https://jasscardeye.yarx.ch/support |
 | Marketing-URL | https://jasscardeye.yarx.ch |
 | Copyright | 2026 YARX GmbH |
-| Screenshots iPhone | 6,5"-Feld: `store/screenshots/6.5/*.png` (1284 × 2778) - Start, Neue Zählung, Zählen, Einstellungen; siehe «Screenshots» |
+| Screenshots iPhone | «Dynamic Island, grosses Display»: `store/screenshots/6.9/*.png` (1320 × 2868); «Face ID, grosses Display»: `store/screenshots/6.5/*.png` (1284 × 2778). Reihenfolge: Start, Zählen, Neue Zählung, Einstellungen; siehe «Screenshots» |
 
 Die Schlüsselwörter belegen 99 der 100 Zeichen.
 
@@ -41,13 +42,20 @@ Die Schlüsselwörter belegen 99 der 100 Zeichen.
 > • Falsch erkannte Karte antippen und entfernen
 > • Erkennung direkt auf dem iPhone, ohne Internet
 
+**Neues in dieser Version (1.0.2):**
+
+> • Karten werden zuverlässiger erkannt und seltener falsch gezählt
+> • Der Bildschirm bleibt beim Zählen an
+> • Neu auch auf Französisch, Italienisch und Englisch
+
 ## Weitere Sprachen
 
 Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`), und App Store Connect listet
-die Sprachen aus dem Build. Die Produktseite ist heute nur auf Deutsch eingetragen; für jede weitere
-Sprache kommt unter *App-Informationen → Lokalisierung* eine Lokalisierung dazu, mit den Texten unten.
-Name, URLs und Copyright bleiben gleich. Die Jassbegriffe folgen `l10n/<Sprache>.json`; welche davon ein
-jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
+die Sprachen aus dem Build. Die Übersetzungen sind ab Version 1.0.2 (Build 1204) dabei, und dieselbe
+Version bringt die Produktseite in allen vier Sprachen. Eine Sprache kommt auf der Versionsseite über das
+Sprachmenü bei «Produktseiteninformationen» dazu, der Untertitel unter *App-Informationen*.
+Name, URLs und Copyright bleiben gleich. Die Jassbegriffe folgen `l10n/<Sprache>.json`; ihr Stand steht
+in `l10n/README.md`.
 
 ### Französisch
 
@@ -59,7 +67,7 @@ jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
 | Schlüsselwörter (max. 100) | Jass,chibre,cartes,points,compter,atout,Obenabe,Undenufe,Slalom,Guschti,Suisse,jeu de cartes |
 | In-App-Kauf: Anzeigename / Beschreibung | Compter les points / Rend lisibles les points comptés. |
 | TestFlight: Beta-App-Beschreibung | JassCardEye compte les points après le Jass. Pose les cartes l’une après l’autre devant la caméra, l’app reconnaît la carte du dessus et fait le total au fur et à mesure. |
-| Screenshots | `store/screenshots/6.5/fr/*.png` (1284 × 2778), siehe «Screenshots» → «Je Sprache» |
+| Screenshots | `store/screenshots/6.9/fr/*.png` und `store/screenshots/6.5/fr/*.png`, siehe «Screenshots» → «Je Sprache» |
 
 **Beschreibung:**
 
@@ -71,6 +79,12 @@ jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
 > • Toucher une carte mal reconnue pour la retirer
 > • Reconnaissance directement sur l’iPhone, sans Internet
 
+**Neues in dieser Version (1.0.2):**
+
+> • Les cartes sont mieux reconnues et moins souvent mal comptées
+> • L’écran reste allumé pendant le comptage
+> • L’app est maintenant aussi disponible en français, italien et anglais
+
 ### Italienisch
 
 | Feld | Inhalt |
@@ -81,7 +95,7 @@ jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
 | Schlüsselwörter (max. 100) | Jass,carte,punti,contare,briscola,Obenabe,Undenufe,Slalom,Guschti,Svizzera,Ticino,gioco di carte |
 | In-App-Kauf: Anzeigename / Beschreibung | Contare i punti / Rende leggibili i punti contati. |
 | TestFlight: Beta-App-Beschreibung | JassCardEye conta i punti dopo il Jass. Posa le carte una dopo l’altra davanti alla fotocamera, l’app riconosce la carta in cima e fa il totale man mano. |
-| Screenshots | `store/screenshots/6.5/it/*.png` (1284 × 2778), siehe «Screenshots» → «Je Sprache» |
+| Screenshots | `store/screenshots/6.9/it/*.png` und `store/screenshots/6.5/it/*.png`, siehe «Screenshots» → «Je Sprache» |
 
 **Beschreibung:**
 
@@ -93,6 +107,12 @@ jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
 > • Toccare una carta riconosciuta male per toglierla
 > • Riconoscimento direttamente sull’iPhone, senza Internet
 
+**Neues in dieser Version (1.0.2):**
+
+> • Le carte vengono riconosciute meglio e contate male più di rado
+> • Lo schermo resta acceso durante il conteggio
+> • L’app è ora disponibile anche in francese, italiano e inglese
+
 ### Englisch
 
 | Feld | Inhalt |
@@ -103,7 +123,7 @@ jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
 | Schlüsselwörter (max. 100) | Jass,Schieber,cards,points,count,score,trump,Obenabe,Undenufe,Slalom,Guschti,Swiss,card game |
 | In-App-Kauf: Anzeigename / Beschreibung | Count points / Makes the counted points readable. |
 | TestFlight: Beta-App-Beschreibung | JassCardEye counts the points after a game of Jass. Lay the cards down one by one in front of the camera, the app recognises the top card and keeps adding up. |
-| Screenshots | `store/screenshots/6.5/en/*.png` (1284 × 2778), siehe «Screenshots» → «Je Sprache» |
+| Screenshots | `store/screenshots/6.9/en/*.png` und `store/screenshots/6.5/en/*.png`, siehe «Screenshots» → «Je Sprache» |
 
 **Beschreibung:**
 
@@ -114,6 +134,12 @@ jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
 > • Last trick and factor ×1 to ×8
 > • Tap a wrongly recognised card to remove it
 > • Recognition right on the iPhone, without internet
+
+**Neues in dieser Version (1.0.2):**
+
+> • Cards are recognised more reliably and miscounted less often
+> • The screen stays on while counting
+> • Now also in French, Italian and English
 
 ## App-Informationen
 
@@ -151,14 +177,18 @@ eigenen Netzwerkcode, nur StoreKit fragt beim App Store nach, und die Zahlung wi
 | Preis | CHF 5, Basis Schweiz |
 | Verfügbarkeit | 175 Länder und Regionen |
 | Familienfreigabe | an |
-| Lokalisierung | Deutsch; Französisch, Italienisch und Englisch siehe «Weitere Sprachen» |
-| Prüfung | Screenshot für die Prüfung hochgeladen; mit Version 1.0.0 eingereicht |
+| Lokalisierung | Deutsch («Schaltet die gezählten Punkte für immer frei.»); Französisch, Italienisch und Englisch siehe «Weitere Sprachen» |
+| Prüfung | Deutsch mit Version 1.0.0 eingereicht und genehmigt; die drei weiteren Sprachen am 25.12.2026 in derselben Übermittlung wie Version 1.0.2 eingereicht |
 
 ## App-Prüfung
 
 **Kontakt:** Raphael Bolliger, support@yarx.ch
 
-**Anmerkungen für die App-Prüfung:**
+**Anmerkungen für die App-Prüfung.** Zuoberst steht ein Satz zur Version; für 1.0.2:
+
+> Version 1.0.2 improves the card recognition, keeps the screen on while counting and adds French, Italian and English. No other new functionality.
+
+Darunter bei jeder Version derselbe Text:
 
 > Keine Anmeldung nötig. Ohne Jasskarten lässt sich die App trotzdem ausprobieren: «Zählen starten»,
 > eine Spielart wählen und im Zählbildschirm über «Karte fehlt?» Karten von Hand hinzufügen.
@@ -188,14 +218,16 @@ eigenen Netzwerkcode, nur StoreKit fragt beim App Store nach, und die Zahlung wi
 
 `store/screenshots/6.9/*.png` (1320 × 2868) kommen aus dem Simulator «iPhone 17 Pro Max»;
 `store/screenshots/6.5/*.png` (1284 × 2778, ohne Alphakanal) sind daraus skaliert und zugeschnitten,
-für das 6,5"-Feld. Vier Bilder: Start mit einer letzten Zählung, Neue Zählung, Zählen mit erkannter
-Karte, Einstellungen.
+für das Feld «Face ID, grosses Display». Vier Bilder: Start mit einer letzten Zählung, Neue Zählung,
+Zählen mit erkannter Karte, Einstellungen.
 
-**Stand der eingecheckten Bilder.** Sie zeigen einen Build ohne Demo und Kauf und mit allen vier
-Modellen im Bundle. Darum zeigen Start und Zählen lesbare Punkte ohne «Punkte freischalten», und die
-Einstellungen zeigen den Abschnitt «Erkennungsmodell», den die ausgelieferte App mit nur einem Modell
-nicht hat, aber keinen Abschnitt «Kauf». Eine neue Aufnahme nach der folgenden Anleitung gleicht sie
-der ausgelieferten App an.
+**Stand der Bilder.** Alle vier Sprachen aufgenommen am 25.12.2026 auf «iPhone 17 Pro Max» (iOS 26.5) mit dem
+Modell von Version 1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus
+`src/tools/make_test_video.py`. Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte,
+«Punkte freischalten» ohne Preis, kein Abschnitt «Erkennungsmodell», 5 Bilder als Standard und den
+Abschnitt «Kauf». Ohne Preis, weil ein Bild je Sprache in mehreren Ländern erscheint und der Simulator
+den Preis aus der Sandbox mit amerikanischem Storefront lädt ($5.99); aufgenommen wurde darum mit einer
+abweichenden Bundle-ID, zu der die Sandbox kein Produkt kennt.
 
 ### Neu aufnehmen
 
@@ -225,7 +257,7 @@ der ausgelieferten App an.
      `03-zaehlen.png`
    - «Fertig», der Startbildschirm zeigt die letzte Zählung: `01-start.png`. Sie lebt nur, solange die
      App läuft - zwischen Zählen und diesem Bild die App nicht neu starten.
-   - Zahnrad: `04-einstellungen.png`
+   - Zahnrad, das Blatt am Griff ganz nach oben ziehen: `04-einstellungen.png`
 6. Statusleiste zurücksetzen und den 6,5"-Satz ableiten (braucht Pillow): auf 1284 Pixel Breite
    skalieren, oben und unten je 6 Pixel wegschneiden, ohne Alphakanal speichern.
 
@@ -242,8 +274,11 @@ der ausgelieferten App an.
    EOF
    ```
 
-In App Store Connect werden die Dateien von Hand ins 6,5"-Feld gezogen; ein Upload per Skript geht
-dort nicht.
+In App Store Connect gehören sie unter *Alle Grössen in «Medienverwaltung» anzeigen* in zwei Felder: der
+Satz `6.9` zu «iPhone mit Dynamic Island (grosses Display)», der Satz `6.5` zu «iPhone mit Face ID (grosses
+Display)». Neue Bilder kommen hinten dazu, die alten sind einzeln zu entfernen. Das Pflichtfeld «iPhone
+mit Dynamic Island (mittleres Display)» bleibt leer und übernimmt die vorhandenen Bilder; das Feld für
+das iPhone Duo ist optional.
 
 ### Je Sprache
 
@@ -257,12 +292,3 @@ SIMCTL_CHILD_JASSCARDEYE_SCREENSHOTS=1 SIMCTL_CHILD_JASSCARDEYE_VIDEO=/Pfad/zum/
 
 Die Knöpfe heissen dann so, wie `l10n/<Sprache>.json` sie nennt («Commencer à compter», «Inizia a
 contare», «Start counting»).
-
-**Stand der Sätze fr, it, en.** Aufgenommen auf «iPhone 17 Pro Max» (iOS 26.5) mit dem Modell von
-Version 1.0.1 (Lauf `20260917-0000-75d6401`) und dem Testvideo aus `src/tools/make_test_video.py`, das
-zwölf französische Karten aus `data/cards` auf einen Stapel legt. Sie zeigen die Demo wie die
-ausgelieferte App: verwischte Punkte, «Punkte freischalten» ohne Preis, keine Entwicklerwerkzeuge, kein
-Abschnitt «Erkennungsmodell». Ohne Preis, weil ein Screenshot je Sprache in mehreren Ländern erscheint
-und der Simulator den Preis aus der Sandbox mit amerikanischem Storefront lädt ($5.99); aufgenommen
-wurde darum mit einer abweichenden Bundle-ID, zu der die Sandbox kein Produkt kennt. Die deutschen
-Bilder sind die älteren, oben beschriebenen.

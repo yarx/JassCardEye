@@ -13,8 +13,15 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Play App-Signatur | aktiv; der Fingerabdruck des Upload-Schlüssels steht in `src/scripts/lib/release.sh` |
 | Interner Test | Testerliste «Intern»; ein Lauf des `Release`-Workflows mit den Standardwerten lädt dorthin |
 | Lizenztester | Einstellung des Entwicklerkontos, gilt für alle Apps des Kontos |
-| Produktion | 1.0.0 (1107) aus dem internen Test hochgestuft, 177 Länder, Versionshinweis de-DE; zur Prüfung eingereicht |
+| Produktion | 1.0.1 (1201) ist live, in 178 Ländern und Regionen |
+| Nächste Version | 1.0.2 (1204) aus dem internen Test hochgestuft, 100 %, am 25.12.2026 zusammen mit dem Store-Eintrag in vier Sprachen zur Prüfung eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
 | Verwaltete Veröffentlichung | an: eine freigegebene Version geht erst mit «Veröffentlichen» live |
+
+**Versionshinweis 1.0.2 (de-DE)**, die übrigen Sprachen unter «Weitere Sprachen»:
+
+> • Karten werden zuverlässiger erkannt und seltener falsch gezählt
+> • Der Bildschirm bleibt beim Zählen an
+> • Neu auch auf Französisch, Italienisch und Englisch
 
 ## Store-Eintrag
 
@@ -25,22 +32,20 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Kurzbeschreibung (max. 80) | Zählt die Karten nach dem Jass mit der Kamera, Karte für Karte. |
 | App-Symbol | `store/icon-512.png` (512 × 512, aus `src/tools/make_android_icon.py`) |
 | Vorstellungsgrafik | `store/feature-graphic.png` (1024 × 500, aus demselben Skript) |
-| Screenshots Telefon | `store/screenshots/*.png` (1080 × 2160, 1:2) aus dem Emulator: Start, Neue Zählung, Zählen, Einstellungen. Ablauf: «Store screenshots» in `src/app/android/README.md` |
+| Screenshots Telefon | `store/screenshots/*.png` (1080 × 2160, 1:2) aus dem Emulator, in der Reihenfolge Start, Zählen, Neue Zählung, Einstellungen. Ablauf: «Store screenshots» in `src/app/android/README.md` |
 | Kategorie | App, *Unterhaltung* |
 | Kontakt E-Mail | support@yarx.ch |
 | Website | https://jasscardeye.yarx.ch |
 | Datenschutzerklärung | https://jasscardeye.yarx.ch/datenschutz |
 
-**Zu den Screenshots.** Die eingecheckten Bilder zeigen die App ohne Demo: Die Punkte sind lesbar,
-ohne Unschärfe und ohne «Punkte freischalten». Ausserdem sind alle vier Modelle in der App, darum
-zeigen die Einstellungen den Abschnitt *Erkennungsmodell*, den die veröffentlichte App mit nur einem
-Modell nicht hat. Der Zählbildschirm zeigt die Bildrate des Emulators (2 FPS). Sie neu aufzunehmen ist
-offen.
+**Zu den Screenshots.** Die Bilder aller vier Sprachen sind am 25.12.2026 aufgenommen, mit dem Modell
+von Version 1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus `src/tools/make_test_video.py`.
+Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte, «Punkte freischalten», kein
+*Erkennungsmodell*, 5 Bilder als Standard. Der Zählbildschirm zeigt die Bildrate des Emulators (1 bis 2
+FPS).
 
-Die Sätze `fr/`, `it/` und `en/` sind neuer: aufgenommen mit dem Modell von Version 1.0.1 (Lauf
-`20260917-0000-75d6401`) und dem Testvideo aus `src/tools/make_test_video.py`, mit der Demo wie in der
-veröffentlichten App - verwischte Punkte, «Punkte freischalten», kein *Erkennungsmodell*. Der
-Zählbildschirm zeigt auch hier die Bildrate des Emulators (1 FPS).
+**Erklärung zu KI-Assets.** Die Console verlangt sie im zweiten Schritt des Store-Eintrags (*Weiter*).
+Angegeben ist «Assets nicht kennzeichnen».
 
 **Beschreibung (max. 4000):**
 
@@ -55,11 +60,11 @@ Zählbildschirm zeigt auch hier die Bildrate des Emulators (1 FPS).
 
 ## Weitere Sprachen
 
-Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`). Der Store-Eintrag ist heute nur
-auf Deutsch eingetragen; jede weitere Sprache kommt unter *Store-Präsenz → Store-Einträge → Übersetzungen
-verwalten* dazu, mit den Texten unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die
-Jassbegriffe folgen `l10n/<Sprache>.json`; welche davon ein jassender Mensch schon geprüft hat, steht in
-`l10n/README.md`.
+Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`), die Übersetzungen sind ab
+Version 1.0.2 (1204) dabei. Der Store-Eintrag kommt mit derselben Version in allen vier Sprachen; eine
+Sprache kommt unter *Store-Präsenz → Store-Einträge → Übersetzungen verwalten* dazu, mit den Texten
+unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die Jassbegriffe folgen
+`l10n/<Sprache>.json`; ihr Stand steht in `l10n/README.md`.
 
 ### Französisch
 
@@ -80,6 +85,12 @@ Jassbegriffe folgen `l10n/<Sprache>.json`; welche davon ein jassender Mensch sch
 > • Toucher une carte mal reconnue pour la retirer
 > • Reconnaissance directement sur le téléphone, sans Internet
 
+**Versionshinweis 1.0.2:**
+
+> • Les cartes sont mieux reconnues et moins souvent mal comptées
+> • L’écran reste allumé pendant le comptage
+> • L’app est maintenant aussi disponible en français, italien et anglais
+
 ### Italienisch
 
 | Feld | Inhalt |
@@ -99,6 +110,12 @@ Jassbegriffe folgen `l10n/<Sprache>.json`; welche davon ein jassender Mensch sch
 > • Toccare una carta riconosciuta male per toglierla
 > • Riconoscimento direttamente sul telefono, senza Internet
 
+**Versionshinweis 1.0.2:**
+
+> • Le carte vengono riconosciute meglio e contate male più di rado
+> • Lo schermo resta acceso durante il conteggio
+> • L’app è ora disponibile anche in francese, italiano e inglese
+
 ### Englisch
 
 | Feld | Inhalt |
@@ -117,6 +134,12 @@ Jassbegriffe folgen `l10n/<Sprache>.json`; welche davon ein jassender Mensch sch
 > • Last trick and factor ×1 to ×8
 > • Tap a wrongly recognised card to remove it
 > • Recognition right on the phone, without internet
+
+**Versionshinweis 1.0.2:**
+
+> • Cards are recognised more reliably and miscounted less often
+> • The screen stays on while counting
+> • Now also in French, Italian and English
 
 ## App-Inhalte
 
@@ -159,6 +182,9 @@ einmalige Kauf «Punkte zählen». Jass wird gezählt, nicht um Geld gespielt: k
 
 **Zielgruppe.** Erwachsene (18+); die App richtet sich nicht an Kinder.
 
+**Händlerstatus auf App-Ebene.** Ja, der Händlerstatus des Entwicklerkontos gilt für diese App; ohne
+Link zu Nutzungsbedingungen.
+
 **Werbung.** Keine. **Behörden-, Finanz-, Gesundheits-App.** Nein.
 
 **Anmeldedaten (früher App-Zugriff).** Ja - kein Konto, aber die Punkte hängen am Einmalkauf, und die
@@ -175,6 +201,9 @@ eingegebenen CHF-Preis für die Schweiz als Nettopreis und schlägt die Mehrwert
 5,40), und die deutsche Oberfläche liest «5.00» als 500. Eine Familienfreigabe gibt es bei Google Play
 für Einmalkäufe nicht; der Kauf gehört zum Google-Konto. Eine kostenlose App kann bei Google Play nie
 mehr kostenpflichtig werden - der Kauf läuft deshalb in der App.
+
+Name und Beschreibung des Kaufs stehen in allen vier Sprachen (siehe «Weitere Sprachen»). Das Produkt
+ist aktiv und kennt keinen Entwurf: *Änderungen speichern* gilt sofort, ohne Prüfung.
 
 ## Offen
 

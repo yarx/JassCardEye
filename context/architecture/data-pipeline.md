@@ -685,7 +685,7 @@ shadows of the hand and the phone, the pile half covered, the phone shaking - an
 table mirrored in a glossy card. `src/tools/render3d` renders that as a 3D animation in Blender and
 takes one or two frames of each sequence. A frame's label starts from the scene, which is known
 exactly; a glare check measured on renders then decides whether a mirrored lamp makes the card
-unreadable. It is an experiment next to the 2D generator, not a replacement: a training run generates its
+unreadable. It is an addition to the 2D generator, not a replacement: a training run generates its
 images in 2D and sees 3D sequences only when it names a stored dataset of them (`--extra-dataset`, see
 [pipeline.md](../../src/training/pipeline.md#the-fine-tuning-recipe)).
 
