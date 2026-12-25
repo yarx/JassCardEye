@@ -105,11 +105,9 @@ DATASET="$REPO/output/dataset"
 mkdir -p "$OUT"
 
 GIT_SHA=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)
-# <date>-<commit>: sortable, readable, and it says which code produced the run - the three things a
-# folder name in object storage has to do. In UTC, so a laptop and a pod in another region sort into
-# one order. The Actions run id goes into the manifest rather than the name, where nobody has to
-# recognise it as a number.
-[ -n "$RUN_ID" ] || RUN_ID="$(date -u +%Y%m%d-%H%M)-$(printf '%s' "$GIT_SHA" | cut -c1-7)"
+# A run launched from GitHub brings its own id. A run on the desk gets one here, without a launch
+# number; the form of both is name_run.sh's.
+[ -n "$RUN_ID" ] || RUN_ID=$(bash "$REPO/src/scripts/name_run.sh" "$GIT_SHA")
 GEN_SECONDS=0
 
 # Everything this run prints is kept as a file as well. Nobody watches a live stream of it, so the

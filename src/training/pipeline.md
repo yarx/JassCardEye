@@ -85,7 +85,7 @@ it breaks in a script that also runs on the desk.
 | `--save-period` | off | keep the weights of every n-th epoch |
 | `--device` | `auto` | CUDA, else Apple MPS, else CPU |
 | `--out` | `artifacts/` | where the run is collected |
-| `--run-id` | `<UTC date>-<UTC time>-<short commit>` | the name of the run folder |
+| `--run-id` | `<UTC date>-<UTC time>-<short commit>` | the name of the run folder; the launch job passes one that also ends in its own number |
 | `--python` | `src/training/.venv` when it exists, else `python3` | |
 | `--no-upload` | off | keep the results local even when Azure is configured |
 
@@ -152,12 +152,13 @@ the same time: the second waits until the first launch job is done.
 
 The launch job then
 
-1. names the run, `<UTC date>-<UTC time>-<short commit>`,
+1. names the run, `<UTC date>-<UTC time>-<short commit>-<launch>`,
 2. picks the image - `:latest`, unless `image_tag` names another,
 3. creates the pod through the RunPod API (`src/scripts/create_pod.py`), named after the run and
    carrying everything it needs in its environment,
-4. waits up to 20 minutes for the run's first `manifest.json` to appear in Azure - and if none does,
-   deletes the pod and fails rather than leaving a GPU billing for nothing,
+4. waits up to 20 minutes for the run's first `manifest.json` to appear in Azure - and if none does, or
+   if it names another pod than the one just created, deletes its own pod and fails rather than leaving
+   a GPU billing for nothing,
 5. writes the pod id, the image, the results folder and the ceiling into the run summary.
 
 That usually takes five to ten minutes, most of it the pod pulling the image. The first manifest is
@@ -250,10 +251,14 @@ the manifest go up at every checkpoint, the manifest again after every epoch, an
 moment it finishes. A run that dies in its third hour still leaves everything the first two
 produced, and a failed variant still leaves the figures that show why it failed.
 
-**The run id is `<UTC date>-<UTC time>-<short commit>`**, in the form `20260101-1200-abc1234`.
-Sortable, readable, and it says which code produced the run - the three things a folder name in
-object storage has to do. The Actions run id lives in the manifest instead, where nobody has to recognise it as a
-number.
+**The run id is `<UTC date>-<UTC time>-<short commit>-<launch>`**, in the form
+`20260101-1200-abc1234-18326`. Sortable, readable, and it says which code produced the run - the three
+things a folder name in object storage has to do. The launch is the last five digits of the Actions run
+id: it keeps two launches apart that name their runs in the same minute on the same commit. Launches from
+one branch wait for each other, but launches from two branches that point at the same commit do not. The
+whole Actions run id is in the manifest. A run on the desk has no launch and ends with the commit, and so
+do the runs from before the launch was part of the id; those ids stay valid. `src/scripts/name_run.sh`
+builds the id.
 
 **`pod.log` is what the pod says about itself**, as opposed to what the training says. That matters
 exactly when the part *after* the training went wrong, and by then the pod is gone. It is uploaded
@@ -592,9 +597,11 @@ run has no inputs.
 | `src/scripts/runstore.py` | the one place that knows where a run's records live and how to read one |
 | `src/scripts/fetch_dataset.py` | brings a dataset of 3D sequences from the run store, or puts one there |
 | `src/scripts/fetch_weights.py` | brings the best weights of an earlier run, to train on from them |
-| `src/scripts/wait_for_run.py` | what the launch job waits for: the run's first manifest |
+| `src/scripts/name_run.sh` | the run id, for the launch job and for a run on the desk |
+| `src/scripts/wait_for_run.py` | what the launch job waits for: the run's first manifest, written by its own pod |
 | `src/scripts/create_pod.py` | rents the pod, type by type until one is free, and deletes it when it never came alive |
 | `src/tools/test_create_pod.py` | checks that against a stand-in server in CI |
+| `src/tools/test_launch.py` | checks in CI that two launches never share a run id, and that a launch accepts only its own pod's manifest |
 | `src/scripts/sweep_pods.py` | the watchdog's judgement, testable without renting anything |
 | `src/tools/test_sweep.py` | holds that judgement to account in CI: eleven decisions, and one sweep against a stand-in server |
 | `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished, and what it records of the recipe |

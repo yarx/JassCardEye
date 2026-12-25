@@ -71,19 +71,19 @@ def list_runs(auth: list[str], limit: int) -> int:
         print(f"No runs in {CONTAINER}.")
         return 0
 
-    print(f"\n{'run':26} {'state':9} {'variants':14} {'images':>7}  best metric")
-    print("-" * 78)
+    print(f"\n{'run':28} {'state':9} {'variants':14} {'images':>7}  best metric")
+    print("-" * 80)
     for run_id in runs:
         manifest = runstore.read_json(run_id)
         if manifest is None:
-            print(f"{run_id:26} {'?':9} {'-':14} {'-':>7}  (no manifest)")
+            print(f"{run_id:28} {'?':9} {'-':14} {'-':>7}  (no manifest)")
             continue
         # The manifest already names the number that matters for each variant - which one that is
         # depends on the head, and that decision belongs where the record is written.
         headlines = [r.get("headline") for r in manifest.get("variants", {}).values()]
         best = next((h for h in headlines if h), "-")
         config = manifest.get("config", {})
-        print(f"{run_id:26} {manifest.get('state', '?'):9} "
+        print(f"{run_id:28} {manifest.get('state', '?'):9} "
               f"{','.join(config.get('variants', [])):14} "
               f"{manifest.get('dataset', {}).get('count', '-'):>7}  {best}")
     print()
