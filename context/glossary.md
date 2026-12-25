@@ -66,7 +66,7 @@ table; the code uses the English tokens next to them.
 | Term | Meaning |
 |---|---|
 | **Run** | One training run: generate the dataset once, train the requested variants in sequence, upload the results. |
-| **Run id** | `<UTC yyyymmdd-HHMM>-<7-character commit>`, e.g. `20260101-1200-abc1234`; also the pod's name and the folder in Azure. |
+| **Run id** | `<UTC yyyymmdd-HHMM>-<7-character commit>-<last 5 digits of the launch's Actions run id>`, e.g. `20260101-1200-abc1234-18326`; without the last part for a run on the desk and for older runs. Also the pod's name and the folder in Azure. |
 | **Pod** | The rented RunPod GPU container a cloud run trains on; it deletes itself at the end. |
 | **manifest.json** | The one state file of a run (state, progress, heartbeat, per-variant results). |
 | **run.json** | The result of one variant: metrics of the best epoch, training time, exit code. |
