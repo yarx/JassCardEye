@@ -14,13 +14,14 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Interner Test | Testerliste «Intern»; ein Lauf des `Release`-Workflows mit den Standardwerten lädt dorthin |
 | Lizenztester | Einstellung des Entwicklerkontos, gilt für alle Apps des Kontos |
 | Produktion | 1.0.1 (1201) ist live, in 178 Ländern und Regionen |
-| Nächste Version | 1.0.2 (1203) aus dem internen Test hochgestuft, 100 %, am 25.12.2026 als Entwurf gespeichert, noch nicht eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
+| Nächste Version | 1.0.2 (1204) aus dem internen Test hochgestuft, 100 %, am 25.12.2026 als Entwurf gespeichert, noch nicht eingereicht; Store-Eintrag in vier Sprachen als Entwurf, Versionshinweis erst auf Deutsch (siehe «Offen»); Modell aus dem Trainingslauf `20261223-0413-914822c` |
 | Verwaltete Veröffentlichung | an: eine freigegebene Version geht erst mit «Veröffentlichen» live |
 
-**Versionshinweis 1.0.2 (de-DE):**
+**Versionshinweis 1.0.2 (de-DE)**, die übrigen Sprachen unter «Weitere Sprachen»:
 
 > • Karten werden zuverlässiger erkannt und seltener falsch gezählt
 > • Der Bildschirm bleibt beim Zählen an
+> • Neu auch auf Französisch, Italienisch und Englisch
 
 ## Store-Eintrag
 
@@ -37,14 +38,11 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Website | https://jasscardeye.yarx.ch |
 | Datenschutzerklärung | https://jasscardeye.yarx.ch/datenschutz |
 
-**Zu den Screenshots.** Die deutschen Bilder sind am 25.12.2026 aufgenommen, mit dem Modell von Version
-1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus `src/tools/make_test_video.py`. Sie zeigen die
-App, wie sie nach dem Laden aussieht: verwischte Punkte, «Punkte freischalten», kein *Erkennungsmodell*,
-5 Bilder als Standard. Der Zählbildschirm zeigt die Bildrate des Emulators (2 FPS).
-
-Die Sätze `fr/`, `it/` und `en/` sind älter: aufgenommen mit dem Modell von Version 1.0.1 (Lauf
-`20260917-0000-75d6401`), sonst gleich. In den Einstellungen zeigen sie noch 3 Bilder, den früheren
-Standard; vor dem Eintragen einer Sprache sind sie neu aufzunehmen.
+**Zu den Screenshots.** Die Bilder aller vier Sprachen sind am 25.12.2026 aufgenommen, mit dem Modell
+von Version 1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus `src/tools/make_test_video.py`.
+Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte, «Punkte freischalten», kein
+*Erkennungsmodell*, 5 Bilder als Standard. Der Zählbildschirm zeigt die Bildrate des Emulators (1 bis 2
+FPS).
 
 **Beschreibung (max. 4000):**
 
@@ -59,10 +57,10 @@ Standard; vor dem Eintragen einer Sprache sind sie neu aufzunehmen.
 
 ## Weitere Sprachen
 
-Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`); Version 1.0.2 ist noch ohne
-die Übersetzungen gebaut und spricht nur Deutsch. Der Store-Eintrag ist heute nur auf Deutsch
-eingetragen; jede weitere Sprache kommt unter *Store-Präsenz → Store-Einträge → Übersetzungen verwalten*
-dazu, mit den Texten unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die Jassbegriffe folgen
+Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`), die Übersetzungen sind ab
+Version 1.0.2 (1204) dabei. Der Store-Eintrag kommt mit derselben Version in allen vier Sprachen; eine
+Sprache kommt unter *Store-Präsenz → Store-Einträge → Übersetzungen verwalten* dazu, mit den Texten
+unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die Jassbegriffe folgen
 `l10n/<Sprache>.json`; ihr Stand steht in `l10n/README.md`.
 
 ### Französisch
@@ -84,6 +82,12 @@ dazu, mit den Texten unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich.
 > • Toucher une carte mal reconnue pour la retirer
 > • Reconnaissance directement sur le téléphone, sans Internet
 
+**Versionshinweis 1.0.2:**
+
+> • Les cartes sont mieux reconnues et moins souvent mal comptées
+> • L’écran reste allumé pendant le comptage
+> • L’app est maintenant aussi disponible en français, italien et anglais
+
 ### Italienisch
 
 | Feld | Inhalt |
@@ -103,6 +107,12 @@ dazu, mit den Texten unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich.
 > • Toccare una carta riconosciuta male per toglierla
 > • Riconoscimento direttamente sul telefono, senza Internet
 
+**Versionshinweis 1.0.2:**
+
+> • Le carte vengono riconosciute meglio e contate male più di rado
+> • Lo schermo resta acceso durante il conteggio
+> • L’app è ora disponibile anche in francese, italiano e inglese
+
 ### Englisch
 
 | Feld | Inhalt |
@@ -121,6 +131,12 @@ dazu, mit den Texten unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich.
 > • Last trick and factor ×1 to ×8
 > • Tap a wrongly recognised card to remove it
 > • Recognition right on the phone, without internet
+
+**Versionshinweis 1.0.2:**
+
+> • Cards are recognised more reliably and miscounted less often
+> • The screen stays on while counting
+> • Now also in French, Italian and English
 
 ## App-Inhalte
 
@@ -182,5 +198,12 @@ mehr kostenpflichtig werden - der Kauf läuft deshalb in der App.
 
 ## Offen
 
+- **Store-Eintrag 1.0.2 abschliessen.** Unter *Weiter* verlangt die Console eine «Erklärung zu KI-Assets»;
+  erst mit *Speichern* danach gelten die drei neuen Sprachen. Symbol und Vorstellungsgrafik zeichnet
+  `src/tools/make_android_icon.py`, die Screenshots sind Aufnahmen der App.
+- **Versionshinweise fr, it, en.** Der Entwurf hat sie beim Speichern verworfen, vermutlich weil die
+  Sprachen im Store-Eintrag noch nicht gespeichert sind; danach noch einmal eintragen.
+- **Name und Beschreibung des Kaufs in fr, it, en.** Das Produkt ist aktiv und kennt keinen Entwurf:
+  *Änderungen speichern* gilt sofort.
 - **Gutscheincodes.** Sie gelten bis 31.12.2026; eine Prüfung danach braucht eine neue Promotion und
   neue Codes in der Anleitung.
