@@ -137,8 +137,8 @@ private const val UNLOCK_TAPS = 5
 internal object About {
     const val PUBLISHER = "YARX GmbH"
     const val EMAIL = "support@yarx.ch"
-    const val WEBSITE_LABEL = "yarx.ch"
-    const val WEBSITE = "https://yarx.ch"
+    const val WEBSITE_LABEL = "jasscardeye.yarx.ch"
+    const val WEBSITE = "https://jasscardeye.yarx.ch"
     const val LICENCE = "https://www.gnu.org/licenses/agpl-3.0.html"
     const val SOURCE = "https://github.com/yarx/JassCardEye"
     const val ULTRALYTICS = "https://github.com/ultralytics/ultralytics"
