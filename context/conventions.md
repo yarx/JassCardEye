@@ -49,13 +49,17 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
   `LiveDetectionModel.kt` keeps the members of the Swift model in the same order.
 - **Identical settings.** Same persisted keys and raw values on both platforms: `requiredFrames`,
   `stabilityRule` (`run`/`majority`), `cameraLens` (`wide`/`ultraWide`), `deck` (`french`/`german`),
-  `hapticStrength`, `soundVolume`, `developerTools`. A stored value that is unusable falls back to its
-  default; a missing feedback value must not read as 0, because 0 means off.
+  `hapticStrength`, `soundVolume`, `developerTools`, `guideSeen`. A stored value that is
+  unusable falls back to its default; a missing feedback value must not read as 0, because 0 means off.
 - **Identical constants.** Live threshold 0.6 on the best class's score; stability 5 frames in 1-10;
   feedback 0.5; statistics published 5 times a second; JPEG quality 95; file timestamps
   `yyyyMMdd-HHmmss-SSS`; the B locator floor 0.25. Every value on the way from the camera to a counted
   card, and where the two apps cannot be identical - model precision, capture size, torch strength,
   resampling - is in `context/architecture/recognition.md`.
+- **Identical drawing.** The guide *So legst du die Karten* uses the same card positions, angles and
+  times in `GuideView.swift`, `GuideScreen.kt` and on the website (`card-guide.ts`, the `guide-*`
+  keyframes in `styles.css`): a change to one is made in all three. `src/tools/check_guide.py` compares
+  them, with `GuideView.swift` as the reference.
 - **Checks exist twice.** `src/tools/check_scoring.swift` ↔ `JassScoringTest`,
   `src/tools/check_pile.swift` ↔ `PileTrackerTest`, same cases in the same order. Scoring and pile
   code imports Foundation only (Swift) and no Android types (Kotlin), so the checks run on Linux.
@@ -71,9 +75,10 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
 - **A control appears only when there is a choice**: the model picker with more than one bundled
   variant, the lens picker with a second lens, the torch button with a torch.
 - **Look.** Dark only. Colours carry meaning: own points green, opponents orange, the status
-  percentage green for a new card and yellow for one already on the pile, recording red, a selected
-  cell green with black text; green is the one accent for things to tap. One ground colour. Numbers
-  use tabular digits. Nothing that comes and goes may resize the viewfinder (reserved heights,
+  percentage green for a new card and yellow for one already on the pile, red for a recording and for
+  *wrong* (the example of how not to lay the cards, which carries a cross as well, so nobody depends on
+  the colour), a selected cell green with black text; green is the one accent for things to tap. One
+  ground colour. Numbers use tabular digits. Nothing that comes and goes may resize the viewfinder (reserved heights,
   overlays on the picture). Android controls are restyled after their iOS counterparts.
 - **Suit marks** are drawn images, never Unicode or emoji, one per suit named after its token. They
   are never tinted and sit on a white rounded plate; a card reads as mark plus rank in neutral text.
@@ -179,4 +184,6 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
   - the *Über* page of both apps ↔ the website's licence page
   - the store descriptions (`src/app/*/store/listing.md`) ↔ the website's home and support pages
   - the scan rules on the website's *Anleitung* ↔ the training data (`context/architecture/data-pipeline.md`)
+  - the guide *So legst du die Karten* in both apps ↔ the same guide on the website, drawing and texts
+    (`guide.*` in `l10n/` and in `src/web/src/locale/`)
   - the persisted settings ↔ the settings named in the privacy policy

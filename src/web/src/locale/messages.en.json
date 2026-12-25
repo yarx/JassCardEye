@@ -14,6 +14,17 @@
     "nav.privacy": "Privacy",
     "nav.imprint": "Imprint",
     "nav.licences": "Licences",
-    "meta.description": "JassCardEye counts the points after a game of Jass: lay the cards down one by one in front of the camera, the app recognises the top card and keeps adding up."
+    "meta.description": "JassCardEye counts the points after a game of Jass: lay the cards down one by one in front of the camera, the app recognises the top card and keeps adding up.",
+    "guide.title": "How to lay the cards",
+    "guide.good": "Like this",
+    "guide.bad": "Not like this",
+    "guide.stack_title": "One after the other.",
+    "guide.stack_text": "Lay each card on the previous one. Slightly shifted is fine.",
+    "guide.beside_title": "Not side by side.",
+    "guide.beside_text": "Otherwise the app doesn’t know which card is on top.",
+    "guide.frame_title": "Fully in the picture.",
+    "guide.frame_text": "Hold the phone above the pile until all corners of the top card are visible.",
+    "store.app_store": "Download on the App Store",
+    "store.google_play": "Get it on Google Play"
   }
 }

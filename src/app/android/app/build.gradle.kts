@@ -31,7 +31,7 @@ val testVideo = providers.gradleProperty("jasscardeye.testVideo").orElse("").get
 //   ./gradlew assembleDebug -Pjasscardeye.emulatorCamera=true
 val emulatorCamera = providers.gradleProperty("jasscardeye.emulatorCamera").orElse("false").get().toBoolean()
 // For store screenshots taken on the emulator: the test video without its "Testvideo statt Kamera" hint, which is
-// not part of the app a buyer sees. The counterpart of JASSCARDEYE_SCREENSHOTS=1 on the iOS simulator.
+// not part of the app a buyer sees, and the guide not opening by itself at the first start. The counterpart of JASSCARDEYE_SCREENSHOTS=1 on the iOS simulator.
 //   ./gradlew assembleDebug -Pjasscardeye.screenshots=true
 val screenshots = providers.gradleProperty("jasscardeye.screenshots").orElse("false").get().toBoolean()
 

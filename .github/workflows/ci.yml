@@ -1,7 +1,7 @@
 name: CI
 
-# A change that touches only documents, the thesis or the website runs none of this: no check below
-# reads those files, and the website has web.yml.
+# A change that touches only documents, the thesis or the website runs none of this: the website has
+# web.yml, which also compares its card guide with the apps.
 on:
   push:
     branches: [main]
@@ -22,7 +22,8 @@ permissions:
 #   dataset tool reads a session's recognition log, and the generator's light colour and glare rule.
 # - scoring: the Jass scoring and the pile, compiled on Linux with nothing but Foundation.
 # - android: the Android unit tests, a debug build and a shrunk release bundle without a key.
-# - texts: the texts of both apps in l10n/, and how the code of each app uses them.
+# - texts: the texts of both apps in l10n/, how the code of each app uses them, and the guide both apps
+#   and the website draw.
 #
 # They usually take about 2, 1, 6 and less than 1 minute. Each timeout sits well above that, so a job
 # that hangs costs minutes and not the six hours GitHub would allow.
@@ -157,6 +158,9 @@ jobs:
 
       - name: 🔤 Check the texts of both apps
         run: python3 src/tools/l10n.py
+
+      - name: 🎴 Check that the guide is drawn the same everywhere
+        run: python3 src/tools/check_guide.py
 
   # The Android app: compiled, and its scoring held to the same account as the Swift one.
   #

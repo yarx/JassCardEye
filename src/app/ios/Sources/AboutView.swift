@@ -140,5 +140,5 @@ enum About {
     static let licenceText = String(localized: "about.licence_text", defaultValue: "JassCardEye ist freie Software unter der GNU Affero General Public License 3.0. Für den Vertrieb über den App Store und Google Play gilt eine zusätzliche Erlaubnis, beschrieben in der Lizenzdatei.")
     static let modelText = String(localized: "about.model_text", defaultValue: "Das Erkennungsmodell wurde mit Ultralytics YOLO11 (AGPL-3.0) trainiert, auf je einem französischen und einem Deutschschweizer Jassblatt.")
     static let creditsNote = String(localized: "about.credits_note", defaultValue: "Die Farbzeichen stammen von Wikimedia Commons und sind unverändert übernommen.")
-    static let privacyText = String(localized: "about.privacy_text", defaultValue: "Die App sammelt keine Daten. Die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert, die App hat keine Internetverbindung, kein Konto und keine Werbung. Auf dem Gerät bleiben nur deine Einstellungen.")
+    static let privacyText = String(localized: "about.privacy_text", defaultValue: "Die App sammelt keine Daten. Die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert, die App hat keine Internetverbindung, kein Konto und keine Werbung. Auf dem Gerät bleiben nur deine Einstellungen und der Vermerk, dass die Seite «So legst du die Karten» gezeigt wurde.")
 }

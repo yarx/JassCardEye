@@ -35,9 +35,9 @@ alike. Each part of the code has its own README for the details.
   scripts of both apps. [Training pipeline](src/training/pipeline.md)
 - **`src/tools/render3d`** - counting sequences rendered in 3D by Blender, as an addition to the 2D
   generator. [README](src/tools/render3d/README.md)
-- **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep, session scoring, app texts), the
-  measure of the cards' paper white, and the generators of the icons, the tick sound and the apps' string
-  resources.
+- **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep, session scoring, app texts,
+  the drawn guide), the measure of the cards' paper white, and the generators of the icons, the tick
+  sound and the apps' string resources.
 - **`l10n`** - the texts of both apps, one file per language, German as the source. [README](l10n/README.md)
 - **`src/web`** - the website: Angular, every page prerendered. [README](src/web/README.md)
 - **`data/cards`** - the 72 card scans the training images are rendered from, 36 per deck.
@@ -86,6 +86,9 @@ swiftc -o /tmp/check_pile src/app/ios/Sources/PileTracker.swift src/app/ios/Sour
 
 # The texts of both apps: every language complete, every key used, the code's German defaults right
 python3 src/tools/l10n.py
+
+# The guide So legst du die Karten: the same drawing in both apps and on the website
+python3 src/tools/check_guide.py
 
 # The Android app: unit tests, a debug build and a release bundle without the upload key
 cd src/app/android

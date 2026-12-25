@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,12 +62,7 @@ fun AboutSheet(developerTools: Boolean, onDeveloperToolsChange: (Boolean) -> Uni
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         containerColor = Color.Black,
     ) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.about_title), style = JassType.headline, color = Color.White, modifier = Modifier.align(Alignment.Center))
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
-                Text(stringResource(R.string.common_done), style = JassType.headline, color = JassColors.Green)
-            }
-        }
+        SheetHeader(stringResource(R.string.about_title), onDismiss)
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())

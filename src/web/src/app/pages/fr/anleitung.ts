@@ -1,9 +1,11 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { CardGuide } from '../../card-guide';
+
 @Component({
   selector: 'app-anleitung',
-  imports: [RouterLink],
+  imports: [CardGuide, RouterLink],
   templateUrl: './anleitung.html',
 })
 export class Anleitung {
@@ -15,7 +17,7 @@ export class Anleitung {
     },
     {
       title: 'Une seule carte tout en haut',
-      text: 'L’app compte toujours la carte qui est dessus. Si une carte en l’air la cache en partie, l’app attend que la vue soit de nouveau libre.',
+      text: 'Les cartes vont l’une sur l’autre, pas côte à côte : l’app compte toujours la carte qui est dessus. Si une carte en l’air la cache en partie, l’app attend que la vue soit de nouveau libre.',
     },
     {
       title: 'Toute la carte dans l’image',

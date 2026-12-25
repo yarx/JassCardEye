@@ -1,0 +1,86 @@
+<ng-template #face let-card>
+  <svg:rect x="-29" y="-45" width="58" height="90" rx="6" class="fill-white stroke-zinc-400" />
+  <svg:text x="-19" y="-32" text-anchor="middle" dominant-baseline="central" font-size="18" class="fill-black font-bold">{{ card.rank }}</svg:text>
+  <svg:image x="-18" y="-13" width="36" height="36" [attr.href]="'suits/' + card.suit + '.svg'" />
+</ng-template>
+
+<h2 class="text-2xl font-bold" i18n="@@guide.title">So legst du die Karten</h2>
+<div class="mt-6 rounded-2xl bg-panel p-4 ring-1 ring-line sm:p-8">
+  <div aria-hidden="true" class="mx-auto grid max-w-md grid-cols-2 gap-4 sm:gap-8">
+    <div>
+      <p class="flex items-center justify-center gap-2 font-semibold text-jass">
+        <svg viewBox="0 0 20 20" class="h-5 w-5 shrink-0">
+          <circle cx="10" cy="10" r="9" class="fill-current" />
+          <path d="M6 10.4 8.9 13.2 14 7.4" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="stroke-ground" />
+        </svg>
+        <span i18n="@@guide.good">So</span>
+      </p>
+      <svg viewBox="0 0 160 220" class="mt-3 w-full">
+        <rect x="1" y="1" width="158" height="218" rx="18" stroke-width="2" class="fill-black stroke-jass" />
+        <rect x="68" y="6" width="24" height="3" rx="1.5" class="fill-zinc-700" />
+        <svg x="6" y="14" width="148" height="192" viewBox="6 14 148 192">
+          <rect x="6" y="14" width="148" height="192" rx="8" class="fill-zinc-800" />
+          <g class="motion-safe:animate-guide-pile">
+            @for (card of stacked; track card.suit) {
+              <g [attr.transform]="card.transform">
+                <g [attr.class]="card.animations.card">
+                  <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ $implicit: card }" />
+                </g>
+              </g>
+            }
+            @for (card of stacked; track card.suit) {
+              <rect
+                [attr.x]="card.bounds.x"
+                [attr.y]="card.bounds.y"
+                [attr.width]="card.bounds.width"
+                [attr.height]="card.bounds.height"
+                rx="4"
+                stroke-width="3"
+                [attr.class]="'fill-none stroke-jass ' + card.animations.frame"
+              />
+              <g [attr.class]="card.animations.counter">
+                <rect x="63" y="172" width="34" height="26" rx="13" class="fill-black" />
+                <text x="80" y="185" text-anchor="middle" dominant-baseline="central" font-size="18" class="fill-jass font-bold">{{ card.count }}</text>
+              </g>
+            }
+          </g>
+        </svg>
+      </svg>
+    </div>
+    <div>
+      <p class="flex items-center justify-center gap-2 font-semibold text-wrong">
+        <svg viewBox="0 0 20 20" class="h-5 w-5 shrink-0">
+          <circle cx="10" cy="10" r="9" class="fill-current" />
+          <path d="M7 7 13 13M13 7 7 13" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="stroke-ground" />
+        </svg>
+        <span i18n="@@guide.bad">Nicht so</span>
+      </p>
+      <svg viewBox="0 0 160 220" class="mt-3 w-full">
+        <rect x="1" y="1" width="158" height="218" rx="18" stroke-width="2" class="fill-black stroke-wrong" />
+        <rect x="68" y="6" width="24" height="3" rx="1.5" class="fill-zinc-700" />
+        <svg x="6" y="14" width="148" height="192" viewBox="6 14 148 192">
+          <rect x="6" y="14" width="148" height="192" rx="8" class="fill-zinc-800" />
+          @for (card of scattered; track card.suit) {
+            <g [attr.transform]="card.transform">
+              <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ $implicit: card }" />
+            </g>
+          }
+        </svg>
+      </svg>
+    </div>
+  </div>
+  <ul class="mt-6 grid gap-4 text-left leading-relaxed text-zinc-300 sm:grid-cols-3 sm:gap-6">
+    <li>
+      <strong class="block text-white" i18n="@@guide.stack_title">Eine nach der anderen.</strong>
+      <span i18n="@@guide.stack_text">Leg jede Karte auf die vorherige. Leicht verschoben ist gut.</span>
+    </li>
+    <li>
+      <strong class="block text-white" i18n="@@guide.beside_title">Nicht nebeneinander.</strong>
+      <span i18n="@@guide.beside_text">Sonst weiss die App nicht, welche Karte oben liegt.</span>
+    </li>
+    <li>
+      <strong class="block text-white" i18n="@@guide.frame_title">Ganz im Bild.</strong>
+      <span i18n="@@guide.frame_text">Halte das Telefon von oben über den Stapel, bis alle Ecken der obersten Karte zu sehen sind.</span>
+    </li>
+  </ul>
+</div>

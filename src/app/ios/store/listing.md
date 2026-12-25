@@ -245,9 +245,10 @@ abweichenden Bundle-ID, zu der die Sandbox kein Produkt kennt.
        xcrun simctl launch --terminate-running-process <udid> ch.yarx.JassCardEye
    ```
 
-   `JASSCARDEYE_SCREENSHOTS=1` blendet nur den Hinweis «Simulator: Testvideo statt Kamera
-   (Endlosschleife).» aus. Über `simctl` gestartet hat die App keine StoreKit-Konfiguration und zeigt
-   die Demo: verwischte Punkte und «Punkte freischalten».
+   `JASSCARDEYE_SCREENSHOTS=1` blendet den Hinweis «Simulator: Testvideo statt Kamera
+   (Endlosschleife).» aus und lässt die Seite «So legst du die Karten» beim ersten Start geschlossen.
+   Über `simctl` gestartet hat die App keine StoreKit-Konfiguration und zeigt die Demo: verwischte
+   Punkte und «Punkte freischalten».
 4. Die Entwicklerwerkzeuge sind ausgeblendet: Auf dem Startbildschirm steht kein «Session
    aufzeichnen». Sonst im Über-Bildschirm fünfmal auf «Firma» tippen.
 5. Die Bilder in dieser Reihenfolge, jedes mit

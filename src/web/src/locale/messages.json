@@ -14,6 +14,17 @@
     "nav.privacy": "Datenschutz",
     "nav.imprint": "Impressum",
     "nav.licences": "Lizenzen",
-    "meta.description": "JassCardEye zählt nach dem Jass die Punkte: Karten der Reihe nach vor die Kamera legen, die App erkennt die oberste Karte und rechnet laufend zusammen."
+    "meta.description": "JassCardEye zählt nach dem Jass die Punkte: Karten der Reihe nach vor die Kamera legen, die App erkennt die oberste Karte und rechnet laufend zusammen.",
+    "guide.title": "So legst du die Karten",
+    "guide.good": "So",
+    "guide.bad": "Nicht so",
+    "guide.stack_title": "Eine nach der anderen.",
+    "guide.stack_text": "Leg jede Karte auf die vorherige. Leicht verschoben ist gut.",
+    "guide.beside_title": "Nicht nebeneinander.",
+    "guide.beside_text": "Sonst weiss die App nicht, welche Karte oben liegt.",
+    "guide.frame_title": "Ganz im Bild.",
+    "guide.frame_text": "Halte das Telefon von oben über den Stapel, bis alle Ecken der obersten Karte zu sehen sind.",
+    "store.app_store": "Im App Store laden",
+    "store.google_play": "Bei Google Play laden"
   }
 }

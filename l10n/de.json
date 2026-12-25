@@ -11,6 +11,16 @@
   "home.demo_note": "Die Demo zählt wie die gekaufte App - nur die Punkte bleiben verwischt.",
   "count.start": "Zählen starten",
 
+  "guide.title": "So legst du die Karten",
+  "guide.good": "So",
+  "guide.bad": "Nicht so",
+  "guide.stack_title": "Eine nach der anderen.",
+  "guide.stack_text": "Leg jede Karte auf die vorherige. Leicht verschoben ist gut.",
+  "guide.beside_title": "Nicht nebeneinander.",
+  "guide.beside_text": "Sonst weiss die App nicht, welche Karte oben liegt.",
+  "guide.frame_title": "Ganz im Bild.",
+  "guide.frame_text": "Halte das Telefon von oben über den Stapel, bis alle Ecken der obersten Karte zu sehen sind.",
+
   "score.mine": "meine Punkte",
   "score.mine_factor": "meine Punkte ×%1$d",
   "score.card_points": "%1$d Karten",
@@ -152,7 +162,7 @@
   "about.credits_note": "Die Farbzeichen stammen von Wikimedia Commons und sind unverändert übernommen.",
   "about.public_domain": "gemeinfrei",
   "about.privacy": "Datenschutz",
-  "about.privacy_text": "Die App sammelt keine Daten. Die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert, die App hat keine Internetverbindung, kein Konto und keine Werbung. Auf dem Gerät bleiben nur deine Einstellungen.",
+  "about.privacy_text": "Die App sammelt keine Daten. Die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert, die App hat keine Internetverbindung, kein Konto und keine Werbung. Auf dem Gerät bleiben nur deine Einstellungen und der Vermerk, dass die Seite «So legst du die Karten» gezeigt wurde.",
   "about.libraries": "Bibliotheken",
   "about.libraries_text.ios": "Ausser den Frameworks von Apple verwendet die App keine fremden Bibliotheken.",
   "about.libraries_text.android": "Die App verwendet AndroidX mit Jetpack Compose und CameraX, LiteRT von Google und die Kotlin-Standardbibliothek, alle unter der Apache License 2.0."

@@ -14,6 +14,17 @@
     "nav.privacy": "Protezione dei dati",
     "nav.imprint": "Note legali",
     "nav.licences": "Licenze",
-    "meta.description": "JassCardEye conta i punti dopo il Jass: posa le carte una dopo l’altra davanti alla fotocamera, l’app riconosce la carta in cima e fa il totale man mano."
+    "meta.description": "JassCardEye conta i punti dopo il Jass: posa le carte una dopo l’altra davanti alla fotocamera, l’app riconosce la carta in cima e fa il totale man mano.",
+    "guide.title": "Come posare le carte",
+    "guide.good": "Così",
+    "guide.bad": "Non così",
+    "guide.stack_title": "Una dopo l’altra.",
+    "guide.stack_text": "Posa ogni carta sulla precedente. Un po’ spostata va bene.",
+    "guide.beside_title": "Non una accanto all’altra.",
+    "guide.beside_text": "Altrimenti l’app non sa quale carta è in cima.",
+    "guide.frame_title": "Tutta nell’immagine.",
+    "guide.frame_text": "Tieni il telefono sopra il mazzetto finché si vedono tutti gli angoli della carta in cima.",
+    "store.app_store": "Scarica dall’App Store",
+    "store.google_play": "Scarica da Google Play"
   }
 }
