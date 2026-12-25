@@ -164,7 +164,7 @@
   "about.credits_note": "I simboli dei semi provengono da Wikimedia Commons e sono ripresi senza modifiche.",
   "about.public_domain": "pubblico dominio",
   "about.privacy": "Protezione dei dati",
-  "about.privacy_text": "L'app non raccoglie dati. Le immagini della fotocamera vengono analizzate sul dispositivo e non salvate; l'app non ha connessione a Internet, nessun account e nessuna pubblicità. Sul dispositivo restano solo le tue impostazioni e l'indicazione che la breve guida è stata mostrata.",
+  "about.privacy_text": "L'app non raccoglie dati. Le immagini della fotocamera vengono analizzate sul dispositivo e non salvate; l'app non ha connessione a Internet, nessun account e nessuna pubblicità. Sul dispositivo restano solo le tue impostazioni e l'indicazione che la pagina «Come posare le carte» è stata mostrata.",
   "about.libraries": "Librerie",
   "about.libraries_text.ios": "Oltre ai framework di Apple, l'app non usa librerie di terzi.",
   "about.libraries_text.android": "L'app usa AndroidX con Jetpack Compose e CameraX, LiteRT di Google e la libreria standard di Kotlin, tutte sotto la Apache License 2.0."

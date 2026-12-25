@@ -10,7 +10,7 @@ Entrambe dicono la stessa cosa, come le altre lingue - chi ne modifica una le mo
 JassCardEye non raccoglie dati. Le immagini della fotocamera vengono analizzate sul dispositivo e
 scartate subito, l’app non ha una propria connessione di rete, non c’è nessun account utente e
 nessun servizio di analisi o di pubblicità. Di sua iniziativa l’app salva solo le sue impostazioni e
-l’indicazione che la breve guida è stata mostrata.
+l’indicazione che la pagina «Come posare le carte» è stata mostrata.
 
 ## Responsabile
 
@@ -27,10 +27,11 @@ ogni momento nelle impostazioni di sistema.
 ## Cosa viene salvato sul dispositivo
 
 Di sua iniziativa l’app salva solo impostazioni, per esempio l’ultimo mazzo scelto, l’obiettivo, la
-stabilità e la regola, la vibrazione e il suono, e l’indicazione che la breve guida è stata
-mostrata. Si trovano nelle impostazioni dell’app sul dispositivo e servono solo a far sì che l’app
-sia impostata allo stesso modo al prossimo avvio e che la breve guida non appaia ogni volta. Vengono
-rimosse eliminando l’app. Su Android l’app non partecipa al backup in un account Google.
+stabilità e la regola, la vibrazione e il suono, e l’indicazione che la pagina «Come posare le
+carte» è stata mostrata. Si trovano nelle impostazioni dell’app sul dispositivo e servono solo a far
+sì che l’app sia impostata allo stesso modo al prossimo avvio e che la pagina «Come posare le carte»
+non appaia ogni volta. Vengono rimosse eliminando l’app. Su Android l’app non partecipa al backup in
+un account Google.
 
 ## Acquisto
 

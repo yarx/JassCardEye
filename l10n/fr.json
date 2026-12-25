@@ -164,7 +164,7 @@
   "about.credits_note": "Les signes des couleurs proviennent de Wikimedia Commons et sont repris sans modification.",
   "about.public_domain": "domaine public",
   "about.privacy": "Protection des données",
-  "about.privacy_text": "L'app ne collecte aucune donnée. Les images de la caméra sont analysées sur l'appareil et ne sont pas enregistrées ; l'app n'a pas de connexion Internet, pas de compte et pas de publicité. Seuls restent sur l'appareil tes réglages et la mention que le petit guide a été affiché.",
+  "about.privacy_text": "L'app ne collecte aucune donnée. Les images de la caméra sont analysées sur l'appareil et ne sont pas enregistrées ; l'app n'a pas de connexion Internet, pas de compte et pas de publicité. Seuls restent sur l'appareil tes réglages et la mention que la page «Comment poser les cartes» a été affichée.",
   "about.libraries": "Bibliothèques",
   "about.libraries_text.ios": "En dehors des frameworks d'Apple, l'app n'utilise aucune bibliothèque tierce.",
   "about.libraries_text.android": "L'app utilise AndroidX avec Jetpack Compose et CameraX, LiteRT de Google et la bibliothèque standard Kotlin, toutes sous l'Apache License 2.0."

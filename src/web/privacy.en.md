@@ -9,8 +9,8 @@ Both say the same, and so do the other languages - whoever changes one changes a
 
 JassCardEye collects no data. The camera images are analysed on the device and discarded at once,
 the app has no network connection of its own, there is no user account and no analytics or
-advertising service. On its own, the app stores only its settings and a note that the short guide
-was shown.
+advertising service. On its own, the app stores only its settings and a note that the page “How to
+lay the cards” was shown.
 
 ## Responsible
 
@@ -26,10 +26,10 @@ revoked at any time in the system settings.
 ## What is stored on the device
 
 On its own, the app stores only settings, such as the deck chosen last, lens, stability and rule,
-vibration and sound, and a note that the short guide was shown. They are kept in the app settings of
-the device and serve only to have the app set up the same way the next time it starts and the short
-guide not appear every time. Deleting the app removes them. On Android the app takes no part in the
-backup to a Google account.
+vibration and sound, and a note that the page “How to lay the cards” was shown. They are kept in the
+app settings of the device and serve only to have the app set up the same way the next time it
+starts and the page “How to lay the cards” not appear every time. Deleting the app removes them. On
+Android the app takes no part in the backup to a Google account.
 
 ## Purchase
 

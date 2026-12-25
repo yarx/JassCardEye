@@ -162,7 +162,7 @@
   "about.credits_note": "Die Farbzeichen stammen von Wikimedia Commons und sind unverändert übernommen.",
   "about.public_domain": "gemeinfrei",
   "about.privacy": "Datenschutz",
-  "about.privacy_text": "Die App sammelt keine Daten. Die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert, die App hat keine Internetverbindung, kein Konto und keine Werbung. Auf dem Gerät bleiben nur deine Einstellungen und der Vermerk, dass die Kurzanleitung gezeigt wurde.",
+  "about.privacy_text": "Die App sammelt keine Daten. Die Kamerabilder werden auf dem Gerät ausgewertet und nicht gespeichert, die App hat keine Internetverbindung, kein Konto und keine Werbung. Auf dem Gerät bleiben nur deine Einstellungen und der Vermerk, dass die Seite «So legst du die Karten» gezeigt wurde.",
   "about.libraries": "Bibliotheken",
   "about.libraries_text.ios": "Ausser den Frameworks von Apple verwendet die App keine fremden Bibliotheken.",
   "about.libraries_text.android": "Die App verwendet AndroidX mit Jetpack Compose und CameraX, LiteRT von Google und die Kotlin-Standardbibliothek, alle unter der Apache License 2.0."
