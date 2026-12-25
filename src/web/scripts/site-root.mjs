@@ -35,6 +35,18 @@ function fail(message) {
   process.exit(1);
 }
 
+const azureConfig = join(web, 'staticwebapp.config.json');
+stopOnPatternsAzureRejects(JSON.parse(readFileSync(azureConfig, 'utf8')));
+
+function stopOnPatternsAzureRejects({ routes = [], navigationFallback = {} }) {
+  const oneWildcardAtTheEnd = /^[^*]*(\*(\.(\w+|\{\w+(,\w+)*\}))?)?$/;
+  const patterns = [...routes.map(({ route }) => route), ...(navigationFallback.exclude ?? [])];
+  const rejected = patterns.filter((pattern) => !oneWildcardAtTheEnd.test(pattern));
+  if (rejected.length) {
+    fail(`staticwebapp.config.json: ${rejected.join(', ')} - Azure takes one * per path, at its end or before a file type`);
+  }
+}
+
 const i18n = JSON.parse(readFileSync(join(web, 'angular.json'), 'utf8')).projects['jasscardeye-web'].i18n;
 // A locale's folder is its subPath, or its code when it has none.
 const folderOf = (code, locale) => (typeof locale === 'object' && locale.subPath) || code;
@@ -126,5 +138,5 @@ for (const page of pages) {
   }
 }
 
-copyFileSync(join(web, 'staticwebapp.config.json'), join(browser, 'staticwebapp.config.json'));
+copyFileSync(azureConfig, join(browser, 'staticwebapp.config.json'));
 console.log(`site-root: ${languages.join(', ')}; ${pages.length} pages with a redirect at the root`);

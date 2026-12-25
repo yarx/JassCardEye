@@ -99,8 +99,8 @@ only there, and `public/` lands in every language folder instead. It says:
 - `trailingSlash: "never"` - `/de/anleitung/` redirects to `/de/anleitung`, so every page has one address.
 - `navigationFallback` - a path that matches no file is answered with `/index.html`, the redirect page of
   the root, with status 200, which sends the visitor to the start page in their language. There is no 404
-  page. The screenshots, images, scripts, stylesheets and the other listed file types are excluded, so a
-  missing asset still fails with a 404.
+  page. Images - the screenshots of every language among them -, scripts, stylesheets and the other listed
+  file types are excluded, so a missing asset still fails with a 404.
 
 The local emulator of the Static Web Apps CLI adds a slash to a folder instead of honouring
 `trailingSlash`, so a check with it is a check of the redirects, not of the addresses.
@@ -201,7 +201,9 @@ apps (`About.source` in `AboutView.swift`, `About.SOURCE` in `AboutScreen.kt`).
 ## Before merging
 
 - `npm run build` passes - it is what the workflow runs, and a page that fails to prerender, a missing
-  message and a language without all its pages fail there.
+  message, a language without all its pages and a path in `staticwebapp.config.json` that Azure would
+  reject fail there. Azure takes one `*` per path, at its end or before a file type, and reads the file only
+  when the site is published from `main`.
 - `src/locale/messages.json` is what `ng extract-i18n` writes; the workflow checks that too.
 - Every changed page has been changed in all four languages and looked at in a phone-sized window.
 - A changed fact has been checked against its source in the table above, in both apps and every language.
