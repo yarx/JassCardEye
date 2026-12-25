@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -euo pipefail
 
 COMMIT=${1:?usage: name_run.sh <commit> [<launch>]}

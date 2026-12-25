@@ -45,11 +45,10 @@ def main() -> int:
     while time.time() < deadline:
         manifest = runstore.read_json(args.run_id)
         if manifest:
-            machine = manifest.get("machine") or {}
+            machine = manifest.get("machine", {})
             writer = machine.get("pod_id")
             if writer != args.pod_id:
-                named = f"pod {writer}" if writer else "no pod"
-                print(f"The manifest of {args.run_id} names {named}, but this launch rented pod "
+                print(f"The manifest of {args.run_id} names pod {writer}, but this launch rented pod "
                       f"{args.pod_id}.", file=sys.stderr)
                 return 1
             print("The run is alive:")

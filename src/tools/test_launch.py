@@ -23,7 +23,7 @@ FOREIGN_POD = "pod-2c9"
 MANIFESTS = {
     "run-own": {"state": "starting", "git_sha": COMMIT, "machine": {"pod_id": OWN_POD, "gpu": "A100"}},
     "run-foreign": {"state": "running", "git_sha": COMMIT, "machine": {"pod_id": FOREIGN_POD, "gpu": "A100"}},
-    "run-anonymous": {"state": "running", "git_sha": COMMIT},
+    "run-unknown": {"state": "running", "git_sha": COMMIT, "machine": {"pod_id": "unknown", "gpu": "A100"}},
 }
 FAILURES: list[str] = []
 
@@ -84,9 +84,9 @@ def check_waiting() -> None:
     foreign = wait("run-foreign", endpoint)
     expect("the manifest of another pod fails the launch and names both pods",
            foreign.returncode == 1 and FOREIGN_POD in foreign.stderr and OWN_POD in foreign.stderr)
-    anonymous = wait("run-anonymous", endpoint)
-    expect("a manifest that names no pod fails the launch and says so",
-           anonymous.returncode == 1 and "names no pod" in anonymous.stderr)
+    unknown = wait("run-unknown", endpoint)
+    expect("the manifest of a pod that does not know its own id fails the launch and says so",
+           unknown.returncode == 1 and "names pod unknown" in unknown.stderr)
     absent = wait("run-absent", endpoint)
     expect("no manifest at all fails the launch", absent.returncode == 1 and "No manifest" in absent.stderr)
     expect("without a storage account there is nothing to wait for",
