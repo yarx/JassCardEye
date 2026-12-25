@@ -77,7 +77,7 @@ jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
 |---|---|
 | Lokalisierung | Italienisch (it) |
 | Untertitel (max. 30) | Contare i punti del Jass |
-| Werbetext (max. 170) | Dopo il Jass, basta contare il mazzetto a mano: posa le carte davanti alla fotocamera, JassCardEye fa il totale dei punti. |
+| Werbetext (max. 170) | Dopo il Jass non serve più contare il mazzetto a mano: posa le carte davanti alla fotocamera, JassCardEye fa il totale dei punti. |
 | Schlüsselwörter (max. 100) | Jass,carte,punti,contare,briscola,Obenabe,Undenufe,Slalom,Guschti,Svizzera,Ticino,gioco di carte |
 | In-App-Kauf: Anzeigename / Beschreibung | Contare i punti / Rende leggibili i punti contati. |
 | TestFlight: Beta-App-Beschreibung | JassCardEye conta i punti dopo il Jass. Posa le carte una dopo l’altra davanti alla fotocamera, l’app riconosce la carta in cima e fa il totale man mano. |

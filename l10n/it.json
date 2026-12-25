@@ -79,7 +79,7 @@
   "scan.camera_denied": "Nessun accesso alla fotocamera",
   "scan.camera_denied_text": "JassCardEye riconosce la carta in cima tramite la fotocamera. Senza accesso non può contare.",
   "scan.open_settings": "Apri Impostazioni",
-  "scan.model_failed": "Il modello (%1$s) non ha potuto essere caricato: %2$s",
+  "scan.model_failed": "Impossibile caricare il modello (%1$s): %2$s",
 
   "camera.denied": "Nessun accesso alla fotocamera.",
   "camera.none": "Nessuna fotocamera trovata - l'app ha bisogno di un dispositivo vero.",

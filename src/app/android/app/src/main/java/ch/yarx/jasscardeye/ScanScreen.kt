@@ -366,6 +366,14 @@ private fun Note(text: String, tint: Color) {
 
 // MARK: - Score and controls (recompose only when a card is committed)
 
+/** What the last trick adds under the score, null when there is nothing to explain. */
+@Composable
+private fun LastTrick.note(): String? = when (this) {
+    LastTrick.MINE -> stringResource(R.string.last_trick_note_mine, JassRules.LAST_TRICK_BONUS)
+    LastTrick.OPPONENTS -> stringResource(R.string.last_trick_note_opponents)
+    LastTrick.UNUSED -> null
+}
+
 @Composable
 private fun ScoreBar(model: LiveDetectionModel, onShowPicker: () -> Unit, onShowPurchase: () -> Unit, onFinish: () -> Unit) {
     val store = LocalStore.current
@@ -388,7 +396,7 @@ private fun ScoreBar(model: LiveDetectionModel, onShowPicker: () -> Unit, onShow
             cards = model.pile.size,
             modeName = stringResource(model.mode.displayName(model.deck)),
             modeSuit = model.mode.markSuit(model.deck),
-            note = model.lastTrick.note?.let { stringResource(it, JassRules.LAST_TRICK_BONUS) },
+            note = model.lastTrick.note(),
             locked = !store.unlocked,
         )
 

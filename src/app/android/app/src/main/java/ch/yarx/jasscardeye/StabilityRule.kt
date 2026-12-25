@@ -25,14 +25,6 @@ enum class StabilityRule(val id: String) {
      */
     fun windowSize(votes: Int): Int = maxOf(1, votes * 2 - 1)
 
-    /** The picker's line, formatted with the votes and the [windowSize] - a run only shows the votes. */
-    @get:StringRes
-    val displayName: Int
-        get() = when (this) {
-            RUN -> R.string.rule_run
-            MAJORITY -> R.string.rule_majority
-        }
-
     @get:StringRes
     val explanation: Int
         get() = when (this) {

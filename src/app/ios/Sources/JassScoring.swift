@@ -5,7 +5,7 @@ import Foundation
 // Behind the variety of disciplines there are only three value tables - trump, Obenabe, Undenufe -
 // and every discipline the app offers keeps one of them for the whole round. That is not a
 // simplification but the reason a finished pile can be counted at all: Guschti plays the first four
-// tricks obenabe and the last five undeufe, yet "gezählt werden die Punkte wie beim Obenaben", so
+// tricks obenabe and the last five undenufe, yet "gezählt werden die Punkte wie beim Obenaben", so
 // the cards are worth the same whichever trick they came from. A discipline whose *values* changed
 // mid-game could not be counted from a pile, because a pile does not remember its tricks.
 //
@@ -223,7 +223,7 @@ enum JassModes {
                                   String(localized: "mode.undenufe.hint", defaultValue: "Sechs zählt 11, Ass 0"), "arrow.up",
                                   String(localized: "mode.undenufe.short", defaultValue: "Undenufe"))
 
-    // Slalom alternates obenabe and undeufe from trick to trick; which of the two it started with
+    // Slalom alternates obenabe and undenufe from trick to trick; which of the two it started with
     // is what decides the values for the round, the same way Guschti's start decides its.
     static let slalomObe = noTrump("slalom.obe",
                                    String(localized: "mode.slalom_obe.name", defaultValue: "Slalom (oben)"), ValueTables.obenabe,
@@ -238,10 +238,10 @@ enum JassModes {
                                     String(localized: "mode.slalom_unde.short", defaultValue: "Slalom ↑"))
 
     // One entry, no direction to ask about: Guschti always begins obenabe, and the switch to
-    // undeufe after the fourth trick changes how it is played, not what the cards are worth.
+    // undenufe after the fourth trick changes how it is played, not what the cards are worth.
     static let guschti = noTrump("guschti",
                                  String(localized: "mode.guschti.name", defaultValue: "Guschti"), ValueTables.obenabe,
-                                 String(localized: "mode.guschti.hint", defaultValue: "4 Stiche obenabe, dann 5 undeufe – gezählt wird obenabe"),
+                                 String(localized: "mode.guschti.hint", defaultValue: "4 Stiche obenabe, dann 5 undenufe – gezählt wird obenabe"),
                                  "arrow.triangle.branch",
                                  String(localized: "mode.guschti.short", defaultValue: "Guschti"))
 }

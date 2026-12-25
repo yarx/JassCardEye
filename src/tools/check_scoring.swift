@@ -147,7 +147,7 @@ enum ScoringCheck {
         check(CardLabel("spades_ace")?.deck == .french, "Schaufel belongs to the French deck")
 
         // 6. Each discipline counts with the table its rules prescribe. Guschti is the one worth
-        //    stating: it is played as four tricks obenabe and five undeufe, but counted obenabe
+        //    stating: it is played as four tricks obenabe and five undenufe, but counted obenabe
         //    throughout - which is the only reason a finished pile can be counted at all.
         let expected: [(String, [String: Int], String)] = [
             ("obenabe",     ValueTables.obenabe,  "Ass 11"),

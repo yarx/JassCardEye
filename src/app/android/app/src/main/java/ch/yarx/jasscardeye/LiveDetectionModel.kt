@@ -232,7 +232,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
     fun finishCounting(): CountResult {
         counting = false
         updateSettings { it.copy(counting = false) }
-        return CountResult(context.getString(mode.displayName(deck)), mode.markSuit(deck)?.token, pile.size, points,
+        return CountResult(mode.displayName(deck), mode.markSuit(deck)?.token, pile.size, points,
             opponentPoints, multiplier)
     }
 

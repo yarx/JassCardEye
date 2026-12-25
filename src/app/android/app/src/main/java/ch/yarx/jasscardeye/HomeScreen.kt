@@ -196,7 +196,7 @@ private fun LastResultCard(result: CountResult?, locked: Boolean, onUnlock: () -
             pointsCaption = stringResource(R.string.score_mine),
             opponentPoints = result.opponentPoints,
             cards = result.cards,
-            modeName = result.modeName,
+            modeName = stringResource(result.modeName),
             modeSuit = result.modeSuit?.let { JassSuit.named(it) },
             valueStyle = JassType.title,
             locked = locked,
@@ -345,7 +345,10 @@ fun SettingsSheet(model: LiveDetectionModel, onDismiss: () -> Unit) {
 
 /** A stability rule as the picker names it, with the frames that have to agree. */
 @Composable
-private fun StabilityRule.label(votes: Int): String = stringResource(displayName, votes, windowSize(votes))
+private fun StabilityRule.label(votes: Int): String = when (this) {
+    StabilityRule.RUN -> stringResource(R.string.rule_run, votes)
+    StabilityRule.MAJORITY -> stringResource(R.string.rule_majority, votes, windowSize(votes))
+}
 
 /** A menu-style picker row: the label on the left, the choice and its chevrons on the right. */
 @Composable

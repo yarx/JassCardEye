@@ -9,7 +9,7 @@ import androidx.annotation.StringRes
 // Behind the variety of disciplines there are only three value tables - trump, Obenabe, Undenufe -
 // and every discipline the app offers keeps one of them for the whole round. That is not a
 // simplification but the reason a finished pile can be counted at all: Guschti plays the first four
-// tricks obenabe and the last five undeufe, yet "gezählt werden die Punkte wie beim Obenaben", so the
+// tricks obenabe and the last five undenufe, yet "gezählt werden die Punkte wie beim Obenaben", so the
 // cards are worth the same whichever trick they came from. A discipline whose *values* changed
 // mid-game could not be counted from a pile, because a pile does not remember its tricks.
 //
@@ -69,18 +69,6 @@ enum class LastTrick(val id: String) {
             MINE -> R.string.last_trick_mine
             OPPONENTS -> R.string.last_trick_opponents
             UNUSED -> R.string.last_trick_none
-        }
-
-    /**
-     * What it adds under the score, once the round is being counted, formatted with
-     * [JassRules.LAST_TRICK_BONUS]. Null when there is nothing to explain.
-     */
-    @get:StringRes
-    val note: Int?
-        get() = when (this) {
-            MINE -> R.string.last_trick_note_mine
-            OPPONENTS -> R.string.last_trick_note_opponents
-            UNUSED -> null
         }
 }
 
@@ -193,7 +181,7 @@ object JassModes {
     val undenufe = noTrump("undenufe", R.string.mode_undenufe_name, ValueTables.undenufe, R.string.mode_undenufe_hint,
         "arrow.up", R.string.mode_undenufe_short)
 
-    // Slalom alternates obenabe and undeufe from trick to trick; which of the two it started with is
+    // Slalom alternates obenabe and undenufe from trick to trick; which of the two it started with is
     // what decides the values for the round, the same way Guschti's start decides its.
     val slalomObe = noTrump("slalom.obe", R.string.mode_slalom_obe_name, ValueTables.obenabe,
         R.string.mode_slalom_obe_hint, "arrow.up.arrow.down", R.string.mode_slalom_obe_short)
@@ -201,7 +189,7 @@ object JassModes {
     val slalomUnde = noTrump("slalom.unde", R.string.mode_slalom_unde_name, ValueTables.undenufe,
         R.string.mode_slalom_unde_hint, "arrow.up.arrow.down", R.string.mode_slalom_unde_short)
 
-    // One entry, no direction to ask about: Guschti always begins obenabe, and the switch to undeufe
+    // One entry, no direction to ask about: Guschti always begins obenabe, and the switch to undenufe
     // after the fourth trick changes how it is played, not what the cards are worth.
     val guschti = noTrump("guschti", R.string.mode_guschti_name, ValueTables.obenabe,
         R.string.mode_guschti_hint, "arrow.triangle.branch", R.string.mode_guschti_short)
@@ -240,7 +228,7 @@ data class Tally(val mode: CountingMode, val lastTrick: LastTrick, val multiplie
 
 /** What a finished counting session produced - handed back to the home screen. */
 data class CountResult(
-    val modeName: String,
+    @StringRes val modeName: Int,
     /** The suit token of the trump it was counted in, so the home screen can draw the same mark. */
     val modeSuit: String?,
     val cards: Int,
