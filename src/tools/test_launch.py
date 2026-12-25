@@ -70,6 +70,7 @@ def check_names() -> None:
     expect("a run id is date, time, commit and launch",
            re.fullmatch(r"\d{8}-\d{4}-abc1234-18326", first) is not None)
     expect("two launches on the same commit differ whatever the minute", without_start(first) != without_start(second))
+    expect("a launch number shorter than five digits is kept whole", without_start(name_run("42")) == "abc1234-42")
     expect("a run on the desk has no launch in its id", re.fullmatch(r"\d{8}-\d{4}-abc1234", desk) is not None)
 
 
