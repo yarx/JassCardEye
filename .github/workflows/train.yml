@@ -91,11 +91,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # <date>-<commit>, because this is the name of the folder the results live in: sortable,
-      # readable, and it says which code produced them. The Actions run id goes to the pod
-      # separately and lands in the manifest, where nobody has to recognise it as a number.
+      # <date>-<commit>-<launch>, because this is the name of the folder the results live in: sortable,
+      # readable, and it says which code produced them. The last five digits of the Actions run id keep
+      # two launches of the same minute and commit apart; the whole id lands in the manifest.
       - name: 🏷️ Name this run
-        run: echo "RUN_ID=$(date -u +%Y%m%d-%H%M)-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+        run: |
+          set -euo pipefail
+          RUN_ID=$(bash src/scripts/name_run.sh "$GITHUB_SHA")
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
 
       # :latest unless told otherwise. image.yml builds from main only and also tags every build with
       # its commit, so image_tag holding such a commit runs an earlier image - the way back when a
@@ -253,8 +256,8 @@ jobs:
           # the key that can delete pods. Through the environment like everything else.
           POD_ID: ${{ steps.pod.outputs.pod_id }}
         run: |
-          if python3 src/scripts/wait_for_run.py --run-id "$RUN_ID"; then exit 0; fi
-          echo "::error::The pod never wrote a manifest."
+          if python3 src/scripts/wait_for_run.py --run-id "$RUN_ID" --pod-id "$POD_ID"; then exit 0; fi
+          echo "::error::This pod did not start the run - the lines above say why."
           echo "Terminating it rather than leaving a GPU billing for nothing."
           python3 src/scripts/create_pod.py --terminate
           exit 1
