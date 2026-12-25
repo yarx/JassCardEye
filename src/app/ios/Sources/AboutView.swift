@@ -130,8 +130,8 @@ enum About {
     static let publisher = "YARX GmbH"
     static let email = "support@yarx.ch"
     static let emailURL = URL(string: "mailto:support@yarx.ch")!
-    static let websiteLabel = "yarx.ch"
-    static let website = URL(string: "https://yarx.ch")!
+    static let websiteLabel = "jasscardeye.yarx.ch"
+    static let website = URL(string: "https://jasscardeye.yarx.ch")!
     static let licence = URL(string: "https://www.gnu.org/licenses/agpl-3.0.html")!
     static let source = URL(string: "https://github.com/yarx/JassCardEye")!
     static let ultralytics = URL(string: "https://github.com/ultralytics/ultralytics")!
