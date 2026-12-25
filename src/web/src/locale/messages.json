@@ -23,6 +23,8 @@
     "guide.beside_title": "Nicht nebeneinander.",
     "guide.beside_text": "Sonst weiss die App nicht, welche Karte oben liegt.",
     "guide.frame_title": "Ganz im Bild.",
-    "guide.frame_text": "Halte das Telefon von oben über den Stapel, bis alle Ecken der obersten Karte zu sehen sind."
+    "guide.frame_text": "Halte das Telefon von oben über den Stapel, bis alle Ecken der obersten Karte zu sehen sind.",
+    "store.app_store": "Im App Store laden",
+    "store.google_play": "Bei Google Play laden"
   }
 }

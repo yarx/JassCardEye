@@ -48,7 +48,7 @@ const animations = [
   },
   {
     card: 'motion-safe:animate-guide-card-4',
-    frame: 'motion-safe:animate-guide-counter-4',
+    frame: 'opacity-100 motion-safe:animate-guide-frame-4',
     counter: 'motion-safe:animate-guide-counter-4',
   },
 ];

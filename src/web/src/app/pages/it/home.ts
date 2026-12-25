@@ -2,10 +2,11 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { CardGuide } from '../../card-guide';
+import { StoreLinks } from '../../store-links';
 
 @Component({
   selector: 'app-home',
-  imports: [CardGuide, RouterLink],
+  imports: [CardGuide, RouterLink, StoreLinks],
   templateUrl: './home.html',
 })
 export class Home {

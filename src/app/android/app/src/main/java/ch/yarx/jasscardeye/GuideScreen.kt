@@ -1,6 +1,5 @@
 package ch.yarx.jasscardeye
 
-import android.animation.ValueAnimator
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
@@ -22,14 +21,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -57,6 +56,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
@@ -72,12 +72,7 @@ fun GuideSheet(deck: JassDeck, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color.Black,
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.guide_title), style = JassType.headline, color = Color.White, modifier = Modifier.weight(1f))
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_done), style = JassType.headline, color = JassColors.Green)
-            }
-        }
+        SheetHeader(stringResource(R.string.guide_title), onDismiss)
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -85,7 +80,7 @@ fun GuideSheet(deck: JassDeck, onDismiss: () -> Unit) {
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            val cards = GuideScene.cards.map { DrawnCard(it.rank, painterResource(suitDrawable(it.suit(deck)))) }
+            val cards = GuideScene.cards.map { DrawnCard(it.rank, it.suit(deck)?.let { suit -> painterResource(suitDrawable(suit)) }) }
             Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GuideExample(GuideVerdict.GOOD, Modifier.weight(1f)) { StackedPicture(cards, it) }
                 GuideExample(GuideVerdict.BAD, Modifier.weight(1f)) { ScatteredPicture(cards, it) }
@@ -129,8 +124,7 @@ private fun StackedPicture(cards: List<DrawnCard>, modifier: Modifier) {
     val phase = guidePhase()
     Canvas(modifier) {
         drawPhone(outline = JassColors.Green) {
-            val pileLayer = Paint().apply { alpha = GuideScene.pileOpacity(phase.value) }
-            drawContext.canvas.withSaveLayer(GuideScene.screen, pileLayer) {
+            drawFaded(GuideScene.screen, GuideScene.pileOpacity(phase.value)) {
                 GuideScene.stacked.forEachIndexed { index, placement ->
                     val landing = GuideScene.landing(index, phase.value)
                     if (landing > 0f) drawCard(cards[index], placement, landing, textMeasurer)
@@ -159,21 +153,24 @@ private fun ScatteredPicture(cards: List<DrawnCard>, modifier: Modifier) {
 }
 
 @Composable
-private fun guidePhase(): State<Float> {
-    val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-    return produceState(if (animationsEnabled) 0f else GuideScene.FINISHED_PHASE, animationsEnabled) {
-        if (!animationsEnabled) return@produceState
-        val start = withInfiniteAnimationFrameMillis { it }
-        while (true) {
-            withInfiniteAnimationFrameMillis { value = GuideScene.phase(it - start) }
+private fun guidePhase(): State<Float> = produceState(0f) {
+    val systemAnimations = coroutineContext[MotionDurationScale]
+    snapshotFlow { systemAnimations?.scaleFactor != 0f }.collectLatest { animationsEnabled ->
+        if (animationsEnabled) {
+            val start = withInfiniteAnimationFrameMillis { it }
+            while (true) {
+                withInfiniteAnimationFrameMillis { value = GuideScene.phase(it - start) }
+            }
+        } else {
+            value = GuideScene.FINISHED_PHASE
         }
     }
 }
 
-private class DrawnCard(val rank: String, val mark: Painter)
+private class DrawnCard(val rank: String, val mark: Painter?)
 
 private class GuideCard(private val role: String, val rank: String) {
-    fun suit(deck: JassDeck): JassSuit = checkNotNull(JassSuit.playing(role, deck))
+    fun suit(deck: JassDeck): JassSuit? = JassSuit.playing(role, deck)
 }
 
 private class CardPlacement(val x: Float, val y: Float, val degrees: Float) {
@@ -191,6 +188,8 @@ private object GuideScene {
     val size = Size(160f, 220f)
     val screen = Rect(Offset(6f, 14f), Size(148f, 192f))
     val card = Size(58f, 90f)
+    const val DROP_HEIGHT = 40f
+    const val LIFTED_SCALE = 1.15f
 
     val cards = listOf(
         GuideCard("clubs", "6"),
@@ -247,7 +246,7 @@ private fun DrawScope.drawPhone(outline: Color, screenContent: DrawScope.() -> U
         drawRoundRect(JassColors.Grey30, Offset(68f, 6f), Size(24f, 3f), CornerRadius(1.5f))
 
         val screenPath = Path().apply { addRoundRect(RoundRect(GuideScene.screen, CornerRadius(8f))) }
-        drawPath(screenPath, Color(0xFF333333))
+        drawPath(screenPath, JassColors.Grey20)
         clipPath(screenPath) { screenContent() }
     }
 }
@@ -256,25 +255,34 @@ private fun DrawScope.drawCard(card: DrawnCard, placement: CardPlacement, landin
     withTransform({
         translate(placement.x, placement.y)
         rotate(placement.degrees, pivot = Offset.Zero)
-        translate(0f, -40f * (1f - landing))
-        scale(1.15f - 0.15f * landing, 1.15f - 0.15f * landing, pivot = Offset.Zero)
+        translate(0f, -GuideScene.DROP_HEIGHT * (1f - landing))
+        val liftedScale = GuideScene.LIFTED_SCALE + (1f - GuideScene.LIFTED_SCALE) * landing
+        scale(liftedScale, liftedScale, pivot = Offset.Zero)
     }) {
-        val corner = Offset(-29f, -45f)
-        drawRoundRect(Color.White, corner, GuideScene.card, CornerRadius(6f), alpha = landing)
-        drawRoundRect(Color(0xFF999999), corner, GuideScene.card, CornerRadius(6f), Stroke(1f), alpha = landing)
-        drawNumber(card.rank, Offset(-19f, -32f), Color.Black, landing, textMeasurer)
-        translate(-18f, -13f) {
-            with(card.mark) { draw(Size(36f, 36f), alpha = landing) }
+        val face = Rect(Offset(-29f, -45f), GuideScene.card)
+        drawFaded(face.inflate(1f), landing) {
+            drawRoundRect(Color.White, face.topLeft, face.size, CornerRadius(6f))
+            drawRoundRect(JassColors.Grey60, face.topLeft, face.size, CornerRadius(6f), Stroke(1f))
+            drawNumber(card.rank, Offset(-19f, -32f), Color.Black, textMeasurer)
+            card.mark?.let { mark ->
+                translate(-18f, -13f) {
+                    with(mark) { draw(Size(36f, 36f)) }
+                }
+            }
         }
     }
 }
 
-private fun DrawScope.drawCounter(count: Int, textMeasurer: TextMeasurer) {
-    drawRoundRect(Color.Black, Offset(63f, 172f), Size(34f, 26f), CornerRadius(13f))
-    drawNumber("$count", Offset(80f, 185f), JassColors.Green, 1f, textMeasurer)
+private inline fun DrawScope.drawFaded(bounds: Rect, opacity: Float, content: () -> Unit) {
+    drawContext.canvas.withSaveLayer(bounds, Paint().apply { alpha = opacity }) { content() }
 }
 
-private fun DrawScope.drawNumber(number: String, center: Offset, color: Color, alpha: Float, textMeasurer: TextMeasurer) {
+private fun DrawScope.drawCounter(count: Int, textMeasurer: TextMeasurer) {
+    drawRoundRect(Color.Black, Offset(63f, 172f), Size(34f, 26f), CornerRadius(13f))
+    drawNumber("$count", Offset(80f, 185f), JassColors.Green, textMeasurer)
+}
+
+private fun DrawScope.drawNumber(number: String, center: Offset, color: Color, textMeasurer: TextMeasurer) {
     val text = textMeasurer.measure(number, TextStyle(fontSize = 18f.toSp(), fontWeight = FontWeight.Bold))
-    drawText(text, color, center - Offset(text.size.width / 2f, text.size.height / 2f), alpha)
+    drawText(text, color, center - Offset(text.size.width / 2f, text.size.height / 2f))
 }

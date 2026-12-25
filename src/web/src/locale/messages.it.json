@@ -23,6 +23,8 @@
     "guide.beside_title": "Non una accanto all’altra.",
     "guide.beside_text": "Altrimenti l’app non sa quale carta è in cima.",
     "guide.frame_title": "Tutta nell’immagine.",
-    "guide.frame_text": "Tieni il telefono sopra il mazzetto finché si vedono tutti gli angoli della carta in cima."
+    "guide.frame_text": "Tieni il telefono sopra il mazzetto finché si vedono tutti gli angoli della carta in cima.",
+    "store.app_store": "Scarica dall’App Store",
+    "store.google_play": "Scarica da Google Play"
   }
 }

@@ -163,6 +163,8 @@ private enum GuideScene {
     static let size = CGSize(width: 160, height: 220)
     static let screen = CGRect(x: 6, y: 14, width: 148, height: 192)
     static let card = CGSize(width: 58, height: 90)
+    static let dropHeight = 40.0
+    static let liftedScale = 1.15
 
     static let cards = [
         GuideCard(role: "clubs", rank: "6"),
@@ -221,6 +223,12 @@ private enum GuideScene {
     }
 }
 
+private extension Color {
+    static let guideSpeaker = Color(white: 0.3)
+    static let guideScreen = Color(white: 0.2)
+    static let guideCardEdge = Color(white: 0.6)
+}
+
 private extension GraphicsContext {
     func drawPhone(fitting size: CGSize, outline: Color, screenContent: (inout GraphicsContext) -> Void) {
         var phone = self
@@ -228,10 +236,10 @@ private extension GraphicsContext {
         let body = Path(roundedRect: CGRect(origin: .zero, size: GuideScene.size).insetBy(dx: 1, dy: 1), cornerRadius: 18)
         phone.fill(body, with: .color(.black))
         phone.stroke(body, with: .color(outline), lineWidth: 2)
-        phone.fill(Path(roundedRect: CGRect(x: 68, y: 6, width: 24, height: 3), cornerRadius: 1.5), with: .color(Color(white: 0.3)))
+        phone.fill(Path(roundedRect: CGRect(x: 68, y: 6, width: 24, height: 3), cornerRadius: 1.5), with: .color(.guideSpeaker))
 
         let screenPath = Path(roundedRect: GuideScene.screen, cornerRadius: 8)
-        phone.fill(screenPath, with: .color(Color(white: 0.2)))
+        phone.fill(screenPath, with: .color(.guideScreen))
         var screen = phone
         screen.clip(to: screenPath)
         screenContent(&screen)
@@ -242,15 +250,18 @@ private extension GraphicsContext {
         layer.opacity *= landing
         layer.translateBy(x: placement.x, y: placement.y)
         layer.rotate(by: .degrees(placement.degrees))
-        layer.translateBy(x: 0, y: -40 * (1 - landing))
-        layer.scaleBy(x: 1.15 - 0.15 * landing, y: 1.15 - 0.15 * landing)
+        layer.translateBy(x: 0, y: -GuideScene.dropHeight * (1 - landing))
+        let liftedScale = GuideScene.liftedScale + (1 - GuideScene.liftedScale) * landing
+        layer.scaleBy(x: liftedScale, y: liftedScale)
 
-        let face = Path(roundedRect: CGRect(x: -29, y: -45, width: GuideScene.card.width, height: GuideScene.card.height), cornerRadius: 6)
-        layer.fill(face, with: .color(.white))
-        layer.stroke(face, with: .color(Color(white: 0.6)), lineWidth: 1)
-        layer.draw(Text(card.rank).font(.system(size: 18, weight: .bold)).foregroundColor(.black), at: CGPoint(x: -19, y: -32))
-        if let suit = JassSuit.playing(card.role, in: deck) {
-            layer.draw(Image(suit.token), in: CGRect(x: -18, y: -13, width: 36, height: 36))
+        layer.drawLayer { face in
+            let outline = Path(roundedRect: CGRect(x: -29, y: -45, width: GuideScene.card.width, height: GuideScene.card.height), cornerRadius: 6)
+            face.fill(outline, with: .color(.white))
+            face.stroke(outline, with: .color(.guideCardEdge), lineWidth: 1)
+            face.draw(Text(card.rank).font(.system(size: 18, weight: .bold)).foregroundColor(.black), at: CGPoint(x: -19, y: -32))
+            if let suit = JassSuit.playing(card.role, in: deck) {
+                face.draw(Image(suit.token), in: CGRect(x: -18, y: -13, width: 36, height: 36))
+            }
         }
     }
 

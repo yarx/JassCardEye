@@ -21,6 +21,7 @@
   --animate-guide-frame-3: guide-frame-3 7s step-end infinite;
   --animate-guide-counter-3: guide-counter-3 7s step-end infinite;
   --animate-guide-card-4: guide-card-4 7s linear infinite;
+  --animate-guide-frame-4: guide-frame-4 7s step-end infinite;
   --animate-guide-counter-4: guide-counter-4 7s step-end infinite;
 
   @keyframes guide-pile {
@@ -168,6 +169,15 @@
       opacity: 1;
       translate: 0 0;
       scale: 1;
+    }
+  }
+
+  @keyframes guide-frame-4 {
+    0% {
+      opacity: 0;
+    }
+    71%, 100% {
+      opacity: 1;
     }
   }
 

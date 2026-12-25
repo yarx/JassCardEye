@@ -24,6 +24,8 @@ object JassColors {
     val Ground = Color(0xFF121212)
     /** `Color(white: 0.30)` - status bar, picker cells; the grey family of the app. */
     val Grey30 = Color(0xFF4D4D4D)
+    val Grey20 = Color(0xFF333333)
+    val Grey60 = Color(0xFF999999)
     /** `.secondary` on a dark ground. */
     val Secondary = Color(0x99EBEBF5)
     /** A grouped form's row on a dark ground. */

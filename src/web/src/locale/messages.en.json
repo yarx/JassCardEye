@@ -23,6 +23,8 @@
     "guide.beside_title": "Not side by side.",
     "guide.beside_text": "Otherwise the app doesn’t know which card is on top.",
     "guide.frame_title": "Fully in the picture.",
-    "guide.frame_text": "Hold the phone above the pile until all corners of the top card are visible."
+    "guide.frame_text": "Hold the phone above the pile until all corners of the top card are visible.",
+    "store.app_store": "Download on the App Store",
+    "store.google_play": "Get it on Google Play"
   }
 }

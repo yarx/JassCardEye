@@ -571,9 +571,9 @@ on every pull request too.
 - **Persistence.** `SharedPreferences` (file `settings`) under the keys the iOS app uses in
   `UserDefaults`: `requiredFrames`, `stabilityRule`, `cameraLens`, `deck`, `hapticStrength`,
   `soundVolume`, `developerTools`, `guideSeen`. A stored value out of range falls back to the
-  default. `guideSeen` is set when the guide has opened by itself, on a fresh install as after an update. The
-  discipline, the torch and the recognition variant are not kept, and the purchase is never stored by
-  the app - Play is asked.
+  default. `guideSeen` is set when the guide has opened by itself, on a fresh install as after an
+  update. The discipline, the torch and the recognition variant are not kept, and the purchase is
+  never stored by the app - Play is asked.
 - **The session recorder** feeds an H.264 encoder (30 fps, a key frame every second) through its input
   surface and muxes straight into a pending MediaStore entry in `Movies/JassCardEye`. The file becomes
   visible only when the session closes, and a broken or empty recording is deleted, so nothing

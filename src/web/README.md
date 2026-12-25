@@ -35,7 +35,11 @@ for what repeats - features, scan rules, questions, credits. Each language has a
 «So legst du die Karten» stands on Start and on the Anleitung, so it is one component for every language,
 `src/app/card-guide.ts`: an SVG with the examples the apps draw, animated by the `guide-*` keyframes. With
 reduced motion the finished pile stands still. The drawing is hidden from screen readers, which read the
-three sentences instead.
+three sentences instead. `src/tools/check_guide.py` compares the drawing and its keyframes with the apps;
+CI runs it.
+
+The links to both stores on Start are one component as well, `src/app/store-links.ts`: plain buttons of the
+site's own, without the badges of Apple and Google.
 
 ## Working locally
 
@@ -124,11 +128,12 @@ one language at a time, German unless a language is named.
   load the pages of the language being built as one chunk, so a visitor downloads one language only. The
   addresses are the same in every language (`/fr/datenschutz`), so a page and its translations differ in the
   language path alone.
-- **Navigation, titles, the footer, the menu, the card guide and the page description are messages**, marked with a stable
-  id like the keys of the apps: `i18n="@@nav.menu"` in a template, `` $localize`:@@nav.guide:Anleitung` `` in
-  code. `ng extract-i18n --format json --output-path src/locale` writes the German ones to
-  `src/locale/messages.json`, and `messages.<language>.json` translates them. A message missing in a
-  language stops the build (`i18nMissingTranslation: "error"`), and so does one left over.
+- **Navigation, titles, the footer, the menu, the card guide, the store links and the page description are
+  messages**, marked with a stable id like the keys of the apps: `i18n="@@nav.menu"` in a template,
+  `` $localize`:@@nav.guide:Anleitung` `` in code. `ng extract-i18n --format json
+  --output-path src/locale` writes the German ones to `src/locale/messages.json`, and
+  `messages.<language>.json` translates them. A message missing in a language stops the build
+  (`i18nMissingTranslation: "error"`), and so does one left over.
 - **The switcher** in the header links every page to the same page in the other languages, from
   `src/app/languages.ts`. It is a plain link, since every language is a build of its own.
 - **`scripts/site-root.mjs`** runs after `ng build` and writes what lies above the languages: a redirect page
@@ -159,8 +164,9 @@ one language at a time, German unless a language is named.
 - **`&#64;` instead of `@`** in templates: Angular reads `@` as the start of a control-flow block such as
   `@for`, so an email address has to be written with the entity.
 - **Tailwind utilities with the theme tokens only:** `ground`, `panel`, `line`, `jass`, `jass-dark`,
-  `muted` and `wrong` in `src/styles.css`. `ground` is the dark background of the apps and `jass` the green they use for
-  everything to tap, `wrong` the red of the bad example in the card guide, so the site looks like the apps.
+  `muted` and `wrong` in `src/styles.css`. `ground` is the dark background of the apps, `jass` the green
+  they use for everything to tap and `wrong` the red of the bad example in the card guide, so the site
+  looks like the apps.
 - **Nothing from outside:** no web fonts, no external scripts, images or embeds, no cookies, no analytics.
   The Datenschutz page promises exactly that under «Diese Webseite», so adding any of it means changing that
   text first. Links to other sites are fine.
@@ -192,7 +198,7 @@ to follow.
 |---|---|---|
 | Start | features: both decks, disciplines, last trick, factor ×1 to ×8, corrections, recognition on the phone | `JassScoring` and `JassDeck` in both apps; the descriptions in the store listings |
 | Start, Support | free demo with blurred points; one purchase of CHF 5; family sharing on the iPhone only | `Store` and `ScoreRow` in both apps; `src/app/ios/JassCardEye.storekit`; the price itself is set in the store consoles |
-| Start | «Bald im App Store und bei Google Play» | the release: replace with links to both stores once version 1.0.0 is published |
+| Start | links to both stores | the published apps: App Store id `6810358416`, Google Play package `ch.yarx.jasscardeye`; the addresses are in `src/app/store-links.ts` |
 | Anleitung, Support | steps and labels: «Zählen starten», «Fertig», «Karte fehlt?», «Reset», «Rückmeldung», «Kauf wiederherstellen», «Über» | `l10n/<language>.json`, which both apps are built from (`count.start`, `common.done`, `scan.missing_card`, `scan.reset`, `settings.feedback`, `purchase.restore`, `about.title`); where they appear: `HomeView`/`HomeScreen`, `StartSheet`, `ScanView`/`ScanScreen`, `AboutView`/`AboutScreen` |
 | Start, Anleitung | the card guide: positions, angles, times and texts | `GuideView.swift` and `GuideScreen.kt`; `guide.*` in `l10n/<language>.json` |
 | Anleitung | scan rules: tilt up to 60°, the whole card in the square, no card in motion, light | `context/architecture/data-pipeline.md` - the rules describe the training data, so new training data can change them |

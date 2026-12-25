@@ -48,7 +48,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -278,12 +277,7 @@ fun SettingsSheet(model: LiveDetectionModel, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
         containerColor = Color.Black,
     ) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.settings_title), style = JassType.headline, color = Color.White, modifier = Modifier.align(Alignment.Center))
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
-                Text(stringResource(R.string.common_done), style = JassType.headline, color = JassColors.Green)
-            }
-        }
+        SheetHeader(stringResource(R.string.settings_title), onDismiss)
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())

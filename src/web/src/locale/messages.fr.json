@@ -23,6 +23,8 @@
     "guide.beside_title": "Pas côte à côte.",
     "guide.beside_text": "Sinon l’app ne sait pas quelle carte est dessus.",
     "guide.frame_title": "Entièrement dans l’image.",
-    "guide.frame_text": "Tiens le téléphone au-dessus du tas jusqu’à ce que tous les coins de la carte du dessus soient visibles."
+    "guide.frame_text": "Tiens le téléphone au-dessus du tas jusqu’à ce que tous les coins de la carte du dessus soient visibles.",
+    "store.app_store": "Télécharger dans l’App Store",
+    "store.google_play": "Télécharger sur Google Play"
   }
 }

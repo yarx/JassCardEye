@@ -58,7 +58,8 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
   resampling - is in `context/architecture/recognition.md`.
 - **Identical drawing.** The guide *So legst du die Karten* uses the same card positions, angles and
   times in `GuideView.swift`, `GuideScreen.kt` and on the website (`card-guide.ts`, the `guide-*`
-  keyframes in `styles.css`): a change to one is made in all three.
+  keyframes in `styles.css`): a change to one is made in all three. `src/tools/check_guide.py` compares
+  them, with `GuideView.swift` as the reference.
 - **Checks exist twice.** `src/tools/check_scoring.swift` ↔ `JassScoringTest`,
   `src/tools/check_pile.swift` ↔ `PileTrackerTest`, same cases in the same order. Scoring and pile
   code imports Foundation only (Swift) and no Android types (Kotlin), so the checks run on Linux.

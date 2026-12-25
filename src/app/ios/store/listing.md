@@ -246,8 +246,9 @@ abweichenden Bundle-ID, zu der die Sandbox kein Produkt kennt.
    ```
 
    `JASSCARDEYE_SCREENSHOTS=1` blendet den Hinweis «Simulator: Testvideo statt Kamera
-   (Endlosschleife).» aus und lässt die Seite «So legst du die Karten» beim ersten Start geschlossen. Über `simctl` gestartet hat die App keine StoreKit-Konfiguration und zeigt
-   die Demo: verwischte Punkte und «Punkte freischalten».
+   (Endlosschleife).» aus und lässt die Seite «So legst du die Karten» beim ersten Start geschlossen.
+   Über `simctl` gestartet hat die App keine StoreKit-Konfiguration und zeigt die Demo: verwischte
+   Punkte und «Punkte freischalten».
 4. Die Entwicklerwerkzeuge sind ausgeblendet: Auf dem Startbildschirm steht kein «Session
    aufzeichnen». Sonst im Über-Bildschirm fünfmal auf «Firma» tippen.
 5. Die Bilder in dieser Reihenfolge, jedes mit
