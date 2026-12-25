@@ -17,7 +17,7 @@
 // The languages come from angular.json (source locale first, as the fallback) and the pages from the
 // folders of the German build, so a new language or a new page needs nothing here. A language that
 // lacks a page of the German build stops the build, and so does a language switcher that does not offer
-// exactly the languages built.
+// exactly the languages built, and a path in staticwebapp.config.json with a wildcard Azure rejects.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -34,6 +34,18 @@ function fail(message) {
   console.error(`site-root: ${message}`);
   process.exit(1);
 }
+
+function stopOnPatternsAzureRejects({ routes = [], navigationFallback = {} }) {
+  const oneWildcardAtEndOrBeforeFileType = /^[^*]*(\*(\.(\w+|\{\w+(,\w+)*\}))?)?$/;
+  const patterns = [...routes.map(({ route }) => route), ...(navigationFallback.exclude ?? [])];
+  const rejected = patterns.filter((pattern) => !oneWildcardAtEndOrBeforeFileType.test(pattern));
+  if (rejected.length) {
+    fail(`staticwebapp.config.json: ${rejected.join(', ')} - Azure takes one * per path, at its end or before a file type`);
+  }
+}
+
+const azureConfig = join(web, 'staticwebapp.config.json');
+stopOnPatternsAzureRejects(JSON.parse(readFileSync(azureConfig, 'utf8')));
 
 const i18n = JSON.parse(readFileSync(join(web, 'angular.json'), 'utf8')).projects['jasscardeye-web'].i18n;
 // A locale's folder is its subPath, or its code when it has none.
@@ -126,5 +138,5 @@ for (const page of pages) {
   }
 }
 
-copyFileSync(join(web, 'staticwebapp.config.json'), join(browser, 'staticwebapp.config.json'));
+copyFileSync(azureConfig, join(browser, 'staticwebapp.config.json'));
 console.log(`site-root: ${languages.join(', ')}; ${pages.length} pages with a redirect at the root`);
