@@ -375,6 +375,14 @@ final class LiveDetectionModel {
 
     private static let developerToolsKey = "developerTools"
 
+    var guideSeen = false {
+        didSet { UserDefaults.standard.set(guideSeen, forKey: Self.guideSeenKey) }
+    }
+
+    private static let guideSeenKey = "guideSeen"
+
+    static let takesStoreScreenshots = ProcessInfo.processInfo.environment["JASSCARDEYE_SCREENSHOTS"] != nil
+
     /// Whether the next session is recorded end to end. Chosen before starting, next to the start
     /// button - a decision about the session, not something to fiddle with while counting.
     var recordSession = false
@@ -463,6 +471,7 @@ final class LiveDetectionModel {
 
         // A missing key reads as false, which is where a fresh install starts.
         developerTools = UserDefaults.standard.bool(forKey: Self.developerToolsKey)
+        guideSeen = UserDefaults.standard.bool(forKey: Self.guideSeenKey)
 
         // Assigning in init may not run the observers, and the camera queue reads its own copies -
         // so they are seeded explicitly instead of relying on that. The same goes for the feedback
@@ -532,7 +541,7 @@ final class LiveDetectionModel {
         }
         // Store screenshots are taken on the simulator too, and the hint is not part of the app a buyer sees:
         // `JASSCARDEYE_SCREENSHOTS=1` leaves it out.
-        if ProcessInfo.processInfo.environment["JASSCARDEYE_SCREENSHOTS"] == nil {
+        if !Self.takesStoreScreenshots {
             statusMessage = "Simulator: Testvideo statt Kamera (Endlosschleife)."
         }
         guard token == sessionToken else { return }   // the session was closed while we waited

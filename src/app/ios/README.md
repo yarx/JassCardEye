@@ -29,6 +29,7 @@ maps them file by file.
 | `JassCardEyeApp` | the `@main` entry; a minimum window size on macOS |
 | `ContentView` | the root: owns `LiveDetectionModel` and `Store` for the app's whole life |
 | `HomeView` | home screen and `SettingsSheet` |
+| `GuideView` | *So legst du die Karten*: the drawn good and bad example and three rules |
 | `StartSheet` | *Neue Zählung*: deck, discipline, last trick, factor |
 | `MultiplierBar` | the ×1…×8 row of the start sheet |
 | `ScanView` | the counting session: status bar, viewfinder, score bar, pile chips, the manual card picker, the camera preview bridge |
@@ -167,7 +168,8 @@ stability rule, pile and score behave as on a phone.
 - iPhone videos are HDR. A video composition maps them to Rec. 709; read as SDR they come out pink,
   colours no card has. A recorded session (`session_….mov`) plays back the same way.
 - A note on the picture says *Simulator: Testvideo statt Kamera (Endlosschleife).*;
-  `JASSCARDEYE_SCREENSHOTS=1` leaves it out for store screenshots (see `store/listing.md`). The
+  `JASSCARDEYE_SCREENSHOTS=1` leaves it out for store screenshots and keeps the guide
+  from opening by itself (see `store/listing.md`). The
   simulator offers no torch and no lens choice.
 - Without a filmed pile, `python3 src/tools/make_test_video.py test-video.mp4` renders one from the card
   scans: twelve French cards laid one by one, the same on every run.
@@ -446,7 +448,8 @@ deployment target is a floor of the code as well; it means an A12 (iPhone XS and
   `ITSAppUsesNonExemptEncryption` is `NO` in the build settings and App Store Connect does not ask for
   every build.
 - **Privacy manifest.** `PrivacyInfo.xcprivacy` declares no tracking and no collected data, and the one
-  required-reason API the app uses, `UserDefaults`, under reason CA92.1: only the app's own settings.
+  required-reason API the app uses, `UserDefaults`, under reason CA92.1: only the app's own settings
+  and whether the guide has been shown.
   Re-check before an upload:
 
 ```bash
@@ -499,7 +502,9 @@ derives the Android icons from this file, so the two cannot drift apart.
   on. Both are warmed up when a session opens, so the first card is not the late one.
 - **Persisted settings** (`UserDefaults`, under the same keys Android uses in `SharedPreferences`):
   `deck`, `requiredFrames` (1-10, default 5), `stabilityRule` (`run` or `majority`), `cameraLens`
-  (`wide` or `ultraWide`), `hapticStrength` and `soundVolume` (0-1, default 0.5) and `developerTools`.
+  (`wide` or `ultraWide`), `hapticStrength` and `soundVolume` (0-1, default 0.5), `developerTools` and
+  `guideSeen`, set when the guide *So legst du die Karten* has opened by itself over the home screen, on a
+  fresh install as after an update; it stays closed with `JASSCARDEYE_SCREENSHOTS=1`.
   A stored value outside its range falls back to the default, and the two feedback values are read with
   `object(forKey:)`, because a missing key must not read as 0, which means off. The variant, the
   discipline, last trick, factor and torch are not persisted. Earlier versions stored the former default

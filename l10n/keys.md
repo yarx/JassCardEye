@@ -75,6 +75,25 @@ words appear on the website's *Anleitung* and have to match there.
 | `home.demo_note` | Under the start button in the demo: counting works, only the points are blurred. |
 | `count.start` | The start button on the home screen and at the bottom of *Neue Zählung*. |
 
+## Laying the cards
+
+The page behind the question mark on the home screen, which also opens by itself at the first start.
+Two drawings side by side, three short sentences below, all on one screen without scrolling on the
+smallest iPhone - so every text here is as short as it can be. The website shows the same drawings
+with the same words.
+
+| Key | Context |
+|---|---|
+| `guide.title` | Title of the page, and read aloud for the question-mark button that opens it. |
+| `guide.good` | Over the left drawing, green with a check mark: cards stacked one on the other. Half a phone's width. |
+| `guide.bad` | Over the right drawing, red with a cross: the same cards spread out. As `guide.good`. |
+| `guide.stack_title` | Bold first line of the first rule: the cards are laid one at a time. |
+| `guide.stack_text` | The rest of the first rule. At most two lines. |
+| `guide.beside_title` | Bold first line of the second rule: cards do not lie next to each other. |
+| `guide.beside_text` | The reason for the second rule. At most two lines. |
+| `guide.frame_title` | Bold first line of the third rule: the whole card is in the camera picture. |
+| `guide.frame_text` | How the phone is held for that. At most three lines. |
+
 ## Score
 
 The score row has three columns of a third each: own points, what is counted, the opponents'.

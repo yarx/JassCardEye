@@ -377,6 +377,15 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
             prefs.edit { putBoolean(DEVELOPER_TOOLS_KEY, value) }
         }
 
+    private var guideSeenState by mutableStateOf(false)
+
+    var guideSeen: Boolean
+        get() = guideSeenState
+        set(value) {
+            guideSeenState = value
+            prefs.edit { putBoolean(GUIDE_SEEN_KEY, value) }
+        }
+
     /** Whether the next session is recorded end to end. Chosen before starting, next to the start button. */
     var recordSession by mutableStateOf(false)
 
@@ -432,6 +441,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         hapticState = restoredFeedback(HAPTIC_KEY)
         soundState = restoredFeedback(SOUND_KEY)
         developerToolsState = prefs.getBoolean(DEVELOPER_TOOLS_KEY, false)
+        guideSeenState = prefs.getBoolean(GUIDE_SEEN_KEY, false)
 
         // The analysis thread and the feedback objects read their own copies, so they are seeded explicitly.
         settings.set(FrameSettings(frames = framesState, rule = ruleState, deck = deckState, variant = variant))
@@ -652,5 +662,6 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         private const val HAPTIC_KEY = "hapticStrength"
         private const val SOUND_KEY = "soundVolume"
         private const val DEVELOPER_TOOLS_KEY = "developerTools"
+        private const val GUIDE_SEEN_KEY = "guideSeen"
     }
 }

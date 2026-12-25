@@ -1,9 +1,11 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { CardGuide } from '../../card-guide';
+
 @Component({
   selector: 'app-anleitung',
-  imports: [RouterLink],
+  imports: [CardGuide, RouterLink],
   templateUrl: './anleitung.html',
 })
 export class Anleitung {
@@ -15,7 +17,7 @@ export class Anleitung {
     },
     {
       title: 'Only one card lies on top',
-      text: 'The app always counts the card that lies on top. If a card in the air partly covers it, the app waits until the view is clear again.',
+      text: 'The cards go on top of each other, not side by side: the app always counts the card that lies on top. If a card in the air partly covers it, the app waits until the view is clear again.',
     },
     {
       title: 'The whole card in the picture',

@@ -1,6 +1,6 @@
 # Datenschutzerklärung JassCardEye
 
-*Stand: 14. September 2026*
+*Stand: 25. Dezember 2026*
 
 Veröffentlicht auf https://jasscardeye.yarx.ch/de/datenschutz (`src/web/src/app/pages/de/datenschutz.html`).
 Beide Fassungen sagen dasselbe, ebenso die übrigen Sprachen (`privacy.en.md`, `privacy.fr.md`,
@@ -9,8 +9,9 @@ Beide Fassungen sagen dasselbe, ebenso die übrigen Sprachen (`privacy.en.md`, `
 ## Kurz gefasst
 
 JassCardEye sammelt keine Daten. Die Kamerabilder werden auf dem Gerät ausgewertet und sofort
-verworfen, die App hat keine eigene Netzwerkverbindung, es gibt kein Benutzerkonto und keine Analyse-
-oder Werbedienste. Von sich aus speichert die App nur ihre Einstellungen.
+verworfen, die App hat keine eigene Netzwerkverbindung, es gibt kein Benutzerkonto und keine
+Analyse- oder Werbedienste. Von sich aus speichert die App nur ihre Einstellungen und den Vermerk,
+dass die Kurzanleitung gezeigt wurde.
 
 ## Verantwortlich
 
@@ -26,9 +27,11 @@ Start des Zählbildschirms erfragt und lässt sich in den Systemeinstellungen je
 ## Was auf dem Gerät gespeichert wird
 
 Von sich aus speichert die App nur Einstellungen, etwa das zuletzt gewählte Blatt, Objektiv,
-Stabilität und Zählweise, Vibration und Ton. Sie liegen in den App-Einstellungen des Geräts und dienen
-nur dazu, dass die App beim nächsten Start gleich eingestellt ist. Beim Löschen der App werden sie
-entfernt. Auf Android nimmt die App nicht an der Sicherung in ein Google-Konto teil.
+Stabilität und Zählweise, Vibration und Ton, sowie den Vermerk, dass die Kurzanleitung gezeigt
+wurde. Sie liegen in den App-Einstellungen des Geräts und dienen nur dazu, dass die App beim
+nächsten Start gleich eingestellt ist und die Kurzanleitung nicht jedes Mal erscheint. Beim Löschen
+der App werden sie entfernt. Auf Android nimmt die App nicht an der Sicherung in ein Google-Konto
+teil.
 
 ## Kauf
 

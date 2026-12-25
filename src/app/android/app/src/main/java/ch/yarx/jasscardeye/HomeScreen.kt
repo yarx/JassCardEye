@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material3.Button
@@ -50,9 +51,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,10 +83,18 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun HomeScreen(model: LiveDetectionModel, lastResult: CountResult?, onStart: () -> Unit) {
     val store = LocalStore.current
+    var showGuide by rememberSaveable { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showStart by remember { mutableStateOf(false) }
     var showPurchase by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!model.guideSeen && !BuildConfig.SCREENSHOTS) {
+            model.guideSeen = true
+            showGuide = true
+        }
+    }
 
     Box(
         Modifier
@@ -103,18 +114,22 @@ fun HomeScreen(model: LiveDetectionModel, lastResult: CountResult?, onStart: () 
             Spacer(Modifier.weight(1f))
             StartButton(model, locked = !store.unlocked) { showStart = true }
         }
-        // Two doors: the page to read next to the sheet to change things in.
+        // Three doors: how to lay the cards, the page to read, and the sheet to change things in.
         Row(
             Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = 12.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            RoundIconButton(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.guide_title)) { showGuide = true }
             RoundIconButton(Icons.Outlined.Info, stringResource(R.string.about_title)) { showAbout = true }
             RoundIconButton(Icons.Outlined.Settings, stringResource(R.string.settings_title)) { showSettings = true }
         }
     }
 
+    if (showGuide) {
+        GuideSheet(model.deck) { showGuide = false }
+    }
     if (showSettings) {
         SettingsSheet(model) { showSettings = false }
     }

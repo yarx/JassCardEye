@@ -1,6 +1,6 @@
 # Déclaration de protection des données JassCardEye
 
-*État : 14 septembre 2026*
+*État : 25 décembre 2026*
 
 Publiée sur https://jasscardeye.yarx.ch/fr/datenschutz (`src/web/src/app/pages/fr/datenschutz.html`).
 Les deux disent la même chose, comme les autres langues - qui modifie l’une modifie toutes les autres.
@@ -9,7 +9,8 @@ Les deux disent la même chose, comme les autres langues - qui modifie l’une m
 
 JassCardEye ne collecte aucune donnée. Les images de la caméra sont analysées sur l’appareil et
 aussitôt rejetées, l’app n’a pas de connexion réseau propre, il n’y a pas de compte utilisateur ni
-de service d’analyse ou de publicité. De sa propre initiative, l’app n’enregistre que ses réglages.
+de service d’analyse ou de publicité. De sa propre initiative, l’app n’enregistre que ses réglages
+et la mention que le petit guide a été affiché.
 
 ## Responsable
 
@@ -26,10 +27,11 @@ les réglages du système.
 ## Ce qui est enregistré sur l’appareil
 
 De sa propre initiative, l’app n’enregistre que des réglages, par exemple le dernier jeu choisi,
-l’objectif, la stabilité et la règle, la vibration et le son. Ils se trouvent dans les réglages de
-l’app sur l’appareil et servent uniquement à ce que l’app soit réglée de la même façon au prochain
-démarrage. Ils sont supprimés avec l’app. Sur Android, l’app ne participe pas à la sauvegarde dans
-un compte Google.
+l’objectif, la stabilité et la règle, la vibration et le son, ainsi que la mention que le petit
+guide a été affiché. Ils se trouvent dans les réglages de l’app sur l’appareil et servent uniquement
+à ce que l’app soit réglée de la même façon au prochain démarrage et que le petit guide n’apparaisse
+pas chaque fois. Ils sont supprimés avec l’app. Sur Android, l’app ne participe pas à la sauvegarde
+dans un compte Google.
 
 ## Achat
 

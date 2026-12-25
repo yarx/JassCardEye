@@ -7,6 +7,7 @@ struct HomeView: View {
     @Bindable var model: LiveDetectionModel
     @Environment(Store.self) private var store
 
+    @State private var showGuide = false
     @State private var showSettings = false
     @State private var showAbout = false
     @State private var showPurchase = false
@@ -33,8 +34,12 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(white: 0.07).ignoresSafeArea())
             .toolbar {
-                // Two doors: the page to read next to the sheet to change things in.
+                // Three doors: how to lay the cards, the page to read, and the sheet to change things in.
                 ToolbarItemGroup(placement: .primaryAction) {
+                    Button { showGuide = true } label: {
+                        Image(systemName: "questionmark.circle")
+                    }
+                    .accessibilityLabel(String(localized: "guide.title", defaultValue: "So legst du die Karten"))
                     Button { showAbout = true } label: {
                         Image(systemName: "info.circle")
                     }
@@ -44,6 +49,11 @@ struct HomeView: View {
                     }
                     .accessibilityLabel(String(localized: "settings.title", defaultValue: "Einstellungen"))
                 }
+            }
+            .sheet(isPresented: $showGuide) {
+                GuideView(deck: model.deck)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $showAbout) {
                 AboutView(developerTools: $model.developerTools, unlocked: store.unlocked)
@@ -73,6 +83,7 @@ struct HomeView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear(perform: showGuideOnFirstStart)
         // The scanner is a session: it exists only while counting, and takes camera and model with
         // it when it goes.
         #if os(iOS)
@@ -91,6 +102,12 @@ struct HomeView: View {
             .frame(minWidth: 420, minHeight: 700)
         }
         #endif
+    }
+
+    private func showGuideOnFirstStart() {
+        guard !model.guideSeen, !LiveDetectionModel.takesStoreScreenshots else { return }
+        model.guideSeen = true
+        showGuide = true
     }
 
     private var header: some View {

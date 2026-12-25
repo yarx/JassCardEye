@@ -11,6 +11,16 @@
   "home.demo_note": "The demo counts like the paid app - only the points stay blurred.",
   "count.start": "Start counting",
 
+  "guide.title": "How to lay the cards",
+  "guide.good": "Like this",
+  "guide.bad": "Not like this",
+  "guide.stack_title": "One after the other.",
+  "guide.stack_text": "Lay each card on the previous one. Slightly shifted is fine.",
+  "guide.beside_title": "Not side by side.",
+  "guide.beside_text": "Otherwise the app doesn't know which card is on top.",
+  "guide.frame_title": "Fully in the picture.",
+  "guide.frame_text": "Hold the phone above the pile until all corners of the top card are visible.",
+
   "score.mine": "my points",
   "score.mine_factor": "my points ×%1$d",
   "score.card_points": "%1$d card points",
@@ -152,7 +162,7 @@
   "about.credits_note": "The suit marks come from Wikimedia Commons and are used unchanged.",
   "about.public_domain": "public domain",
   "about.privacy": "Privacy",
-  "about.privacy_text": "The app collects no data. The camera images are analysed on the device and not stored; the app has no internet connection, no account and no ads. Only your settings stay on the device.",
+  "about.privacy_text": "The app collects no data. The camera images are analysed on the device and not stored; the app has no internet connection, no account and no ads. Only your settings and a note that the short guide was shown stay on the device.",
   "about.libraries": "Libraries",
   "about.libraries_text.ios": "Apart from Apple's frameworks, the app uses no third-party libraries.",
   "about.libraries_text.android": "The app uses AndroidX with Jetpack Compose and CameraX, LiteRT by Google and the Kotlin standard library, all under the Apache License 2.0."

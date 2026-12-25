@@ -13,6 +13,7 @@ What the app does, on both platforms alike:
 - Demo and purchase - the blurred points and the one purchase
 - Settings - recognition model, lens, stability, feedback, purchase
 - About page - *Über*
+- Guide - *So legst du die Karten*, by itself at the first start and behind the question mark
 - Developer tools - *Bild* and *Session aufzeichnen*, shown by five taps on *Firma*
 
 This file is about *how* the Android app does it, and about every place where Android asked for a
@@ -29,6 +30,7 @@ one step. The Kotlin sources are in `app/src/main/java/ch/yarx/jasscardeye/`, th
 |---|---|---|
 | `JassCardEyeApp`, `ContentView` | `MainActivity` | entry point; switches between home and a counting session, provides the `Store` |
 | `HomeView` | `HomeScreen` | home screen and the settings sheet (`SettingsSheet`) |
+| `GuideView` | `GuideScreen` | *So legst du die Karten* (`GuideSheet`): the drawn good and bad example and three rules |
 | `StartSheet` | `StartSheet` | *Neue Zählung*: deck, discipline, last trick, factor |
 | `ScanView` | `ScanScreen` | the counting session, the manual card picker, the camera-refused notice |
 | `AboutView` | `AboutScreen` | *Über* (`AboutSheet`), with the five taps that show the developer tools |
@@ -192,7 +194,7 @@ app a buyer gets, so build and app are set up for that first:
 - only `JassCardEye-c.*` in `app/src/main/assets/models/` - with more variants the settings show
   *Erkennungsmodell*, which the released app does not have;
 - a debug build with `-Pjasscardeye.screenshots=true`, which leaves out the viewfinder's "Emulator:
-  Testvideo statt Kamera" note;
+  Testvideo statt Kamera" note and keeps the guide from opening by itself;
 - the developer tools hidden: no *Session aufzeichnen* on the home screen (five taps on *Firma* toggle
   them);
 - *Stabilität* at 1 while counting, because the emulator analyses only a frame or two per second - and
@@ -305,7 +307,7 @@ The build takes these properties, each with `-P`:
 |---|---|
 | `jasscardeye.testVideo` | another path of the emulator's test video |
 | `jasscardeye.emulatorCamera` | the emulator's emulated camera instead of the video |
-| `jasscardeye.screenshots` | store screenshots: no emulator note over the viewfinder |
+| `jasscardeye.screenshots` | store screenshots: no emulator note over the viewfinder, no guide at the first start |
 | `jasscardeye.versionName`, `jasscardeye.versionCode` | version and build number, passed by the release script |
 | `jasscardeye.allowUnsigned` | a release build without upload key and versionCode, not meant for Play |
 
@@ -568,7 +570,8 @@ on every pull request too.
   score bar.
 - **Persistence.** `SharedPreferences` (file `settings`) under the keys the iOS app uses in
   `UserDefaults`: `requiredFrames`, `stabilityRule`, `cameraLens`, `deck`, `hapticStrength`,
-  `soundVolume`, `developerTools`. A stored value out of range falls back to the default. The
+  `soundVolume`, `developerTools`, `guideSeen`. A stored value out of range falls back to the
+  default. `guideSeen` is set when the guide has opened by itself, on a fresh install as after an update. The
   discipline, the torch and the recognition variant are not kept, and the purchase is never stored by
   the app - Play is asked.
 - **The session recorder** feeds an H.264 encoder (30 fps, a key frame every second) through its input
