@@ -69,6 +69,7 @@ python3 src/tools/check_run_plan.py
 python3 src/tools/check_dataset.py output/dataset data/real/val
 python3 src/tools/test_sweep.py
 python3 src/tools/test_create_pod.py
+python3 src/tools/test_launch.py
 python3 src/tools/test_manifest.py
 python3 src/tools/test_evaluate_sessions.py
 python3 src/tools/render3d/test_scene.py
