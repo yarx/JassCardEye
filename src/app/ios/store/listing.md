@@ -9,13 +9,14 @@ lesen.
 
 | Feld | Inhalt |
 |---|---|
-| Version | 1.0.0 |
-| Build | 1107, Modell der Variante c aus dem Trainingslauf `<run-id>` (steht in `models.json` des Builds) |
-| Eingereicht | zusammen mit dem In-App-Kauf in einer Übermittlung |
-| Freigabe | manuell - veröffentlicht wird von Hand |
+| Im Store | 1.0.1 (Build 1201) |
+| Nächste Version | 1.0.2 (Build 1202), am 25.12.2026 vorbereitet, noch nicht eingereicht |
+| Modell | Variante c aus dem Trainingslauf `20261223-0413-914822c` (steht in `models.json` des Builds) |
+| In-App-Kauf | mit Version 1.0.0 eingereicht |
+| Freigabe | manuell - veröffentlicht wird von Hand; bei jeder neuen Version nachsehen, denn 1.0.1 stand auf automatisch |
 | Exportkonformität | wird nicht pro Build gefragt: `ITSAppUsesNonExemptEncryption` ist `NO` (`project.yml`) |
 
-## Produktseite (Version 1.0.0)
+## Produktseite (Version 1.0.2)
 
 | Feld | Inhalt |
 |---|---|
@@ -26,7 +27,7 @@ lesen.
 | Support-URL | https://jasscardeye.yarx.ch/support |
 | Marketing-URL | https://jasscardeye.yarx.ch |
 | Copyright | 2026 YARX GmbH |
-| Screenshots iPhone | 6,5"-Feld: `store/screenshots/6.5/*.png` (1284 × 2778) - Start, Neue Zählung, Zählen, Einstellungen; siehe «Screenshots» |
+| Screenshots iPhone | «Dynamic Island, grosses Display»: `store/screenshots/6.9/*.png` (1320 × 2868); «Face ID, grosses Display»: `store/screenshots/6.5/*.png` (1284 × 2778). Reihenfolge: Start, Zählen, Neue Zählung, Einstellungen; siehe «Screenshots» |
 
 Die Schlüsselwörter belegen 99 der 100 Zeichen.
 
@@ -41,13 +42,19 @@ Die Schlüsselwörter belegen 99 der 100 Zeichen.
 > • Falsch erkannte Karte antippen und entfernen
 > • Erkennung direkt auf dem iPhone, ohne Internet
 
+**Neues in dieser Version (1.0.2):**
+
+> • Karten werden zuverlässiger erkannt und seltener falsch gezählt
+> • Der Bildschirm bleibt beim Zählen an
+
 ## Weitere Sprachen
 
 Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`), und App Store Connect listet
-die Sprachen aus dem Build. Die Produktseite ist heute nur auf Deutsch eingetragen; für jede weitere
+die Sprachen aus dem Build. Version 1.0.2 ist noch ohne die Übersetzungen gebaut und spricht nur Deutsch.
+Die Produktseite ist heute nur auf Deutsch eingetragen; für jede weitere
 Sprache kommt unter *App-Informationen → Lokalisierung* eine Lokalisierung dazu, mit den Texten unten.
-Name, URLs und Copyright bleiben gleich. Die Jassbegriffe folgen `l10n/<Sprache>.json`; welche davon ein
-jassender Mensch schon geprüft hat, steht in `l10n/README.md`.
+Name, URLs und Copyright bleiben gleich. Die Jassbegriffe folgen `l10n/<Sprache>.json`; ihr Stand steht
+in `l10n/README.md`.
 
 ### Französisch
 
@@ -158,7 +165,11 @@ eigenen Netzwerkcode, nur StoreKit fragt beim App Store nach, und die Zahlung wi
 
 **Kontakt:** Raphael Bolliger, support@yarx.ch
 
-**Anmerkungen für die App-Prüfung:**
+**Anmerkungen für die App-Prüfung.** Zuoberst steht ein Satz zur Version; für 1.0.2:
+
+> Version 1.0.2 improves the card recognition and keeps the screen on while counting. No other new functionality.
+
+Darunter bei jeder Version derselbe Text:
 
 > Keine Anmeldung nötig. Ohne Jasskarten lässt sich die App trotzdem ausprobieren: «Zählen starten»,
 > eine Spielart wählen und im Zählbildschirm über «Karte fehlt?» Karten von Hand hinzufügen.
@@ -188,14 +199,14 @@ eigenen Netzwerkcode, nur StoreKit fragt beim App Store nach, und die Zahlung wi
 
 `store/screenshots/6.9/*.png` (1320 × 2868) kommen aus dem Simulator «iPhone 17 Pro Max»;
 `store/screenshots/6.5/*.png` (1284 × 2778, ohne Alphakanal) sind daraus skaliert und zugeschnitten,
-für das 6,5"-Feld. Vier Bilder: Start mit einer letzten Zählung, Neue Zählung, Zählen mit erkannter
-Karte, Einstellungen.
+für das Feld «Face ID, grosses Display». Vier Bilder: Start mit einer letzten Zählung, Neue Zählung,
+Zählen mit erkannter Karte, Einstellungen.
 
-**Stand der eingecheckten Bilder.** Sie zeigen einen Build ohne Demo und Kauf und mit allen vier
-Modellen im Bundle. Darum zeigen Start und Zählen lesbare Punkte ohne «Punkte freischalten», und die
-Einstellungen zeigen den Abschnitt «Erkennungsmodell», den die ausgelieferte App mit nur einem Modell
-nicht hat, aber keinen Abschnitt «Kauf». Eine neue Aufnahme nach der folgenden Anleitung gleicht sie
-der ausgelieferten App an.
+**Stand der deutschen Bilder.** Aufgenommen am 25.12.2026 auf «iPhone 17 Pro Max» (iOS 26.5) mit dem
+Modell von Version 1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus
+`src/tools/make_test_video.py`. Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte,
+«Punkte freischalten» ohne Preis, kein Abschnitt «Erkennungsmodell», 5 Bilder als Standard und den
+Abschnitt «Kauf».
 
 ### Neu aufnehmen
 
@@ -225,7 +236,7 @@ der ausgelieferten App an.
      `03-zaehlen.png`
    - «Fertig», der Startbildschirm zeigt die letzte Zählung: `01-start.png`. Sie lebt nur, solange die
      App läuft - zwischen Zählen und diesem Bild die App nicht neu starten.
-   - Zahnrad: `04-einstellungen.png`
+   - Zahnrad, das Blatt am Griff ganz nach oben ziehen: `04-einstellungen.png`
 6. Statusleiste zurücksetzen und den 6,5"-Satz ableiten (braucht Pillow): auf 1284 Pixel Breite
    skalieren, oben und unten je 6 Pixel wegschneiden, ohne Alphakanal speichern.
 
@@ -242,8 +253,11 @@ der ausgelieferten App an.
    EOF
    ```
 
-In App Store Connect werden die Dateien von Hand ins 6,5"-Feld gezogen; ein Upload per Skript geht
-dort nicht.
+In App Store Connect gehören sie unter *Alle Grössen in «Medienverwaltung» anzeigen* in zwei Felder: der
+Satz `6.9` zu «iPhone mit Dynamic Island (grosses Display)», der Satz `6.5` zu «iPhone mit Face ID (grosses
+Display)». Neue Bilder kommen hinten dazu, die alten sind einzeln zu entfernen. Das Pflichtfeld «iPhone
+mit Dynamic Island (mittleres Display)» bleibt leer und übernimmt die vorhandenen Bilder; das Feld für
+das iPhone Duo ist optional.
 
 ### Je Sprache
 
@@ -264,5 +278,6 @@ zwölf französische Karten aus `data/cards` auf einen Stapel legt. Sie zeigen d
 ausgelieferte App: verwischte Punkte, «Punkte freischalten» ohne Preis, keine Entwicklerwerkzeuge, kein
 Abschnitt «Erkennungsmodell». Ohne Preis, weil ein Screenshot je Sprache in mehreren Ländern erscheint
 und der Simulator den Preis aus der Sandbox mit amerikanischem Storefront lädt ($5.99); aufgenommen
-wurde darum mit einer abweichenden Bundle-ID, zu der die Sandbox kein Produkt kennt. Die deutschen
-Bilder sind die älteren, oben beschriebenen.
+wurde darum mit einer abweichenden Bundle-ID, zu der die Sandbox kein Produkt kennt - die deutschen Bilder
+ebenso. In den Einstellungen zeigen diese drei Sätze noch 3 Bilder, den früheren Standard; vor dem
+Eintragen einer Sprache sind sie neu aufzunehmen.

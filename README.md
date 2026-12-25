@@ -33,7 +33,7 @@ alike. Each part of the code has its own README for the details.
   (`evaluate_sessions.py`). [README](src/training/README.md)
 - **`src/scripts`** - what a training pod runs, the sweep that removes orphaned pods, and the release
   scripts of both apps. [Training pipeline](src/training/pipeline.md)
-- **`src/tools/render3d`** - counting sequences rendered in 3D by Blender, as an experiment next to the 2D
+- **`src/tools/render3d`** - counting sequences rendered in 3D by Blender, as an addition to the 2D
   generator. [README](src/tools/render3d/README.md)
 - **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep, session scoring, app texts), the
   measure of the cards' paper white, and the generators of the icons, the tick sound and the apps' string

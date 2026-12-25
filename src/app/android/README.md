@@ -196,7 +196,7 @@ app a buyer gets, so build and app are set up for that first:
 - the developer tools hidden: no *Session aufzeichnen* on the home screen (five taps on *Firma* toggle
   them);
 - *Stabilität* at 1 while counting, because the emulator analyses only a frame or two per second - and
-  back to 3 afterwards.
+  back to 5, the default, before the picture of the settings.
 
 ```bash
 cd src/app/android
@@ -208,21 +208,20 @@ adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
 adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
-adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4
+adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e fully true
 adb shell am broadcast -a com.android.systemui.demo -e command network -e mobile hide
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
 ```
 
 Then count the test video for about three minutes and take *Zählen* once most of the pile is on it;
 *Fertig* gives *Start* its last count, *Zählen starten* opens *Neue Zählung*, the gear opens
-*Einstellungen*. Each one with `adb exec-out screencap -p > store/screenshots/01-start.png` (then
-`02-neue-zaehlung`, `03-zaehlen`, `04-einstellungen`). Afterwards set *Stabilität* back to 3 and undo
-the emulator with `adb shell wm size reset` and
+*Einstellungen*, pulled up by its handle. Each one with
+`adb exec-out screencap -p > store/screenshots/01-start.png` (then `02-neue-zaehlung`, `03-zaehlen`,
+`04-einstellungen`). Afterwards undo the emulator with `adb shell wm size reset` and
 `adb shell am broadcast -a com.android.systemui.demo -e command exit`.
 
-An emulator without a Google account runs the demo, so the points come out blurred. The committed
-screenshots differ from that: they show readable points and, with all four models bundled, the
-*Erkennungsmodell* section; taking them again is open (`store/listing.md`).
+An emulator without a Google account runs the demo, so the points come out blurred, as they do in a fresh
+install from Play. What the committed screenshots show and when they were taken is in `store/listing.md`.
 
 **Another language** is the same run with the app set to it first, and the images in a folder of that
 language (`store/screenshots/fr/`), the German ones staying where they are. Without a filmed pile,

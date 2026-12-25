@@ -13,8 +13,14 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Play App-Signatur | aktiv; der Fingerabdruck des Upload-Schlüssels steht in `src/scripts/lib/release.sh` |
 | Interner Test | Testerliste «Intern»; ein Lauf des `Release`-Workflows mit den Standardwerten lädt dorthin |
 | Lizenztester | Einstellung des Entwicklerkontos, gilt für alle Apps des Kontos |
-| Produktion | 1.0.0 (1107) aus dem internen Test hochgestuft, 177 Länder, Versionshinweis de-DE; zur Prüfung eingereicht |
+| Produktion | 1.0.1 (1201) ist live, in 178 Ländern und Regionen |
+| Nächste Version | 1.0.2 (1203) aus dem internen Test hochgestuft, 100 %, am 25.12.2026 als Entwurf gespeichert, noch nicht eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
 | Verwaltete Veröffentlichung | an: eine freigegebene Version geht erst mit «Veröffentlichen» live |
+
+**Versionshinweis 1.0.2 (de-DE):**
+
+> • Karten werden zuverlässiger erkannt und seltener falsch gezählt
+> • Der Bildschirm bleibt beim Zählen an
 
 ## Store-Eintrag
 
@@ -25,22 +31,20 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Kurzbeschreibung (max. 80) | Zählt die Karten nach dem Jass mit der Kamera, Karte für Karte. |
 | App-Symbol | `store/icon-512.png` (512 × 512, aus `src/tools/make_android_icon.py`) |
 | Vorstellungsgrafik | `store/feature-graphic.png` (1024 × 500, aus demselben Skript) |
-| Screenshots Telefon | `store/screenshots/*.png` (1080 × 2160, 1:2) aus dem Emulator: Start, Neue Zählung, Zählen, Einstellungen. Ablauf: «Store screenshots» in `src/app/android/README.md` |
+| Screenshots Telefon | `store/screenshots/*.png` (1080 × 2160, 1:2) aus dem Emulator, in der Reihenfolge Start, Zählen, Neue Zählung, Einstellungen. Ablauf: «Store screenshots» in `src/app/android/README.md` |
 | Kategorie | App, *Unterhaltung* |
 | Kontakt E-Mail | support@yarx.ch |
 | Website | https://jasscardeye.yarx.ch |
 | Datenschutzerklärung | https://jasscardeye.yarx.ch/datenschutz |
 
-**Zu den Screenshots.** Die eingecheckten Bilder zeigen die App ohne Demo: Die Punkte sind lesbar,
-ohne Unschärfe und ohne «Punkte freischalten». Ausserdem sind alle vier Modelle in der App, darum
-zeigen die Einstellungen den Abschnitt *Erkennungsmodell*, den die veröffentlichte App mit nur einem
-Modell nicht hat. Der Zählbildschirm zeigt die Bildrate des Emulators (2 FPS). Sie neu aufzunehmen ist
-offen.
+**Zu den Screenshots.** Die deutschen Bilder sind am 25.12.2026 aufgenommen, mit dem Modell von Version
+1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus `src/tools/make_test_video.py`. Sie zeigen die
+App, wie sie nach dem Laden aussieht: verwischte Punkte, «Punkte freischalten», kein *Erkennungsmodell*,
+5 Bilder als Standard. Der Zählbildschirm zeigt die Bildrate des Emulators (2 FPS).
 
-Die Sätze `fr/`, `it/` und `en/` sind neuer: aufgenommen mit dem Modell von Version 1.0.1 (Lauf
-`20260917-0000-75d6401`) und dem Testvideo aus `src/tools/make_test_video.py`, mit der Demo wie in der
-veröffentlichten App - verwischte Punkte, «Punkte freischalten», kein *Erkennungsmodell*. Der
-Zählbildschirm zeigt auch hier die Bildrate des Emulators (1 FPS).
+Die Sätze `fr/`, `it/` und `en/` sind älter: aufgenommen mit dem Modell von Version 1.0.1 (Lauf
+`20260917-0000-75d6401`), sonst gleich. In den Einstellungen zeigen sie noch 3 Bilder, den früheren
+Standard; vor dem Eintragen einer Sprache sind sie neu aufzunehmen.
 
 **Beschreibung (max. 4000):**
 
@@ -55,11 +59,11 @@ Zählbildschirm zeigt auch hier die Bildrate des Emulators (1 FPS).
 
 ## Weitere Sprachen
 
-Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`). Der Store-Eintrag ist heute nur
-auf Deutsch eingetragen; jede weitere Sprache kommt unter *Store-Präsenz → Store-Einträge → Übersetzungen
-verwalten* dazu, mit den Texten unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die
-Jassbegriffe folgen `l10n/<Sprache>.json`; welche davon ein jassender Mensch schon geprüft hat, steht in
-`l10n/README.md`.
+Die App spricht Deutsch, Französisch, Italienisch und Englisch (`l10n/`); Version 1.0.2 ist noch ohne
+die Übersetzungen gebaut und spricht nur Deutsch. Der Store-Eintrag ist heute nur auf Deutsch
+eingetragen; jede weitere Sprache kommt unter *Store-Präsenz → Store-Einträge → Übersetzungen verwalten*
+dazu, mit den Texten unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die Jassbegriffe folgen
+`l10n/<Sprache>.json`; ihr Stand steht in `l10n/README.md`.
 
 ### Französisch
 
