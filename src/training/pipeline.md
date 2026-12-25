@@ -254,10 +254,11 @@ produced, and a failed variant still leaves the figures that show why it failed.
 **The run id is `<UTC date>-<UTC time>-<short commit>-<launch>`**, in the form
 `20260101-1200-abc1234-18326`. Sortable, readable, and it says which code produced the run - the three
 things a folder name in object storage has to do. The launch is the last five digits of the Actions run
-id: it keeps two runs apart that start in the same minute on the same commit, which happens whenever a
-series of runs is dispatched in a row. The whole Actions run id is in the manifest. A run on the desk has
-no launch and ends with the commit, and so do the runs from before the launch was part of the id; those
-ids stay valid. `src/scripts/name_run.sh` builds the id.
+id: it keeps two launches apart that name their runs in the same minute on the same commit. Launches from
+one branch wait for each other, but launches from two branches that point at the same commit do not. The
+whole Actions run id is in the manifest. A run on the desk has no launch and ends with the commit, and so
+do the runs from before the launch was part of the id; those ids stay valid. `src/scripts/name_run.sh`
+builds the id.
 
 **`pod.log` is what the pod says about itself**, as opposed to what the training says. That matters
 exactly when the part *after* the training went wrong, and by then the pod is gone. It is uploaded

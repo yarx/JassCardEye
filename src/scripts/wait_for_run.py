@@ -26,10 +26,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runstore  # noqa: E402
 
 
-def writing_pod(manifest: dict) -> str | None:
-    return (manifest.get("machine") or {}).get("pod_id")
-
-
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -49,15 +45,17 @@ def main() -> int:
     while time.time() < deadline:
         manifest = runstore.read_json(args.run_id)
         if manifest:
-            writer = writing_pod(manifest)
+            machine = manifest.get("machine") or {}
+            writer = machine.get("pod_id")
             if writer != args.pod_id:
-                print(f"The manifest of {args.run_id} names pod {writer}, not this launch's own pod "
+                named = f"pod {writer}" if writer else "no pod"
+                print(f"The manifest of {args.run_id} names {named}, but this launch rented pod "
                       f"{args.pod_id}.", file=sys.stderr)
                 return 1
             print("The run is alive:")
             print(f"  state:  {manifest.get('state')}")
             print(f"  commit: {str(manifest.get('git_sha'))[:7]}")
-            print(f"  gpu:    {manifest['machine'].get('gpu')}")
+            print(f"  gpu:    {machine.get('gpu')}")
             return 0
         time.sleep(args.poll_seconds)
 
