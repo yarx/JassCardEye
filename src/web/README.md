@@ -134,7 +134,8 @@ one language at a time, German unless a language is named.
   the languages built, and a translation with a message the site no longer has all stop the build.
 - **A new language** needs its locale in `angular.json` and `src/app/languages.ts`, its pages, its
   `messages.<language>.json`, its privacy policy as `privacy.<language>.md`, and its folder in
-  `pagesByLanguage` in `src/app/app.routes.ts`. The app texts are separate, in `l10n/`.
+  `pagesByLanguage` in `src/app/app.routes.ts`. The build stops when one of the three lists lacks the
+  language. The app texts are separate, in `l10n/`.
 - **The screenshots** on the start page are per language, `public/screens/<language>/`; the German ones
   lie directly in `public/screens/`.
 

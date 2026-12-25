@@ -1,15 +1,16 @@
 import { Routes } from '@angular/router';
 
+import { currentLanguage, LanguageCode } from './languages';
+
 // Every language is a build of its own (see "Languages" in src/web/README.md), and its pages are prose written
-// for that language: pages/<language>/. The routes load the pages of the language being built, as one chunk;
-// a development build without a language is German.
+// for that language: pages/<language>/. The routes load the pages of the language being built, as one chunk.
 const pagesByLanguage = {
   de: () => import('./pages/de'),
   fr: () => import('./pages/fr'),
   it: () => import('./pages/it'),
   en: () => import('./pages/en'),
-};
-const pages = pagesByLanguage[($localize.locale ?? 'de') as keyof typeof pagesByLanguage] ?? pagesByLanguage.de;
+} satisfies Record<LanguageCode, () => Promise<unknown>>;
+const pages = pagesByLanguage[currentLanguage];
 
 // The addresses are the same in every language, so a page and its translations differ only in the language path.
 export const routes: Routes = [

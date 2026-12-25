@@ -279,12 +279,21 @@ def check_kotlin(source: dict, problems: Problems) -> None:
             problems.add(f"{key}: not used in the Android app")
 
 
+def yaml_text(text: str, key: str) -> str | None:
+    """The value of a key as YAML folds it: its line and every deeper indented one below, joined by spaces."""
+    found = re.search(rf"^( *){re.escape(key)}:[ ]*(.*(?:\n(?:\1 +.*|[ ]*(?=\n)))*)", text, re.MULTILINE)
+    if not found:
+        return None
+    first, *continued = found.group(2).rstrip().split("\n")
+    lines = continued if re.fullmatch(r">[+-]?", first.strip()) else [first, *continued]
+    return " ".join(line.strip() for line in lines)
+
+
 def check_info_plist(source: dict, problems: Problems) -> None:
     """The Info.plist needs its values even with a catalog beside it; they have to be the German ones."""
     text = PROJECT_YML.read_text(encoding="utf-8")
     for key, plist_key in INFO_PLIST.items():
-        found = re.search(rf"INFOPLIST_KEY_{plist_key}:\s*(?:>-\s*\n\s*)?(.+)", text)
-        if not found or found.group(1).strip() != source[key]:
+        if yaml_text(text, f"INFOPLIST_KEY_{plist_key}") != source[key]:
             problems.add(f"project.yml: INFOPLIST_KEY_{plist_key} has to be {SOURCE}.json's {key}: {source[key]}")
 
 

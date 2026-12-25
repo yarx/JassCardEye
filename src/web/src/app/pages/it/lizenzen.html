@@ -34,10 +34,10 @@
         </tr>
       </thead>
       <tbody>
-        @for (mark of marks; track mark.file) {
+        @for (mark of marks; track mark.page) {
           <tr class="border-t border-line">
             <td class="px-4 py-3">
-              <a [href]="commonsPage(mark.file)" target="_blank" rel="noopener" class="font-semibold text-jass underline">{{ mark.name }}</a>
+              <a [href]="mark.page" target="_blank" rel="noopener" class="font-semibold text-jass underline">{{ mark.name }}</a>
             </td>
             <td class="px-4 py-3">{{ mark.author }}</td>
             <td class="px-4 py-3">{{ mark.licence }}</td>

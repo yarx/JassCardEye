@@ -9,5 +9,13 @@ export const languages = [
   { code: 'en', name: 'English' },
 ] as const;
 
+export type LanguageCode = (typeof languages)[number]['code'];
+
 /** The language of this build; a development build without a language is German. */
-export const currentLanguage: string = $localize.locale ?? 'de';
+export const currentLanguage: LanguageCode = knownLanguage($localize.locale ?? 'de');
+
+function knownLanguage(locale: string): LanguageCode {
+  const language = languages.find(({ code }) => code === locale);
+  if (!language) throw new Error(`The site is built in "${locale}", which src/app/languages.ts does not list`);
+  return language.code;
+}
