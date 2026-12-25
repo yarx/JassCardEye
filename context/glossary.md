@@ -34,7 +34,7 @@ table; the code uses the English tokens next to them.
 | **Start sheet** (*Neue Zählung*) | The screen before a session: deck, discipline, last trick, factor. |
 | **Pile** | The cards counted so far in a session, shown as chips. |
 | **Commit** | A card landing on the pile - once the stability rule accepts it, or when added by hand with *Karte fehlt?*. Tap and tick fire on a commit. |
-| **Stability rule** (*Zählweise*) | When a detection becomes a commit: *Serie* (the same top card in N frames in a row; the default) or *Mehrheit* (N of the last 2N−1 frames, with no other uncounted card appearing more than once). N is 3 by default, adjustable from 1 to 10. |
+| **Stability rule** (*Zählweise*) | When a detection becomes a commit: *Serie* (the same top card in N frames in a row; the default) or *Mehrheit* (N of the last 2N−1 frames, with no other uncounted card appearing more than once). N is 5 by default, adjustable from 1 to 10. |
 | **Suppressed card** | A card removed by tapping its chip; it is not counted again while it is still on top. |
 | **Demo** / **Freigeschaltet** | The free app with blurred points, and the app after the purchase. |
 | **Punkte zählen** | The one in-app purchase, product `ch.yarx.jasscardeye.counting`. |
@@ -50,11 +50,14 @@ table; the code uses the English tokens next to them.
 | **Variant A, B, C** | The three approaches compared in the thesis. **C** `detect`: one detector with 72 classes (shipped). **A** `classify_full`: classify the whole image (72 classes + `none`). **B**: **B₁** `locate` finds the card as an oriented box, **B₂** `classify_crop` classifies the rectified crop. After the thesis only C is pursued. |
 | **OBB** | Oriented bounding box: four corners in the order top-left, top-right, bottom-right, bottom-left. |
 | **Rectified crop** | The top card cut out along its OBB and straightened to 246×384 - what B₂ sees. |
-| **Negative** | An image in which no card should be recognised: empty table, a flying or covering card, a card clearly cut off by the border, or a real photo. Negatives have no box label and sit under `none` for A. |
+| **Negative** | An image in which no card should be recognised: empty table, a flying or covering card, a card clearly cut off by the border, a card the lamp's reflection washes out, or a real photo. Negatives have no box label and sit under `none` for A. |
+| **Light colour** | The cast a phone's white balance leaves on a scene, drawn per generated image as the blue-to-red ratio of the card's paper white (B90/R90, 0.74-1.25). |
+| **Glare** | The lamp's reflection on the glossy card faces and on a varnished table: a soft wash where the mirror law puts it. A top card it makes unreadable becomes a negative. |
 | **Real negative** | A photograph without cards (`data/negatives/`) used as a negative. |
 | **RunPlan** | What the image index decides in a run: the camera tilt (swept evenly 0-60°) and the deck (half the run each). |
 | **Seed, count** | Together with the commit they identify a generated dataset; it is regenerated for every run, never stored. |
 | **Source of truth / derived parts** | The committed part of a dataset (`images/`, `detect/labels/`, `locate/labels/`, `classes.txt`) and what `rebuild` derives from it. |
+| **Session test set** | `data/real/sessions`: the verified ground truth of ten recorded counting sessions, which card landed on which frame; a model is counted on them end to end with `evaluate_sessions.py`. The videos are kept outside the repository. |
 | **Validation set** | `data/real/val`: 813 hand-labelled real photos and video frames - 305 with a French card, 208 with a German card, 300 negatives - never trained on. There is no separate test set. |
 | **JassCardEye Dataset Tool** | The Avalonia app in `src/tools/dataset/Viewer`: browse a dataset, label photos, extract and review video frames. |
 

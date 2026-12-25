@@ -23,14 +23,14 @@ Core ML for the iOS app, LiteRT for the Android app - with a record of where it 
 take their model from a run the same way.
 
 For scale: a run of variant c with 200 000 images and 20 epochs on an NVIDIA H100 80GB HBM3
-generates its dataset in about 24 minutes and trains in about two and a half hours.
+generates its dataset in about 24 minutes and trains in about two and a half hours; the A100 pod that
+trained the shipped model took 36 minutes to generate. The light colour and the lamp's reflection
+make the generator about a seventh slower, so generation takes 30–45 minutes on a pod.
 
 This document says how the pipeline works and how to operate it.
 
 ## Needs attention
 
-- **RunPod retires its REST API v1 on 15 November 2026.** Every RunPod call in this pipeline uses
-  v1; "On the API version" at the end lists what has to move.
 - **The sweep acts on every pod of the RunPod account**, not only on pods this pipeline created: any
   pod older than 26 hours is terminated, and any pod older than an hour without a run folder is
   reported at every sweep.
@@ -76,6 +76,13 @@ it breaks in a script that also runs on the desk.
 | `--imgsz` | `640` | rendered and trained image size |
 | `--batch` | `64` | |
 | `--workers`, `--close-mosaic`, `--warmup-epochs` | Ultralytics' own | handed to `train.py` only when given |
+| `--start-run` | none | train on from the best weights of this earlier run instead of the pretrained model |
+| `--fine-tune-rate` | `0.002` | the learning rate with `--start-run` |
+| `--extra-dataset` | none | variant c: a second dataset, by its name in the run store |
+| `--extra-repeat` | `1` | how often an epoch sees the second dataset |
+| `--whole-cards` | off | variant c: a card cut off by mosaic or scaling loses its label |
+| `--camera-effects` | off | variant c: blur, noise, exposure, compression and a lamp's reflection on the training images |
+| `--save-period` | off | keep the weights of every n-th epoch |
 | `--device` | `auto` | CUDA, else Apple MPS, else CPU |
 | `--out` | `artifacts/` | where the run is collected |
 | `--run-id` | `<UTC date>-<UTC time>-<short commit>` | the name of the run folder |
@@ -99,8 +106,13 @@ how. A dataset is identified by the commit, which carries the generator and the 
 and the image count, which decides each image's camera tilt and deck. The manifest records all three,
 so nothing has to be stored to guarantee comparability.
 
+The one exception is a dataset of [3D counting sequences](../tools/render3d/README.md). It needs Blender
+and hours to render, and its pixels are not the same on every machine, so it is rendered once and kept
+in the run store as `00-datasets/<name>.tar`. `src/scripts/fetch_dataset.py --upload <name> <folder>`
+puts one there, a run fetches it with `--extra-dataset <name>`, and the manifest records the name.
+
 What that buys: no dataset registry, and no upload and download of the images. What it costs: the
-generation time on the rented machine - about 25 minutes for 200 000 images, a franc or so - against
+generation time on the rented machine - 30–45 minutes for 200 000 images, a franc or so - against
 a much smaller pile of moving parts.
 
 The results are the opposite case, and they *are* stored. The asymmetry is the point: a dataset that
@@ -121,6 +133,13 @@ commit the branch pointed at when the run was dispatched.
 | `epochs` | `20` | a whole number above zero |
 | `imgsz` | `640` | a whole number above zero |
 | `batch` | `64` | a whole number above zero |
+| `close_mosaic` | `10` | a whole number: the last epochs, which train without mosaic |
+| `whole_cards`, `camera_effects` | off | variant c only; see [Fine-tuning](README.md#fine-tuning-for-fewer-wrong-counts) |
+| `extra_dataset` | blank, meaning none | variant c only: the name of a dataset in the run store |
+| `extra_repeat` | `1` | a whole number above zero |
+| `start_run` | blank, meaning the pretrained model | the id of a run that holds the same variants |
+| `fine_tune_rate` | `0.002` | a decimal below 1; used with `start_run` only |
+| `keep_epochs` | off | keeps the weights of every epoch, not only the best and the last |
 | `max_hours` | `20` | a whole number above zero: the ceiling at which the pod stops the training |
 | `image_tag` | blank, meaning `latest` | letters, digits, dot, underscore and dash; a commit of `main` runs the image built from it |
 
@@ -135,8 +154,8 @@ The launch job then
 
 1. names the run, `<UTC date>-<UTC time>-<short commit>`,
 2. picks the image - `:latest`, unless `image_tag` names another,
-3. creates the pod through the RunPod API, named after the run and carrying everything it needs in
-   its environment,
+3. creates the pod through the RunPod API (`src/scripts/create_pod.py`), named after the run and
+   carrying everything it needs in its environment,
 4. waits up to 20 minutes for the run's first `manifest.json` to appear in Azure - and if none does,
    deletes the pod and fails rather than leaving a GPU billing for nothing,
 5. writes the pod id, the image, the results folder and the ceiling into the run summary.
@@ -147,10 +166,39 @@ the image, the clone and the Azure credentials at once. That holds only when Azu
 without an account the wait passes immediately and proves nothing. The job has a second reason to
 stay: the pod clones with the job's own `GITHUB_TOKEN`, which expires when the job ends.
 
+### The fine-tuning recipe
+
+Run `20261223-0413-914822c` trained on from the shipped model for four epochs, on 20 000 generated images
+and 20 000 images of 3D sequences, and counts no card wrong on the recorded sessions:
+
+```bash
+gh workflow run train.yml --ref <branch> \
+    -f variants=c -f count=20000 -f seed=5 -f epochs=4 -f batch=32 -f close_mosaic=1 \
+    -f whole_cards=true -f camera_effects=true -f extra_dataset=table3d-20k \
+    -f start_run=20260917-0000-75d6401 -f fine_tune_rate=0.002 -f keep_epochs=true -f max_hours=2
+```
+
+It took a quarter of an hour on an A100, ten and a half minutes of it training. What each part is for
+and how the model counts is in [Fine-tuning](README.md#fine-tuning-for-fewer-wrong-counts).
+
+**`table3d-20k`** holds 20 000 images from about 15 000 sequences, 15 885 of them with a labelled card. It
+is four renders of 5000 images, `make_dataset.py --count 5000` with the seeds 101 to 104, put into one
+folder. Side by side on an M4 Max with EEVEE they took a little over four hours. A replacement can be
+rendered in one go:
+
+```bash
+python3 src/tools/render3d/make_dataset.py --count 20000 --seed 101 --out output/dataset3d
+AZURE_STORAGE_ACCOUNT=jasscardeye python3 src/scripts/fetch_dataset.py --upload <name> output/dataset3d
+```
+
+Give it a name of its own: an upload replaces a dataset of the same name, and the runs that name it in
+their manifest could then no longer be repeated.
+
 ### The pod
 
-`docker/start.sh` is the pod's whole life. Everything it needs arrives as environment variables when
-the pod is created:
+`docker/start.sh` is the pod's whole life. The pod fetches it from the commit that trains, so a
+change to it takes effect with the run that carries it; the copy in the image serves a pod opened by
+hand. Everything it needs arrives as environment variables when the pod is created:
 
 | Variable | Set by | Meaning |
 |---|---|---|
@@ -169,10 +217,10 @@ commit and takes the token out of its git configuration straight after the check
 **The pod's name is the run id**, and the sweep relies on it: it finds a pod's run by the pod's name.
 A pod renamed by hand can no longer be judged by its run.
 
-The GPU types are written into `train.yml`, taken from the "GPU ID" column of
-<https://docs.runpod.io/references/gpu-types>. Five are offered in this order of preference - A100
-80GB PCIe, H100 80GB HBM3, H100 NVL, H100 PCIe, L40S - and RunPod takes the first that is free.
-Capacity is never guaranteed, and for a model this small even the last of them is ample. Each pod
+The GPU types are written into `src/scripts/create_pod.py`, taken from the "GPU ID" column of
+<https://docs.runpod.io/references/gpu-types>. RunPod places one type per request, so the script
+offers five in this order of preference - A100 80GB PCIe, H100 80GB HBM3, H100 NVL, H100 PCIe,
+L40S - until one is free. Capacity is never guaranteed, and for a model this small even the last of them is ample. Each pod
 gets one GPU, a 120 GB container disk and no network volume, so whatever is on the pod is gone with
 it. The disk is sized for the dataset: the generator writes every variant, about 86 KB per image, so
 500 000 images take ~43 GB and a million ~86 GB.
@@ -192,6 +240,9 @@ it. The disk is sized for the dataset: the generator writes every variant, about
         results.png  confusion_matrix.png  PR_curve.png  …   (the box heads c and b1 only)
     b1/ …
 ```
+
+Beside the runs lies `00-datasets/`, with the datasets a run can fetch. Everything that lists runs skips
+a folder whose name begins with `00-`.
 
 **A folder, not a zip.** A zip is complete only at the very end, which is the one moment a long run
 cannot be relied on to reach. A folder can be written into while the run is still going: the log and
@@ -235,6 +286,8 @@ holds it to account in CI.
 run_id  state  started_at  updated_at  finished_at  git_sha
 dataset          count, seed, generate_seconds, reproduce
 config           variants (in training order), model_size, epochs, imgsz, batch
+recipe           start_run, fine_tune_rate, extra_dataset, extra_repeat, whole_cards,
+                 camera_effects, close_mosaic
 current_variant  the variant training now
 progress         its epoch, the number of epochs, and the fitness so far
 machine          host, gpu, pod_id, github_run_id, max_run_seconds
@@ -242,6 +295,9 @@ variants         per variant: state (pending, finished, failed, unreadable), exi
                  note ("aborted after completion"), train_seconds,
                  headline ("mAP@50 …" or "top-1 …"), metrics
 ```
+
+Runs before the end of December 2026 have no `recipe`. For those the inputs are in the log of the launch
+job, whose id is `machine.github_run_id`.
 
 `max_run_seconds` is there so the watchdog can judge a run by the ceiling it was actually given. The
 `headline` is decided once, where the record is written, because which number says whether a variant
@@ -313,7 +369,7 @@ for.
 
 | | Mechanism | Covers | Blind to |
 |---|---|---|---|
-| **1** | `docker/start.sh` traps its own exit and calls `DELETE /v1/pods/<id>`, ten attempts over five minutes. The training runs under `timeout $MAX_RUN_SECONDS`, which sends TERM and five minutes later KILL. | Normal end, a failing script, a hung training, a crashed variant. | A container killed outright, or one that cannot reach the RunPod API. |
+| **1** | `docker/start.sh` traps its own exit and calls `DELETE /v2/pods/<id>`, ten attempts over five minutes. RunPod deletes the pod itself when the container ends (`terminateOnExit`) and stops it an hour after its ceiling (`stopAt`). The training runs under `timeout $MAX_RUN_SECONDS`, which sends TERM and five minutes later KILL. | Normal end, a failing script, a hung training, a crashed variant. | A container killed outright, or one that cannot reach the RunPod API. |
 | **2** | When layer 1 cannot delete the pod, the pod says so on Telegram at once - no key, or the HTTP code it got back. | A self-termination that is broken rather than absent: somebody can act within minutes. | It is an alarm, not an action. A container killed outright cannot raise it either. |
 | **3** | `src/scripts/sweep_pods.py`, every half hour in `cleanup-orphan-pods`, reads the manifest of the run the pod is named after and removes the pod when the run says `finished` or `failed`, when `updated_at` is more than an hour old, or when the pod is older than the run's own ceiling plus half an hour. | A crashed or wedged container - the case nothing inside the pod can report. | Up to 90 minutes - an hour of silence plus the interval - and GitHub's scheduling slack. Any pod whose manifest it cannot read. |
 | **4** | An absolute age cap in the same sweep, 26 hours, applied to every pod of the RunPod account whatever its run claims. | Everything above failing at once; pods created by hand. | Nothing. This is the floor. |
@@ -321,19 +377,21 @@ for.
 Details that matter:
 
 - **Stop is not terminate.** A pod that merely stops still bills for its disk. Every layer issues
-  `DELETE`, never a stop - and so does the launch job when a pod never writes a manifest.
+  `DELETE`, and so does the launch job when a pod never writes a manifest. Only RunPod's own
+  `stopAt` stops; layer 4 clears what it leaves.
 - **Ending a run by hand** is the same call: *Terminate* (not *Stop*) in the RunPod console, or
-  `curl -X DELETE https://rest.runpod.io/v1/pods/<pod id> -H "Authorization: Bearer $RUNPOD_API_KEY"`.
+  `curl -X DELETE https://api.runpod.io/v2/pods/<pod id> -H "Authorization: Bearer $RUNPOD_API_KEY"`.
   The pod id is in the launch job's summary and in the manifest (`machine.pod_id`). What was uploaded
   until then stays in the run folder; its manifest keeps saying `running` with an `updated_at` that
   no longer moves.
 - **An hour of silence, not ten minutes.** A false positive kills a healthy training; a false
   negative costs an hour of GPU. A living run really does go quiet while it generates the dataset -
-  about 25 minutes at 200 000 images - and for the length of one epoch, so the threshold has to
+  30–45 minutes at 200 000 images - and for the length of one epoch, so the threshold has to
   clear both comfortably. The tight ceiling is the pod's own `timeout`, not this sweep.
 - **Whenever layer 3 or 4 has to act, layer 1 failed.** The sweep says so loudly - in the workflow
   summary and on Telegram - because a self-termination that quietly stopped working would otherwise
-  only ever surface as a bill. A dry run writes the summary and sends nothing.
+  only ever surface as a bill. A dry run writes the summary and sends nothing. A sweep that cannot
+  list the pods fails instead of passing as a clean one.
 - **The sweep runs every half hour**, at minutes 13 and 43, rather than every few hours. With no
   completion event to catch an orphan the moment it appears, the interval plus the stale threshold
   *is* the worst case a dead pod bills for. GitHub starts scheduled runs late and now and then skips
@@ -525,16 +583,22 @@ run has no inputs.
 |---|---|
 | `src/scripts/run_training.sh` | the entire run; works on a laptop and in the pod |
 | `src/training/train.py` | trains one variant with Ultralytics |
+| `src/training/augmentation.py` | the detector's own augmentation: whole cards, camera effects, a lamp's reflection |
 | `src/scripts/report_epoch.sh` | the one thing the training loop knows about the pipeline |
 | `src/scripts/write_run_json.py` | what one variant achieved |
 | `src/scripts/write_manifest.py` | the run-level record: state, parameters, every variant at a glance |
 | `src/scripts/upload_run.sh` | one file or folder into the run's folder in Azure; a no-op without an account |
 | `src/training/notify.py` | the Telegram messages; silent when unconfigured |
 | `src/scripts/runstore.py` | the one place that knows where a run's records live and how to read one |
+| `src/scripts/fetch_dataset.py` | brings a dataset of 3D sequences from the run store, or puts one there |
+| `src/scripts/fetch_weights.py` | brings the best weights of an earlier run, to train on from them |
 | `src/scripts/wait_for_run.py` | what the launch job waits for: the run's first manifest |
+| `src/scripts/create_pod.py` | rents the pod, type by type until one is free, and deletes it when it never came alive |
+| `src/tools/test_create_pod.py` | checks that against a stand-in server in CI |
 | `src/scripts/sweep_pods.py` | the watchdog's judgement, testable without renting anything |
 | `src/tools/test_sweep.py` | holds that judgement to account in CI: eleven decisions, and one sweep against a stand-in server |
-| `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished |
+| `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished, and what it records of the recipe |
+| `src/tools/test_augmentation.py` | checks which cards keep their label in a training image; needs the training environment |
 | `src/tools/check_dataset.py` | the consistency check the run applies to both datasets before training |
 | `src/training/fetch_run.py` | the way back: list runs, fetch one, export it with its provenance |
 | `src/training/export.py` | Core ML and LiteRT export, also used by `fetch_run.py` |
@@ -544,20 +608,15 @@ run has no inputs.
 | `.github/workflows/cleanup.yml` | `cleanup-orphan-pods`: the sweep, every half hour |
 | `.github/actions/fetch-model/action.yml` | how a release takes its model from a run |
 
-Creating a pod is orchestration and lives in `train.yml` as `curl` and `jq`, where its only caller
-is. Deciding whether to *destroy* one is not orchestration, and it does not live there: it is the
-most expensive judgement in the project in both directions, so it lives in a script with a test. It
-also has to run on a laptop, which rules out `date -d`.
+Deciding whether to *destroy* a pod is the most expensive judgement in the project in both directions, so
+it lives in a script with a test and not in the workflow. It also has to run on a laptop, which rules out
+`date -d`.
 
 The pipeline's own Python - `write_run_json.py`, `write_manifest.py`, `runstore.py`,
-`wait_for_run.py`, `sweep_pods.py`, `notify.py` - uses the standard library only, because it runs on
-the pod's and the runners' bare Python, where no virtual environment exists. Only `train.py` and
-`export.py` need Ultralytics.
+`create_pod.py`, `wait_for_run.py`, `fetch_dataset.py`, `fetch_weights.py`, `sweep_pods.py`, `notify.py` -
+uses the standard library only, because it runs on the pod's and the runners' bare Python, where no
+virtual environment exists. Only `train.py`, `augmentation.py` and `export.py` need Ultralytics.
 
-**On the API version.** Every RunPod call uses `https://rest.runpod.io/v1`, which RunPod retires on
-**15 November 2026**. The successor is `https://api.runpod.io/v2`, with nested request fields
-(`image`, `disk`, `gpu: {id, count}`) and list responses wrapped as `{"pods": [...]}`. Five calls in
-three places have to move: creating the pod and deleting it after a failed wait in `train.yml`; the
-self-termination in `docker/start.sh`, which is baked into the image and so needs an image build;
-and listing and deleting in `src/scripts/sweep_pods.py`, whose base URL comes from `RUNPOD_API_BASE`
-and whose listing already accepts a wrapped array.
+**On the API version.** Every RunPod call uses `https://api.runpod.io/v2`: creating and deleting a pod
+in `src/scripts/create_pod.py`, the self-termination in `docker/start.sh`, and listing and deleting in
+`src/scripts/sweep_pods.py`. `RUNPOD_API_BASE` points the two scripts at a stand-in for the tests.

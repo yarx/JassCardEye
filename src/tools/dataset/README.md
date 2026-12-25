@@ -9,7 +9,7 @@ The .NET solution that makes and inspects the training data of JassCardEye:
 | `Generation` (`JassCardEye.Dataset.Generation`) | The render engine on SkiaSharp: scenes, camera, light, labels, the dataset writer, the rebuild and the run plan |
 | `Cli` (`JassCardEye.Dataset.Cli`) | The command line: `generate`, `rebuild`, `plan`, `classes`, `backgrounds` |
 | `Viewer` (`JassCardEye.Dataset.Viewer`) | **JassCardEye Dataset Tool**, a desktop app on Avalonia: browse a dataset and correct its labels, label real photos, extract frames from a video |
-| `Checks` (`JassCardEye.Dataset.Checks`) | The rules of the tool that need no window, held to account: reading a recognition log, the anomalies, and what a model's answer turns into when a label is proposed. CI runs it |
+| `Checks` (`JassCardEye.Dataset.Checks`) | The rules that need no window or picture, held to account: reading a recognition log, the anomalies, what a model's answer turns into when a label is proposed, and the generator's light colour, lamp reflection and glare label rule. CI runs it |
 
 What the data looks like and why – scene model, label variants, negatives, dataset layout,
 determinism – is described in
@@ -25,7 +25,8 @@ determinism – is described in
 - **macOS**, to delete reviewed frames recoverably: they go to the Trash through the system's `trash`
   command. Where that command is missing, deleted frames are gone for good, and the tool says so.
 - **Python 3**, for the checks next to this solution (`src/tools/check_dataset.py`,
-  `src/tools/check_run_plan.py`).
+  `src/tools/check_run_plan.py`); `src/tools/measure_card_white.py` needs the training environment
+  `src/training/.venv` for numpy, Pillow and OpenCV.
 - **The training environment and the weights of variant B**, only to have a label proposed while
   labelling photos (see *Label photos*): `src/training/.venv` with Ultralytics (see
   [src/training/README.md](../../training/README.md)), and one training run holding both stages:
@@ -76,6 +77,9 @@ dotnet run -c Release --project src/tools/dataset/Cli -- generate --count 2000
 | `--border-flying` | `0.25` | Share of positives with a blurred card clipping in from the border |
 | `--slight-blur` | `0.3` | Share of positives whose top card is slightly motion-blurred |
 | `--aligned-stacks` | `0.05` | Share of frames showing a squared deck instead of a scattered heap |
+| `--light-colour` | `on` | `on` or `off`; `off` renders every scene in the scans' own colour instead of a light colour that leaves the top card's paper at B/R 0.74–1.25 |
+| `--wood-tables` | `0.25` | Share (0–1) of the generated tables that are varnished wood; only wood shows the lamp's reflection as a streak |
+| `--glare` | `0.75` | Share (0–1) of the lamp-lit scenes in which the lamp is reflected on the cards (and on a wood table) |
 | `--real-negatives` | `data/negatives`, if it exists | Folder of card-free photos for the negatives; `""` switches them off |
 | `--real-negative-share` | `0.25` | Share of the negatives taken from those photos |
 | `--backgrounds` | none | Folder of own background photos, drawn flat for 85 % of the frames. Without it every background is a generated pattern |
@@ -86,6 +90,19 @@ dotnet run -c Release --project src/tools/dataset/Cli -- generate --count 2000
 
 Camera tilt and deck are not options: both follow from the image index and the count – see `plan`. A
 training run renders `--count 200000 --seed 1 --size 640 --tasks all` (`src/scripts/run_training.sh`).
+
+At the end `generate` prints how fast it rendered, how many images are labelled and how many are
+negatives, and what the lamp's reflection did: on how many fully visible top cards it lies, how many it
+washed out beyond reading – those are saved as negatives – and how many borderline reflections were
+drawn again. Beside the images it writes `look.csv`, one row per image with its light colour, table,
+reflection and verdict; the columns are in
+[data-pipeline.md, "Output"](../../../context/architecture/data-pipeline.md#output-ultralytics-layout).
+`src/tools/measure_card_white.py dataset <folder>` measures the paper white of the top cards of a
+dataset, and with `sessions output/sessions` that of the recorded sessions, to compare the two. Without
+more, it measures only the session frames where the app showed a card; with `--detections` and a cache
+folder of `src/training/evaluate_sessions.py` it measures every landed card of the session test set,
+the warmest frames included. It decodes each session video in order, because seeking lands on other
+frames in these files.
 
 ### rebuild
 
@@ -130,6 +147,7 @@ them: every background is generated from its image's seed.
 | `--count` | `8` | Number of patterns |
 | `--size` | `1024` | Edge length |
 | `--seed` | `1` | Seed |
+| `--wood` | off | Show the varnished wood tables instead of the cloth patterns |
 
 ## The dataset tool
 
@@ -138,7 +156,7 @@ dotnet run -c Release --project src/tools/dataset/Viewer
 ```
 
 The window is called **JassCardEye Dataset Tool**, and its sidebar says "Dataset tool". The sidebar
-holds four sections, each showing only its own controls. The status bar at the bottom names the file
+holds five sections, each showing only its own controls. The status bar at the bottom names the file
 on screen and offers ← and → to page through and −, Fit and + to zoom.
 
 ### Browse dataset
@@ -229,6 +247,13 @@ only touches the border is the ambiguous band and does not belong in the dataset
 that photo unsaved; a sample that is already in the dataset is removed with **Delete sample** in Browse
 dataset.
 
+**A card the lamp washes out** is labelled by the generator's glare rule
+([data-pipeline.md](../../../context/architecture/data-pipeline.md#a-card-the-lamp-washes-out-is-not-labelled)):
+when the reflection takes all four corner indices, half of the face, or half a pip or more of a 9, a new
+photo is saved with **No card (N)**; one that is hard to call is left unsaved. A 7, 8 or 10 whose corner
+index still reads keeps its label. The photos already in `data/real/val` have not been reviewed against
+this rule.
+
 ### Extract frames
 
 Turn a video into photos to label.
@@ -300,6 +325,37 @@ one timeline. The columns of the recognition log and what counts as an anomaly a
 On screen and in file names frames count from 1, as in Extract frames; the log's `frame` column counts
 from 0.
 
+### Simulate table
+
+A card laid onto a pile, rendered in 3D by Blender, and the label every frame of it would get in a
+dataset. The renderer, its parameters and its rules are in
+[src/tools/render3d/README.md](../render3d/README.md); what the experiment is for is in
+[data-pipeline.md, "3D counting sequences"](../../../context/architecture/data-pipeline.md#3d-counting-sequences).
+
+- **On the left** the scene: **Deck**, **Cards already on the pile**, **Table**, **Light**, whether **a
+  hand lays the card**, how the **camera** moves (held by hand, steady, or sweeping sideways), the
+  **seed**, and the **renderer** - EEVEE, about ten times faster, or Cycles. `random` draws the value
+  from the seed, so the same settings give the same scene again.
+- **Framing** places the pile near the middle of the table (`centre`) or near a visible edge (`edge`).
+  The default `random` mixes the two. Choose `room` for a lower view across the cards towards the
+  opposite chair. The lens stays focused near the pile.
+- **Render** writes the scene into a job and starts Blender without a window. The progress counts the
+  frames and **Stop** ends it. A 66-frame preview takes about half a minute with EEVEE on an M4 Max,
+  depending on how many frames need the glare check. The frames land
+  in `output/simulate/<scene>/`, and **Open a render…** shows one again.
+- **In the middle** the 3D frame with its label: the top card's outline in green for a positive, red for
+  a negative and amber for the ambiguous band a dataset leaves out, a dot on its first corner, and below
+  it why - how much of the card is visible, how it moves, whether a card is in the air, and how much of
+  its face a mirrored lamp washes out.
+- **On the right** a picture the 2D generator draws in the tool with the same deck, the same number of
+  cards under the top card and the same camera tilt. It is a scene of its own, not the 3D scene redrawn:
+  the generator takes only the seed number, so the cards, where they lie and the light differ.
+- **Below** the frames of the sequence, on a slider or with ← and →, and what the sequence holds: how
+  many positives, negatives and ambiguous frames, which renderer on which device, and how fast.
+
+It needs Blender - `$BLENDER`, `/Applications/Blender.app` or `blender` on the path - and has to be run
+from the repository, where the renderer and the card scans are.
+
 ### Keys
 
 | Key | Where | Action |
@@ -320,6 +376,7 @@ from 0.
 | Delete | correcting | delete the sample (press twice) |
 | Space, X | Review frames | mark or unmark the frame |
 | ← → | Analyse sessions | previous / next frame of the session |
+| ← → | Simulate table | previous / next frame of the sequence |
 
 Letters and digits do nothing while a text field has the focus.
 
@@ -337,8 +394,11 @@ For repeatable screenshots the tool can be driven from the environment, without 
 
 | Variable | Effect |
 |---|---|
-| `JASSCARDEYE_MODE` | `label`, `extract`, `review` or `sessions`: start in that section instead of Browse dataset |
-| `JASSCARDEYE_OPEN` | what to open – a dataset, the photos to label, the frames to review, or a session video |
+| `JASSCARDEYE_MODE` | `label`, `extract`, `review`, `sessions` or `simulate`: start in that section instead of Browse dataset |
+| `JASSCARDEYE_OPEN` | what to open – a dataset, the photos to label, the frames to review, a session video, or a rendered sequence |
+| `JASSCARDEYE_RENDER` | `1`: render a sequence with the page's settings (Simulate table) |
+| `JASSCARDEYE_SEED` | the seed of that sequence |
+| `JASSCARDEYE_FRAME` | how many frames on from the first to show (Simulate table) |
 | `JASSCARDEYE_FILE` | show the first image whose name contains this text |
 | `JASSCARDEYE_TAB` | `anomalies`, `cards` or `settings`: the tab of Analyse sessions to show |
 | `JASSCARDEYE_EDIT` | `1`: switch correcting on |

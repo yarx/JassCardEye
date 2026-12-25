@@ -11,12 +11,12 @@ namespace JassCardEye.Dataset.Generation;
 public static class PlaneProjection
 {
     public static (SKMatrix WorldToPixel, SKRect WorldBounds) ForCamera(
-        PinholeCamera camera, int size, float marginFraction = 0.02f)
+        PinholeCamera camera, int size, float marginFraction = 0.02f, float planeHeight = 0f)
     {
         Vector2[] refWorld = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
         var refPixel = new Vector2[4];
         for (int i = 0; i < 4; i++)
-            refPixel[i] = camera.Project(new Vector3(refWorld[i], 0f));
+            refPixel[i] = camera.Project(new Vector3(refWorld[i], planeHeight));
 
         var world2pixel = Homography.Compute(refWorld, refPixel);
         var pixel2world = Homography.Compute(refPixel, refWorld);

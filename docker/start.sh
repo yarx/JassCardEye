@@ -74,7 +74,7 @@ terminate_self() {
     log "terminating pod ${RUNPOD_POD_ID}"
     for attempt in $(seq 10); do
         CODE=$(curl -s -o /tmp/delete.out -w '%{http_code}' -X DELETE \
-                 "https://rest.runpod.io/v1/pods/${RUNPOD_POD_ID}" \
+                 "https://api.runpod.io/v2/pods/${RUNPOD_POD_ID}" \
                  -H "Authorization: Bearer ${KEY}")
         case "$CODE" in
             200|201|202|204|404|410) log "pod terminated (HTTP ${CODE})"; return 0 ;;

@@ -498,8 +498,10 @@ derives the Android icons from this file, so the two cannot drift apart.
   session with `.mixWithOthers`: it follows the media volume, sounds in silent mode and lets music play
   on. Both are warmed up when a session opens, so the first card is not the late one.
 - **Persisted settings** (`UserDefaults`, under the same keys Android uses in `SharedPreferences`):
-  `deck`, `requiredFrames` (1-10, default 3), `stabilityRule` (`run` or `majority`), `cameraLens`
+  `deck`, `requiredFrames` (1-10, default 5), `stabilityRule` (`run` or `majority`), `cameraLens`
   (`wide` or `ultraWide`), `hapticStrength` and `soundVolume` (0-1, default 0.5) and `developerTools`.
   A stored value outside its range falls back to the default, and the two feedback values are read with
   `object(forKey:)`, because a missing key must not read as 0, which means off. The variant, the
-  discipline, last trick, factor and torch are not persisted.
+  discipline, last trick, factor and torch are not persisted. Earlier versions stored the former default
+  of 3 frames on their first start, so a stored 3 is dropped once (`formerDefaultFramesDropped`); the
+  default itself is no longer stored. Android only ever stored a number changed by hand.

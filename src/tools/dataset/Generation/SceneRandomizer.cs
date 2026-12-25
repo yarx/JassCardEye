@@ -68,6 +68,57 @@ public sealed class SceneRandomizer(RandomizerOptions options, BackgroundSource 
             AlignedStack: aligned);
     }
 
+    public Scene WithLook(Scene scene, Random look)
+    {
+        var colour = DrawLightColour(look);
+        bool wood = look.NextDouble() < _options.WoodTableProbability;
+        bool reflects = look.NextDouble() < _options.LampReflectionProbability;
+        var glare = DrawGlare(look);
+        return scene with
+        {
+            Colour = _options.ColouredLight ? colour : null,
+            Background = scene.Background with { Wood = wood },
+            Glare = reflects && !scene.Light.Diffuse ? glare : null,
+        };
+    }
+
+    public LampGlare DrawGlare(Random look)
+    {
+        float lampHeight = _options.LampHeight.Draw(look);
+        var widths = look.NextDouble() < _options.WideGlareProbability
+            ? _options.WideGlareWidthCardWidths
+            : _options.GlareWidthCardWidths;
+        float width = widths.Draw(look);
+        float strength = _options.GlareStrength.Draw(look);
+        float haloScale = _options.GlareHaloScale.Draw(look);
+        float haloStrength = _options.GlareHaloStrength.Draw(look);
+        var levels = look.NextDouble() < _options.ClippedGlareProbability
+            ? _options.ClippedGlareBrightestChannel
+            : _options.GlareBrightestChannel;
+        float brightest = levels.Draw(look);
+        float sheenWidth = _options.SheenWidthCardWidths.Draw(look);
+        float sheenElongation = _options.SheenElongation.Draw(look);
+        float sheenStrength = _options.SheenStrength.Draw(look);
+        return new LampGlare(lampHeight, width, strength, haloScale, haloStrength, brightest,
+            sheenWidth, sheenElongation, sheenStrength);
+    }
+
+    private LightColour DrawLightColour(Random look)
+    {
+        double draw = look.NextDouble();
+        var band = _options.LightColourBands[^1];
+        foreach (var candidate in _options.LightColourBands)
+        {
+            if (draw < candidate.Share)
+            {
+                band = candidate;
+                break;
+            }
+            draw -= candidate.Share;
+        }
+        return new LightColour(band.PaperBlueToRed.Draw(look));
+    }
+
     /// <summary>
     /// Turns an already-drawn scattered heap into a squared deck, in place.
     ///
@@ -233,7 +284,8 @@ public sealed class SceneRandomizer(RandomizerOptions options, BackgroundSource 
                 Lerp(_options.MinDiffuseRadius, _options.MaxDiffuseRadius, rng),
                 Lerp(_options.MinDiffuseAmbient, _options.MaxDiffuseAmbient, rng),
                 Lerp(_options.MinShadowStrength, _options.MaxShadowStrength, rng) * 0.55f,
-                ShadowSoftness: 0.7f + (float)rng.NextDouble() * 0.3f);
+                ShadowSoftness: 0.7f + (float)rng.NextDouble() * 0.3f,
+                Diffuse: true);
         }
 
         var light = new SceneLight(

@@ -28,16 +28,23 @@ alike. Each part of the code has its own README for the details.
 - **`src/tools/dataset`** - the .NET solution that renders the synthetic training data: domain model
   (`Cards`), renderer (`Generation`), command line (`Cli`), and a desktop viewer for reviewing and
   labelling (`Viewer`). [Data pipeline](context/architecture/data-pipeline.md)
-- **`src/training`** - training (`train.py`), export to Core ML and LiteRT (`export.py`), and fetching the
-  results of a run (`fetch_run.py`). [README](src/training/README.md)
+- **`src/training`** - training (`train.py`), export to Core ML and LiteRT (`export.py`), fetching the
+  results of a run (`fetch_run.py`), and counting the recorded sessions end to end
+  (`evaluate_sessions.py`). [README](src/training/README.md)
 - **`src/scripts`** - what a training pod runs, the sweep that removes orphaned pods, and the release
   scripts of both apps. [Training pipeline](src/training/pipeline.md)
-- **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep, app texts) and the generators of
-  the icons, the tick sound and the apps' string resources.
+- **`src/tools/render3d`** - counting sequences rendered in 3D by Blender, as an experiment next to the 2D
+  generator. [README](src/tools/render3d/README.md)
+- **`src/tools`** - checks (scoring, pile, dataset, run plan, pod sweep, session scoring, app texts), the
+  measure of the cards' paper white, and the generators of the icons, the tick sound and the apps' string
+  resources.
 - **`l10n`** - the texts of both apps, one file per language, German as the source. [README](l10n/README.md)
 - **`src/web`** - the website: Angular, every page prerendered. [README](src/web/README.md)
 - **`data/cards`** - the 72 card scans the training images are rendered from, 36 per deck.
 - **`data/real/val`** - labelled real photos and video frames: the validation set.
+- **`data/real/sessions`** - the verified ground truth of ten recorded counting sessions: which card landed
+  on the pile on which frame. The videos stay in the YARX Dropbox, one ZIP per session.
+  [Data pipeline](context/architecture/data-pipeline.md#the-session-test-set)
 - **`docker`** - the training image the rented GPU pods run. [Training pipeline](src/training/pipeline.md)
 - **`doc`** - the thesis and the work journal, in LaTeX. [README](doc/README.md)
 - **`context`** - project knowledge. [README](context/README.md)
@@ -64,7 +71,10 @@ dotnet run -c Release --project src/tools/dataset/Cli -- rebuild --dataset data/
 python3 src/tools/check_run_plan.py
 python3 src/tools/check_dataset.py output/dataset data/real/val
 python3 src/tools/test_sweep.py
+python3 src/tools/test_create_pod.py
 python3 src/tools/test_manifest.py
+python3 src/tools/test_evaluate_sessions.py
+python3 src/tools/render3d/test_scene.py
 dotnet run -c Release --project src/tools/dataset/Checks
 
 # The Jass scoring and the pile, with nothing but Foundation

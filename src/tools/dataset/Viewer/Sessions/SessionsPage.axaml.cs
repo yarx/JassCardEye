@@ -29,6 +29,7 @@ public partial class SessionsPage : UserControl
 {
     /// <summary>The threshold both apps count with; a log without session info is taken to have used it.</summary>
     private const double AppThreshold = 0.6;
+    private const int AppFrames = 5;
 
     private sealed record OpenSession(string VideoPath, SessionVideo Video, SessionAnalysis Analysis, SessionInfo? Info,
         ReplaySettings? Recorded, string RecordedSource)
@@ -62,7 +63,7 @@ public partial class SessionsPage : UserControl
     private CancellationTokenSource? _loading;
     private int _frame;
     private byte[]? _jpeg;   // the frame on screen, exactly as ffmpeg delivered it; null while it loads
-    private ReplaySettings _settings = new(AppThreshold, StabilityRule.Run, 3);
+    private ReplaySettings _settings = new(AppThreshold, StabilityRule.Run, AppFrames);
     private bool _applying;
     private bool _settingsChosen;   // once settings were picked by hand, opening a session no longer replaces them
 

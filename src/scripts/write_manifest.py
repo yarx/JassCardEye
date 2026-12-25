@@ -129,6 +129,18 @@ def machine() -> dict:
     }
 
 
+def recipe(args) -> dict:
+    return {
+        "start_run": args.start_run,
+        "fine_tune_rate": args.fine_tune_rate,
+        "extra_dataset": args.extra_dataset,
+        "extra_repeat": args.extra_repeat,
+        "whole_cards": args.whole_cards,
+        "camera_effects": args.camera_effects,
+        "close_mosaic": args.close_mosaic,
+    }
+
+
 def create(args) -> dict:
     return {
         "run_id": args.run_id,
@@ -150,6 +162,7 @@ def create(args) -> dict:
             "imgsz": args.imgsz,
             "batch": args.batch,
         },
+        "recipe": recipe(args),
     }
 
 
@@ -170,6 +183,13 @@ def main() -> int:
     first.add_argument("--imgsz", type=int)
     first.add_argument("--batch", type=int)
     first.add_argument("--git-sha")
+    first.add_argument("--start-run", help="the earlier run whose best weights are trained on")
+    first.add_argument("--fine-tune-rate", type=float)
+    first.add_argument("--extra-dataset", help="the second dataset, by its name in the run store")
+    first.add_argument("--extra-repeat", type=int)
+    first.add_argument("--whole-cards", action="store_true")
+    first.add_argument("--camera-effects", action="store_true")
+    first.add_argument("--close-mosaic", type=int)
 
     later = p.add_argument_group("updates: what changed since the last write")
     later.add_argument("--state", choices=["starting", "generating", "running", "finished", "failed"])

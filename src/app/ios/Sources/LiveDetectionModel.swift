@@ -71,10 +71,21 @@ final class LiveDetectionModel {
 
     /// Nonisolated because the camera queue's copy of the settings is seeded with it, from a
     /// property initialiser that is not on the main actor.
-    nonisolated static let defaultFrames = 3
+    nonisolated static let defaultFrames = 5
     /// The range the settings stepper offers - also what a stored value is checked against.
     static let frameRange = 1...10
     private static let framesKey = "requiredFrames"
+    private static let formerDefaultFrames = 3
+    private static let formerDefaultFramesDroppedKey = "formerDefaultFramesDropped"
+
+    private static func dropStoredFormerDefaultFramesOnce() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: formerDefaultFramesDroppedKey) else { return }
+        if defaults.integer(forKey: framesKey) == formerDefaultFrames {
+            defaults.removeObject(forKey: framesKey)
+        }
+        defaults.set(true, forKey: formerDefaultFramesDroppedKey)
+    }
 
     /// How a card earns its place on the pile. Switchable so both can be tried against real piles -
     /// the second is expected to be the better trade, but that is reasoning, not a measurement.
@@ -424,9 +435,10 @@ final class LiveDetectionModel {
         // Restore the stability threshold. A missing key reads as 0, and a stored value can sit
         // outside the stepper's range, so anything unusable falls back to the default rather than
         // being trusted.
+        Self.dropStoredFormerDefaultFramesOnce()
         let savedFrames = UserDefaults.standard.integer(forKey: Self.framesKey)
         let frames = Self.frameRange.contains(savedFrames) ? savedFrames : Self.defaultFrames
-        requiredFrames = frames
+        if frames != requiredFrames { requiredFrames = frames }
 
         // Same for the counting rule; an unknown stored value falls back to the default, *Serie*.
         let savedRule = UserDefaults.standard.string(forKey: Self.ruleKey)

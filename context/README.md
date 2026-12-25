@@ -13,7 +13,7 @@ thesis lives in `doc/` - but the continuously maintained working basis.
 | 3 | `conventions.md` | How work is done here: both apps in one change, naming, language, code, data, workflows and documents. |
 | 4 | `glossary.md` | Jass terms and the terms of the ML setup. |
 | as needed | `architecture/recognition.md` | Every value from the camera to a counted card - confidence, threshold, stability rule, NMS, precision - whether it is measured, and where iOS and Android differ. |
-| as needed | `architecture/data-pipeline.md` | Generator concepts, determinism, dataset format, session recordings. |
+| as needed | `architecture/data-pipeline.md` | Generator concepts, determinism, dataset format, session recordings and the session test set. |
 
 ## Documentation outside this directory
 

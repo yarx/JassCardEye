@@ -36,6 +36,13 @@ BATCH=64
 WORKERS=""
 CLOSE_MOSAIC=""
 WARMUP_EPOCHS=""
+SAVE_PERIOD=""
+WHOLE_CARDS=""
+EXTRA_DATASET=""
+EXTRA_REPEAT=1
+START_RUN=""
+FINE_TUNE_RATE=0.002
+CAMERA_EFFECTS=""
 DEVICE=auto
 OUT="$REPO/artifacts"
 # Both filled in once the arguments are known - see below.
@@ -47,6 +54,9 @@ usage() {
     sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     echo "Options: --variant (comma separated, or 'all') --size --count --seed --epochs --imgsz"
     echo "         --batch --workers --close-mosaic --warmup-epochs --device --out --run-id --python"
+    echo "         --whole-cards --camera-effects --save-period (variant c, see train.py --help)"
+    echo "         --extra-dataset (a name in the run store, see fetch_dataset.py) --extra-repeat"
+    echo "         --start-run (an earlier run whose best weights are trained on) --fine-tune-rate"
     echo "         --no-upload (keep the results local even when Azure is configured)"
     exit "${1:-0}"
 }
@@ -63,6 +73,13 @@ while [ $# -gt 0 ]; do
         --workers)       WORKERS=$2; shift 2 ;;
         --close-mosaic)  CLOSE_MOSAIC=$2; shift 2 ;;
         --warmup-epochs) WARMUP_EPOCHS=$2; shift 2 ;;
+        --save-period)   SAVE_PERIOD=$2; shift 2 ;;
+        --whole-cards)   WHOLE_CARDS=1; shift ;;
+        --extra-dataset) EXTRA_DATASET=$2; shift 2 ;;
+        --extra-repeat)  EXTRA_REPEAT=$2; shift 2 ;;
+        --start-run)     START_RUN=$2; shift 2 ;;
+        --fine-tune-rate) FINE_TUNE_RATE=$2; shift 2 ;;
+        --camera-effects) CAMERA_EFFECTS=1; shift ;;
         --device)        DEVICE=$2; shift 2 ;;
         --out)           OUT=$2; shift 2 ;;
         --run-id)        RUN_ID=$2; shift 2 ;;
@@ -173,7 +190,12 @@ echo "   ${COUNT} images (seed ${SEED}), ${EPOCHS} epochs at ${IMGSZ}px"
 "$PYTHON" "$REPO/src/scripts/write_manifest.py" --artifacts "$OUT" --init \
     --run-id "$RUN_ID" --variants "$VARIANT_LIST" --size "$SIZE" \
     --count "$COUNT" --seed "$SEED" --epochs "$EPOCHS" --imgsz "$IMGSZ" --batch "$BATCH" \
-    --git-sha "$GIT_SHA"
+    --git-sha "$GIT_SHA" \
+    ${START_RUN:+--start-run "$START_RUN" --fine-tune-rate "$FINE_TUNE_RATE"} \
+    ${EXTRA_DATASET:+--extra-dataset "$EXTRA_DATASET" --extra-repeat "$EXTRA_REPEAT"} \
+    ${WHOLE_CARDS:+--whole-cards} \
+    ${CAMERA_EFFECTS:+--camera-effects} \
+    ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"}
 if [ "$UPLOAD" = 1 ] && [ -n "${AZURE_STORAGE_ACCOUNT:-}" ]; then
     echo "== check the way out =="
     "$REPO/src/scripts/upload_run.sh" "$OUT/manifest.json" "${RUN_ID}/manifest.json"
@@ -223,6 +245,18 @@ echo "   generated in ${GEN_SECONDS}s"
 echo "   dataset on disk: $(du -sh "$DATASET" 2>/dev/null | cut -f1), $(df -h "$DATASET" | awk 'NR==2 {print $4}') free"
 
 "$PYTHON" src/tools/check_dataset.py "$DATASET"
+
+if [ -n "$EXTRA_DATASET" ]; then
+    echo "== fetch extra dataset ${EXTRA_DATASET} =="
+    rm -rf "$REPO/output/extra"
+    "$PYTHON" src/scripts/fetch_dataset.py "$EXTRA_DATASET" "$REPO/output/extra"
+fi
+if [ -n "$START_RUN" ]; then
+    echo "== start from ${START_RUN} =="
+    for VARIANT in $VARIANT_LIST; do
+        "$PYTHON" src/scripts/fetch_weights.py "$START_RUN" "$VARIANT" "$REPO/output/start/${VARIANT}.pt"
+    done
+fi
 checkpoint running
 
 # ---------------------------------------------------------------- 3. train each variant
@@ -257,7 +291,12 @@ for VARIANT in $VARIANT_LIST; do
         --name "$VARIANT_RUN" \
         ${WORKERS:+--workers "$WORKERS"} \
         ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"} \
-        ${WARMUP_EPOCHS:+--warmup-epochs "$WARMUP_EPOCHS"}
+        ${WARMUP_EPOCHS:+--warmup-epochs "$WARMUP_EPOCHS"} \
+        ${SAVE_PERIOD:+--save-period "$SAVE_PERIOD"} \
+        ${WHOLE_CARDS:+--whole-cards} \
+        ${EXTRA_DATASET:+--extra-data "$REPO/output/extra" --extra-repeat "$EXTRA_REPEAT"} \
+        ${START_RUN:+--model "$REPO/output/start/${VARIANT}.pt" --fine-tune-rate "$FINE_TUNE_RATE"} \
+        ${CAMERA_EFFECTS:+--camera-effects}
     TRAIN_EXIT=$?
     set -e
     TRAIN_SECONDS=$(( $(date +%s) - TRAIN_START ))
