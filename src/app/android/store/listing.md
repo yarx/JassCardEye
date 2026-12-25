@@ -14,7 +14,7 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Interner Test | Testerliste «Intern»; ein Lauf des `Release`-Workflows mit den Standardwerten lädt dorthin |
 | Lizenztester | Einstellung des Entwicklerkontos, gilt für alle Apps des Kontos |
 | Produktion | 1.0.1 (1201) ist live, in 178 Ländern und Regionen |
-| Nächste Version | 1.0.2 (1204) aus dem internen Test hochgestuft, 100 %, am 25.12.2026 als Entwurf gespeichert, noch nicht eingereicht; Store-Eintrag in vier Sprachen als Entwurf, Versionshinweis erst auf Deutsch (siehe «Offen»); Modell aus dem Trainingslauf `20261223-0413-914822c` |
+| Nächste Version | 1.0.2 (1204) aus dem internen Test hochgestuft, 100 %, am 25.12.2026 zusammen mit dem Store-Eintrag in vier Sprachen zur Prüfung eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
 | Verwaltete Veröffentlichung | an: eine freigegebene Version geht erst mit «Veröffentlichen» live |
 
 **Versionshinweis 1.0.2 (de-DE)**, die übrigen Sprachen unter «Weitere Sprachen»:
@@ -43,6 +43,9 @@ von Version 1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus `src/tool
 Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte, «Punkte freischalten», kein
 *Erkennungsmodell*, 5 Bilder als Standard. Der Zählbildschirm zeigt die Bildrate des Emulators (1 bis 2
 FPS).
+
+**Erklärung zu KI-Assets.** Die Console verlangt sie im zweiten Schritt des Store-Eintrags (*Weiter*).
+Angegeben ist «Assets nicht kennzeichnen».
 
 **Beschreibung (max. 4000):**
 
@@ -179,6 +182,9 @@ einmalige Kauf «Punkte zählen». Jass wird gezählt, nicht um Geld gespielt: k
 
 **Zielgruppe.** Erwachsene (18+); die App richtet sich nicht an Kinder.
 
+**Händlerstatus auf App-Ebene.** Ja, der Händlerstatus des Entwicklerkontos gilt für diese App; ohne
+Link zu Nutzungsbedingungen.
+
 **Werbung.** Keine. **Behörden-, Finanz-, Gesundheits-App.** Nein.
 
 **Anmeldedaten (früher App-Zugriff).** Ja - kein Konto, aber die Punkte hängen am Einmalkauf, und die
@@ -196,14 +202,10 @@ eingegebenen CHF-Preis für die Schweiz als Nettopreis und schlägt die Mehrwert
 für Einmalkäufe nicht; der Kauf gehört zum Google-Konto. Eine kostenlose App kann bei Google Play nie
 mehr kostenpflichtig werden - der Kauf läuft deshalb in der App.
 
+Name und Beschreibung des Kaufs stehen in allen vier Sprachen (siehe «Weitere Sprachen»). Das Produkt
+ist aktiv und kennt keinen Entwurf: *Änderungen speichern* gilt sofort, ohne Prüfung.
+
 ## Offen
 
-- **Store-Eintrag 1.0.2 abschliessen.** Unter *Weiter* verlangt die Console eine «Erklärung zu KI-Assets»;
-  erst mit *Speichern* danach gelten die drei neuen Sprachen. Symbol und Vorstellungsgrafik zeichnet
-  `src/tools/make_android_icon.py`, die Screenshots sind Aufnahmen der App.
-- **Versionshinweise fr, it, en.** Der Entwurf hat sie beim Speichern verworfen, vermutlich weil die
-  Sprachen im Store-Eintrag noch nicht gespeichert sind; danach noch einmal eintragen.
-- **Name und Beschreibung des Kaufs in fr, it, en.** Das Produkt ist aktiv und kennt keinen Entwurf:
-  *Änderungen speichern* gilt sofort.
 - **Gutscheincodes.** Sie gelten bis 31.12.2026; eine Prüfung danach braucht eine neue Promotion und
   neue Codes in der Anleitung.

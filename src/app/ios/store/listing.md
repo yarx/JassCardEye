@@ -10,9 +10,9 @@ lesen.
 | Feld | Inhalt |
 |---|---|
 | Im Store | 1.0.1 (Build 1201) |
-| Nächste Version | 1.0.2 (Build 1204), am 25.12.2026 in vier Sprachen vorbereitet, noch nicht eingereicht |
+| Nächste Version | 1.0.2 (Build 1204), in vier Sprachen, am 25.12.2026 zur Prüfung eingereicht; Veröffentlichung von Hand |
 | Modell | Variante c aus dem Trainingslauf `20261223-0413-914822c` (steht in `models.json` des Builds) |
-| In-App-Kauf | genehmigt; seine drei neuen Sprachen gehen mit 1.0.2 zur Prüfung |
+| In-App-Kauf | genehmigt; seine drei neuen Sprachen sind mit 1.0.2 eingereicht |
 | Freigabe | manuell - veröffentlicht wird von Hand; bei jeder neuen Version nachsehen, denn 1.0.1 stand auf automatisch |
 | Exportkonformität | wird nicht pro Build gefragt: `ITSAppUsesNonExemptEncryption` ist `NO` (`project.yml`) |
 
@@ -178,7 +178,7 @@ eigenen Netzwerkcode, nur StoreKit fragt beim App Store nach, und die Zahlung wi
 | Verfügbarkeit | 175 Länder und Regionen |
 | Familienfreigabe | an |
 | Lokalisierung | Deutsch («Schaltet die gezählten Punkte für immer frei.»); Französisch, Italienisch und Englisch siehe «Weitere Sprachen» |
-| Prüfung | Deutsch mit Version 1.0.0 eingereicht und genehmigt; die drei weiteren Sprachen sind eingetragen und gehen mit 1.0.2 in dieselbe Übermittlung |
+| Prüfung | Deutsch mit Version 1.0.0 eingereicht und genehmigt; die drei weiteren Sprachen am 25.12.2026 in derselben Übermittlung wie Version 1.0.2 eingereicht |
 
 ## App-Prüfung
 
