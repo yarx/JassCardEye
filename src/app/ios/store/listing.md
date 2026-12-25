@@ -9,14 +9,14 @@ lesen.
 
 | Feld | Inhalt |
 |---|---|
-| Im Store | 1.0.1 (Build 1201) |
-| Nächste Version | 1.0.2 (Build 1204), in vier Sprachen, am 25.12.2026 zur Prüfung eingereicht; Veröffentlichung von Hand |
+| Im Store | 1.0.2 (Build 1204), in vier Sprachen, seit dem 25.12.2026 |
+| Nächste Version | 1.0.3 (Build 1205), am 26.12.2026 vorbereitet, noch nicht eingereicht |
 | Modell | Variante c aus dem Trainingslauf `20261223-0413-914822c` (steht in `models.json` des Builds) |
-| In-App-Kauf | genehmigt; seine drei neuen Sprachen sind mit 1.0.2 eingereicht |
-| Freigabe | manuell - veröffentlicht wird von Hand; bei jeder neuen Version nachsehen, denn 1.0.1 stand auf automatisch |
+| In-App-Kauf | in allen vier Sprachen genehmigt |
+| Freigabe | automatisch nach der Prüfung; die Einstellung gilt je Version, darum bei jeder neuen nachsehen |
 | Exportkonformität | wird nicht pro Build gefragt: `ITSAppUsesNonExemptEncryption` ist `NO` (`project.yml`) |
 
-## Produktseite (Version 1.0.2)
+## Produktseite (Version 1.0.3)
 
 | Feld | Inhalt |
 |---|---|
@@ -42,11 +42,10 @@ Die Schlüsselwörter belegen 99 der 100 Zeichen.
 > • Falsch erkannte Karte antippen und entfernen
 > • Erkennung direkt auf dem iPhone, ohne Internet
 
-**Neues in dieser Version (1.0.2):**
+**Neues in dieser Version (1.0.3):**
 
-> • Karten werden zuverlässiger erkannt und seltener falsch gezählt
-> • Der Bildschirm bleibt beim Zählen an
-> • Neu auch auf Französisch, Italienisch und Englisch
+> • Neu: Eine kurze Anleitung zeigt, wie du die Karten legst
+> • Du findest sie jederzeit über das Fragezeichen auf dem Startbildschirm
 
 ## Weitere Sprachen
 
@@ -79,11 +78,10 @@ in `l10n/README.md`.
 > • Toucher une carte mal reconnue pour la retirer
 > • Reconnaissance directement sur l’iPhone, sans Internet
 
-**Neues in dieser Version (1.0.2):**
+**Neues in dieser Version (1.0.3):**
 
-> • Les cartes sont mieux reconnues et moins souvent mal comptées
-> • L’écran reste allumé pendant le comptage
-> • L’app est maintenant aussi disponible en français, italien et anglais
+> • Nouveau : un petit mode d’emploi montre comment poser les cartes
+> • Tu le retrouves à tout moment avec le point d’interrogation sur l’écran d’accueil
 
 ### Italienisch
 
@@ -107,11 +105,10 @@ in `l10n/README.md`.
 > • Toccare una carta riconosciuta male per toglierla
 > • Riconoscimento direttamente sull’iPhone, senza Internet
 
-**Neues in dieser Version (1.0.2):**
+**Neues in dieser Version (1.0.3):**
 
-> • Le carte vengono riconosciute meglio e contate male più di rado
-> • Lo schermo resta acceso durante il conteggio
-> • L’app è ora disponibile anche in francese, italiano e inglese
+> • Novità: brevi istruzioni mostrano come posare le carte
+> • Le ritrovi in ogni momento con il punto interrogativo nella schermata iniziale
 
 ### Englisch
 
@@ -135,19 +132,19 @@ in `l10n/README.md`.
 > • Tap a wrongly recognised card to remove it
 > • Recognition right on the iPhone, without internet
 
-**Neues in dieser Version (1.0.2):**
+**Neues in dieser Version (1.0.3):**
 
-> • Cards are recognised more reliably and miscounted less often
-> • The screen stays on while counting
-> • Now also in French, Italian and English
+> • New: a short guide shows how to lay the cards
+> • Find it any time through the question mark on the home screen
 
 ## App-Informationen
 
 | Feld | Inhalt |
 |---|---|
-| Kategorie | Dienstprogramme (Google Play: Unterhaltung) |
+| Kategorie | Dienstprogramme, als zweite Unterhaltung (Google Play: Unterhaltung). Nie Spiele: Die App ist kein Spiel, sondern hilft beim Zählen echter Karten, und für Spiele mit Käufen verlangt China eine Genehmigungsnummer |
 | Altersfreigabe | 4+ |
 | Inhaltsrechte | Ja, mit Rechten |
+| App-Compliance, Festlandchina | «Sicherheitsbewertung» und «KI-generierte oder synthetische Inhalte» je Nein, seit dem 26.12.2026 aktiv; ohne die Erklärungen fehlt die App ab dem 31.01.2027 im chinesischen Store. Eine ICP-Nummer ist nicht eingetragen |
 
 ## Preise und Verfügbarkeit
 
@@ -178,15 +175,15 @@ eigenen Netzwerkcode, nur StoreKit fragt beim App Store nach, und die Zahlung wi
 | Verfügbarkeit | 175 Länder und Regionen |
 | Familienfreigabe | an |
 | Lokalisierung | Deutsch («Schaltet die gezählten Punkte für immer frei.»); Französisch, Italienisch und Englisch siehe «Weitere Sprachen» |
-| Prüfung | Deutsch mit Version 1.0.0 eingereicht und genehmigt; die drei weiteren Sprachen am 25.12.2026 in derselben Übermittlung wie Version 1.0.2 eingereicht |
+| Prüfung | genehmigt: Deutsch mit Version 1.0.0, die drei weiteren Sprachen mit Version 1.0.2 |
 
 ## App-Prüfung
 
 **Kontakt:** Raphael Bolliger, support@yarx.ch
 
-**Anmerkungen für die App-Prüfung.** Zuoberst steht ein Satz zur Version; für 1.0.2:
+**Anmerkungen für die App-Prüfung.** Zuoberst steht ein Satz zur Version; für 1.0.3:
 
-> Version 1.0.2 improves the card recognition, keeps the screen on while counting and adds French, Italian and English. No other new functionality.
+> Version 1.0.3 adds a short guide that shows how to lay the cards. It opens once at the first start and any time through the question mark on the home screen. No other new functionality.
 
 Darunter bei jeder Version derselbe Text:
 
@@ -222,8 +219,8 @@ für das Feld «Face ID, grosses Display». Vier Bilder: Start mit einer letzten
 Zählen mit erkannter Karte, Einstellungen.
 
 **Stand der Bilder.** Alle vier Sprachen aufgenommen am 25.12.2026 auf «iPhone 17 Pro Max» (iOS 26.5) mit dem
-Modell von Version 1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus
-`src/tools/make_test_video.py`. Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte,
+Modell aus dem Lauf `20261223-0413-914822c` und dem Testvideo aus `src/tools/make_test_video.py`; das
+Startbild am 26.12.2026 mit Version 1.0.3 neu, weil das Fragezeichen dazugekommen ist. Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte,
 «Punkte freischalten» ohne Preis, kein Abschnitt «Erkennungsmodell», 5 Bilder als Standard und den
 Abschnitt «Kauf». Ohne Preis, weil ein Bild je Sprache in mehreren Ländern erscheint und der Simulator
 den Preis aus der Sandbox mit amerikanischem Storefront lädt ($5.99); aufgenommen wurde darum mit einer

@@ -492,7 +492,7 @@ that check - it passes a bundle with no signature at all.
 - The internal tester list «Intern», and license testers on the developer account.
 - The one-time product `ch.yarx.jasscardeye.counting`. Play lets one be created only once a bundle
   carrying `com.android.vending.BILLING` has been uploaded.
-- Managed publishing: an approved release waits for *Veröffentlichen*. Production is reached by
+- Managed publishing is off: whatever Google approves goes live at once. Production is reached by
   promoting a build from the internal track.
 
 **What ships.** Android 10 and newer, portrait. Play filters on a camera

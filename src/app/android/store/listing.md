@@ -13,15 +13,14 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Play App-Signatur | aktiv; der Fingerabdruck des Upload-Schlüssels steht in `src/scripts/lib/release.sh` |
 | Interner Test | Testerliste «Intern»; ein Lauf des `Release`-Workflows mit den Standardwerten lädt dorthin |
 | Lizenztester | Einstellung des Entwicklerkontos, gilt für alle Apps des Kontos |
-| Produktion | 1.0.1 (1201) ist live, in 178 Ländern und Regionen |
-| Nächste Version | 1.0.2 (1204) aus dem internen Test hochgestuft, 100 %, am 25.12.2026 zusammen mit dem Store-Eintrag in vier Sprachen zur Prüfung eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
-| Verwaltete Veröffentlichung | an: eine freigegebene Version geht erst mit «Veröffentlichen» live |
+| Produktion | 1.0.2 (1204) ist seit dem 25.12.2026 live, in 178 Ländern und Regionen und mit dem Store-Eintrag in vier Sprachen |
+| Nächste Version | 1.0.3 (1205) im internen Test, am 26.12.2026 für die Produktion vorbereitet, noch nicht eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
+| Verwaltete Veröffentlichung | aus: was Google genehmigt, geht sofort live |
 
-**Versionshinweis 1.0.2 (de-DE)**, die übrigen Sprachen unter «Weitere Sprachen»:
+**Versionshinweis 1.0.3 (de-DE)**, die übrigen Sprachen unter «Weitere Sprachen»:
 
-> • Karten werden zuverlässiger erkannt und seltener falsch gezählt
-> • Der Bildschirm bleibt beim Zählen an
-> • Neu auch auf Französisch, Italienisch und Englisch
+> • Neu: Eine kurze Anleitung zeigt, wie du die Karten legst
+> • Du findest sie jederzeit über das Fragezeichen auf dem Startbildschirm
 
 ## Store-Eintrag
 
@@ -39,7 +38,8 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Datenschutzerklärung | https://jasscardeye.yarx.ch/datenschutz |
 
 **Zu den Screenshots.** Die Bilder aller vier Sprachen sind am 25.12.2026 aufgenommen, mit dem Modell
-von Version 1.0.2 (Lauf `20261223-0413-914822c`) und dem Testvideo aus `src/tools/make_test_video.py`.
+aus dem Lauf `20261223-0413-914822c` und dem Testvideo aus `src/tools/make_test_video.py`; das Startbild am
+26.12.2026 mit Version 1.0.3 neu, weil das Fragezeichen dazugekommen ist.
 Sie zeigen die App, wie sie nach dem Laden aussieht: verwischte Punkte, «Punkte freischalten», kein
 *Erkennungsmodell*, 5 Bilder als Standard. Der Zählbildschirm zeigt die Bildrate des Emulators (1 bis 2
 FPS).
@@ -85,11 +85,10 @@ unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die Jassbegriffe fol
 > • Toucher une carte mal reconnue pour la retirer
 > • Reconnaissance directement sur le téléphone, sans Internet
 
-**Versionshinweis 1.0.2:**
+**Versionshinweis 1.0.3:**
 
-> • Les cartes sont mieux reconnues et moins souvent mal comptées
-> • L’écran reste allumé pendant le comptage
-> • L’app est maintenant aussi disponible en français, italien et anglais
+> • Nouveau : un petit mode d’emploi montre comment poser les cartes
+> • Tu le retrouves à tout moment avec le point d’interrogation sur l’écran d’accueil
 
 ### Italienisch
 
@@ -110,11 +109,10 @@ unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die Jassbegriffe fol
 > • Toccare una carta riconosciuta male per toglierla
 > • Riconoscimento direttamente sul telefono, senza Internet
 
-**Versionshinweis 1.0.2:**
+**Versionshinweis 1.0.3:**
 
-> • Le carte vengono riconosciute meglio e contate male più di rado
-> • Lo schermo resta acceso durante il conteggio
-> • L’app è ora disponibile anche in francese, italiano e inglese
+> • Novità: brevi istruzioni mostrano come posare le carte
+> • Le ritrovi in ogni momento con il punto interrogativo nella schermata iniziale
 
 ### Englisch
 
@@ -135,11 +133,10 @@ unten. App-Name, Grafiken, Kontakt und URLs bleiben gleich. Die Jassbegriffe fol
 > • Tap a wrongly recognised card to remove it
 > • Recognition right on the phone, without internet
 
-**Versionshinweis 1.0.2:**
+**Versionshinweis 1.0.3:**
 
-> • Cards are recognised more reliably and miscounted less often
-> • The screen stays on while counting
-> • Now also in French, Italian and English
+> • New: a short guide shows how to lay the cards
+> • Find it any time through the question mark on the home screen
 
 ## App-Inhalte
 
