@@ -14,7 +14,7 @@ Berechtigungen und Daten gelten für das zusammengeführte Manifest mit allen Bi
 | Interner Test | Testerliste «Intern»; ein Lauf des `Release`-Workflows mit den Standardwerten lädt dorthin |
 | Lizenztester | Einstellung des Entwicklerkontos, gilt für alle Apps des Kontos |
 | Produktion | 1.0.2 (1204) ist seit dem 25.12.2026 live, in 178 Ländern und Regionen und mit dem Store-Eintrag in vier Sprachen |
-| Nächste Version | 1.0.3 (1205) im internen Test, am 26.12.2026 für die Produktion vorbereitet, noch nicht eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
+| Nächste Version | 1.0.3 (1205), am 26.12.2026 mit den neuen Startbildern zur Prüfung eingereicht; Modell aus dem Trainingslauf `20261223-0413-914822c` |
 | Verwaltete Veröffentlichung | aus: was Google genehmigt, geht sofort live |
 
 **Versionshinweis 1.0.3 (de-DE)**, die übrigen Sprachen unter «Weitere Sprachen»:
