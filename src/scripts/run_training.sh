@@ -8,6 +8,8 @@
 #   src/scripts/run_training.sh --variant c --count 500 --epochs 3      # a few minutes on a Mac
 #   src/scripts/run_training.sh --variant all --count 500 --epochs 3    # all four, still minutes
 #   src/scripts/run_training.sh --variant all                           # the real thing
+#   src/scripts/run_training.sh --deck french --whole-cards --camera-effects \
+#       --fine-tune-count 10000 --fine-tune-dataset table3d-20k         # the model of one deck
 #
 # The dataset is generated on the machine that trains rather than stored anywhere. That is
 # affordable because the generator is deterministic: the same seed produces bit-identical images on
@@ -21,6 +23,10 @@
 # The variants share one dataset, so it is generated once no matter how many are trained. Training
 # them in sequence on one machine costs less GPU time than one machine each, and the only thing it
 # costs is wall-clock time.
+#
+# With --fine-tune-count the run has a second stage: variant c is trained as above into c-base/, and
+# then trained on from there for a few epochs, on a smaller dataset of its own and the 3D sequences.
+# The result of that is in c/, where a run without the second stage has its model too.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -42,6 +48,13 @@ EXTRA_DATASET=""
 EXTRA_REPEAT=1
 START_RUN=""
 FINE_TUNE_RATE=0.002
+DECK=both
+FINE_TUNE_COUNT=0
+FINE_TUNE_SEED=5
+FINE_TUNE_DATASET=""
+FINE_TUNE_EPOCHS=4
+FINE_TUNE_BATCH=32
+FINE_TUNE_CLOSE_MOSAIC=1
 CAMERA_EFFECTS=""
 DEVICE=auto
 OUT="$REPO/artifacts"
@@ -51,12 +64,15 @@ UPLOAD=1
 PYTHON=""
 
 usage() {
-    sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     echo "Options: --variant (comma separated, or 'all') --size --count --seed --epochs --imgsz"
+    echo "         --deck (both, or one deck of data/cards for a detector that knows its cards only)"
     echo "         --batch --workers --close-mosaic --warmup-epochs --device --out --run-id --python"
     echo "         --whole-cards --camera-effects --save-period (variant c, see train.py --help)"
     echo "         --extra-dataset (a name in the run store, see fetch_dataset.py) --extra-repeat"
     echo "         --start-run (an earlier run whose best weights are trained on) --fine-tune-rate"
+    echo "         --fine-tune-count (images of the second stage, 0 for none) --fine-tune-dataset"
+    echo "         --fine-tune-seed --fine-tune-epochs --fine-tune-batch --fine-tune-close-mosaic"
     echo "         --no-upload (keep the results local even when Azure is configured)"
     exit "${1:-0}"
 }
@@ -79,6 +95,13 @@ while [ $# -gt 0 ]; do
         --extra-repeat)  EXTRA_REPEAT=$2; shift 2 ;;
         --start-run)     START_RUN=$2; shift 2 ;;
         --fine-tune-rate) FINE_TUNE_RATE=$2; shift 2 ;;
+        --deck)          DECK=$2; shift 2 ;;
+        --fine-tune-count) FINE_TUNE_COUNT=$2; shift 2 ;;
+        --fine-tune-seed) FINE_TUNE_SEED=$2; shift 2 ;;
+        --fine-tune-dataset) FINE_TUNE_DATASET=$2; shift 2 ;;
+        --fine-tune-epochs) FINE_TUNE_EPOCHS=$2; shift 2 ;;
+        --fine-tune-batch) FINE_TUNE_BATCH=$2; shift 2 ;;
+        --fine-tune-close-mosaic) FINE_TUNE_CLOSE_MOSAIC=$2; shift 2 ;;
         --camera-effects) CAMERA_EFFECTS=1; shift ;;
         --device)        DEVICE=$2; shift 2 ;;
         --out)           OUT=$2; shift 2 ;;
@@ -94,6 +117,13 @@ done
 # classifier for the rectified crop.
 [ "$VARIANTS" = "all" ] && VARIANTS="c,b1,b2,a"
 VARIANT_LIST=$(echo "$VARIANTS" | tr ',' ' ')
+
+if [ "$VARIANT_LIST" != c ] && { [ "$DECK" != both ] || [ "$FINE_TUNE_COUNT" != 0 ]; }; then
+    echo "--deck and --fine-tune-count exist for variant c only" >&2; exit 1
+fi
+if [ -n "$START_RUN" ] && [ "$FINE_TUNE_COUNT" != 0 ]; then
+    echo "--start-run trains on from an earlier run, --fine-tune-count from this one - give one of them" >&2; exit 1
+fi
 
 # Prefer the project's virtual environment when it exists, so a laptop run needs no arguments.
 if [ -z "$PYTHON" ]; then
@@ -156,8 +186,14 @@ notify() {  # <kind> [extra line] - never fatal, see src/training/notify.py
 # state a watchdog would have to tell apart from a machine that is simply slow.
 ENDED=0
 VERIFIED=0
+REPORTER=""
+stop_reporting() {
+    [ -z "$REPORTER" ] || kill "$REPORTER" 2>/dev/null || true
+    REPORTER=""
+}
 on_exit() {
     STATUS=$?
+    stop_reporting
     [ "$ENDED" = 1 ] && return 0
     [ "$STATUS" = 0 ] && return 0
     echo "!  the run stopped early (exit ${STATUS})"
@@ -177,7 +213,10 @@ trap on_exit EXIT
 
 echo "== JassCardEye: ${RUN_ID} =="
 echo "   variants:${VARIANT_LIST} at size ${SIZE}"
-echo "   ${COUNT} images (seed ${SEED}), ${EPOCHS} epochs at ${IMGSZ}px"
+echo "   deck ${DECK}, ${COUNT} images (seed ${SEED}), ${EPOCHS} epochs at ${IMGSZ}px"
+if [ "$FINE_TUNE_COUNT" != 0 ]; then
+    echo "   then ${FINE_TUNE_COUNT} images (seed ${FINE_TUNE_SEED})${FINE_TUNE_DATASET:+ and ${FINE_TUNE_DATASET}}, ${FINE_TUNE_EPOCHS} epochs"
+fi
 
 # ---------------------------------------------------------------- 0. can the results get out?
 # The first thing that happens, and the one upload that is allowed to end the run. A wrong SAS found
@@ -188,12 +227,16 @@ echo "   ${COUNT} images (seed ${SEED}), ${EPOCHS} epochs at ${IMGSZ}px"
 "$PYTHON" "$REPO/src/scripts/write_manifest.py" --artifacts "$OUT" --init \
     --run-id "$RUN_ID" --variants "$VARIANT_LIST" --size "$SIZE" \
     --count "$COUNT" --seed "$SEED" --epochs "$EPOCHS" --imgsz "$IMGSZ" --batch "$BATCH" \
-    --git-sha "$GIT_SHA" \
-    ${START_RUN:+--start-run "$START_RUN" --fine-tune-rate "$FINE_TUNE_RATE"} \
+    --git-sha "$GIT_SHA" --deck "$DECK" \
+    ${START_RUN:+--start-run "$START_RUN"} \
     ${EXTRA_DATASET:+--extra-dataset "$EXTRA_DATASET" --extra-repeat "$EXTRA_REPEAT"} \
     ${WHOLE_CARDS:+--whole-cards} \
     ${CAMERA_EFFECTS:+--camera-effects} \
-    ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"}
+    ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"} \
+    --fine-tune-count "$FINE_TUNE_COUNT" --fine-tune-seed "$FINE_TUNE_SEED" \
+    --fine-tune-epochs "$FINE_TUNE_EPOCHS" --fine-tune-batch "$FINE_TUNE_BATCH" \
+    --fine-tune-close-mosaic "$FINE_TUNE_CLOSE_MOSAIC" --fine-tune-rate "$FINE_TUNE_RATE" \
+    ${FINE_TUNE_DATASET:+--fine-tune-dataset "$FINE_TUNE_DATASET"}
 if [ "$UPLOAD" = 1 ] && [ -n "${AZURE_STORAGE_ACCOUNT:-}" ]; then
     echo "== check the way out =="
     "$REPO/src/scripts/upload_run.sh" "$OUT/manifest.json" "${RUN_ID}/manifest.json"
@@ -224,31 +267,115 @@ echo "== rebuild and check validation set =="
 dotnet run --project src/tools/dataset/Cli -c Release -- rebuild --dataset "$REPO/data/real/val"
 "$PYTHON" src/tools/check_dataset.py "$REPO/data/real/val"
 
+# Rendering two hundred thousand images can take longer than the watchdog waits for a sign of life. It
+# gets one as long as images keep appearing; a generator that hangs falls silent like before.
+report_rendering() {
+    RENDERED=0
+    while sleep "${RENDER_REPORT_SECONDS:-600}" >/dev/null 2>&1; do
+        IMAGES=$(find "$DATASET/images" -type f 2>/dev/null | wc -l)
+        if [ "$IMAGES" -gt "$RENDERED" ]; then checkpoint generating; fi
+        RENDERED=$IMAGES
+    done
+}
+
+generate() {  # <count> <seed>
+    # Cleared first, not written over. The generator replaces the samples it writes, but a previous run
+    # with a larger count would leave the surplus behind - and training would silently use a dataset of
+    # a size nobody asked for.
+    rm -rf "$DATASET"
+    report_rendering &
+    REPORTER=$!
+    dotnet run --project src/tools/dataset/Cli -c Release -- generate \
+        --out "$DATASET" --count "$1" --seed "$2" --deck "$DECK" --size "$IMGSZ" --tasks all
+    stop_reporting
+    # What the dataset actually costs on disk, and what is left. A rented pod has a fixed container disk
+    # and the standard run is two hundred thousand images; running out of room mid-training is a
+    # failure that would otherwise only be diagnosed by guessing.
+    echo "   dataset on disk: $(du -sh "$DATASET" 2>/dev/null | cut -f1), $(df -h "$DATASET" | awk 'NR==2 {print $4}') free"
+    if [ "$DECK" = both ]; then "$PYTHON" src/tools/check_dataset.py "$DATASET"
+    else "$PYTHON" src/tools/check_dataset.py --deck "$DECK" "$DATASET"; fi
+}
+
+fetch_extra() {  # <name in the run store>
+    echo "== fetch extra dataset $1 =="
+    rm -rf "$REPO/output/extra"
+    "$PYTHON" src/scripts/fetch_dataset.py "$1" "$REPO/output/extra"
+}
+
+SUMMARY=""
+
+train() {  # <variant> <folder of its results> <epochs> <batch> [more options for train.py]
+    VARIANT=$1 RESULT=$2 TRAIN_EPOCHS=$3 TRAIN_BATCH=$4
+    shift 4
+    echo
+    echo "== train ${RESULT} =="
+    RESULT_OUT="${OUT}/${RESULT}"
+    # Cleared rather than written over, for the same reason the dataset is: an earlier run in the
+    # same folder would otherwise leave figures behind that this run never produced, and they would
+    # travel to the cloud as if it had.
+    rm -rf "$RESULT_OUT"
+    mkdir -p "$RESULT_OUT"
+    checkpoint running "$RESULT"
+
+    TRAIN_START=$(date +%s)
+    # A failing variant must not take the remaining ones with it: the earlier results are already
+    # paid for, and a partial comparison still says something.
+    set +e
+    "$PYTHON" src/training/train.py \
+        --variant "$VARIANT" --deck "$DECK" \
+        --run-id "$RUN_ID" --artifacts "$OUT" --report-as "$RESULT" \
+        --size "$SIZE" \
+        --train-data "$DATASET" \
+        --val-data "$REPO/data/real/val" \
+        --epochs "$TRAIN_EPOCHS" \
+        --imgsz "$IMGSZ" \
+        --batch "$TRAIN_BATCH" \
+        --device "$DEVICE" \
+        --name "${RUN_ID}-${RESULT}" \
+        ${WORKERS:+--workers "$WORKERS"} \
+        ${SAVE_PERIOD:+--save-period "$SAVE_PERIOD"} \
+        ${WHOLE_CARDS:+--whole-cards} \
+        ${CAMERA_EFFECTS:+--camera-effects} \
+        "$@"
+    TRAIN_EXIT=$?
+    set -e
+    TRAIN_SECONDS=$(( $(date +%s) - TRAIN_START ))
+    # Only reported here. Whether the variant finished follows from what it leaves behind, once run.json
+    # is written below: a variant can complete and still exit non-zero.
+    echo "   ${RESULT} exited ${TRAIN_EXIT} after ${TRAIN_SECONDS}s"
+
+    # Collected even on failure - a run that died halfway still says something about why.
+    RUN_DIR="$REPO/output/training/${RUN_ID}-${RESULT}"
+    [ -d "$RUN_DIR" ] && cp -R "$RUN_DIR/." "$RESULT_OUT/"
+
+    # Only what this variant achieved. Everything about the run it belongs to - commit, seed,
+    # image count, GPU - is in the manifest one folder up, written once instead of once per variant.
+    "$PYTHON" src/scripts/write_run_json.py \
+        --out "$RESULT_OUT/run.json" \
+        --results "$RUN_DIR/results.csv" \
+        --variant "$RESULT" \
+        --train-seconds "$TRAIN_SECONDS" \
+        --exit-code "$TRAIN_EXIT" >/dev/null
+
+    # Sent now rather than at the end: a later variant can still take the machine down with it, and
+    # what this one produced has already been paid for.
+    upload "$RESULT_OUT" "$RESULT"
+    checkpoint running "$RESULT"
+    notify variant "${RESULT} exited ${TRAIN_EXIT} after ${TRAIN_SECONDS}s"
+
+    SUMMARY="${SUMMARY}   ${RESULT}: exit ${TRAIN_EXIT}, ${TRAIN_SECONDS}s\n"
+}
+
 # ---------------------------------------------------------------- 2. dataset, once
 echo "== generate dataset =="
 checkpoint generating
 GEN_START=$(date +%s)
-# Cleared first, not written over. The generator replaces the samples it writes, but a previous run
-# with a larger count would leave the surplus behind - and training would silently use a dataset of
-# a size nobody asked for.
-rm -rf "$DATASET"
-dotnet run --project src/tools/dataset/Cli -c Release -- generate \
-    --out "$DATASET" --count "$COUNT" --seed "$SEED" --size "$IMGSZ" --tasks all
+generate "$COUNT" "$SEED"
 GEN_SECONDS=$(( $(date +%s) - GEN_START ))
 echo "   generated in ${GEN_SECONDS}s"
 "$PYTHON" "$REPO/src/scripts/write_manifest.py" --artifacts "$OUT" --generate-seconds "$GEN_SECONDS"
-# What the dataset actually costs on disk, and what is left. A rented pod has a fixed container disk
-# and the standard run is two hundred thousand images; running out of room mid-training is a
-# failure that would otherwise only be diagnosed by guessing.
-echo "   dataset on disk: $(du -sh "$DATASET" 2>/dev/null | cut -f1), $(df -h "$DATASET" | awk 'NR==2 {print $4}') free"
 
-"$PYTHON" src/tools/check_dataset.py "$DATASET"
-
-if [ -n "$EXTRA_DATASET" ]; then
-    echo "== fetch extra dataset ${EXTRA_DATASET} =="
-    rm -rf "$REPO/output/extra"
-    "$PYTHON" src/scripts/fetch_dataset.py "$EXTRA_DATASET" "$REPO/output/extra"
-fi
+[ -z "$EXTRA_DATASET" ] || fetch_extra "$EXTRA_DATASET"
 if [ -n "$START_RUN" ]; then
     echo "== start from ${START_RUN} =="
     for VARIANT in $VARIANT_LIST; do
@@ -258,77 +385,33 @@ fi
 checkpoint running
 
 # ---------------------------------------------------------------- 3. train each variant
-SUMMARY=""
+BASE=""
+[ "$FINE_TUNE_COUNT" = 0 ] || BASE="-base"
 
 for VARIANT in $VARIANT_LIST; do
-    echo
-    echo "== train variant ${VARIANT} =="
-    VARIANT_RUN="${RUN_ID}-${VARIANT}"
-    VARIANT_OUT="${OUT}/${VARIANT}"
-    # Cleared rather than written over, for the same reason the dataset is: an earlier run in the
-    # same folder would otherwise leave figures behind that this run never produced, and they would
-    # travel to the cloud as if it had.
-    rm -rf "$VARIANT_OUT"
-    mkdir -p "$VARIANT_OUT"
-    checkpoint running "$VARIANT"
-
-    TRAIN_START=$(date +%s)
-    # A failing variant must not take the remaining ones with it: the earlier results are already
-    # paid for, and a partial comparison still says something.
-    set +e
-    "$PYTHON" src/training/train.py \
-        --variant "$VARIANT" \
-        --run-id "$RUN_ID" --artifacts "$OUT" \
-        --size "$SIZE" \
-        --train-data "$DATASET" \
-        --val-data "$REPO/data/real/val" \
-        --epochs "$EPOCHS" \
-        --imgsz "$IMGSZ" \
-        --batch "$BATCH" \
-        --device "$DEVICE" \
-        --name "$VARIANT_RUN" \
-        ${WORKERS:+--workers "$WORKERS"} \
+    train "$VARIANT" "${VARIANT}${BASE}" "$EPOCHS" "$BATCH" \
         ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"} \
         ${WARMUP_EPOCHS:+--warmup-epochs "$WARMUP_EPOCHS"} \
-        ${SAVE_PERIOD:+--save-period "$SAVE_PERIOD"} \
-        ${WHOLE_CARDS:+--whole-cards} \
         ${EXTRA_DATASET:+--extra-data "$REPO/output/extra" --extra-repeat "$EXTRA_REPEAT"} \
-        ${START_RUN:+--model "$REPO/output/start/${VARIANT}.pt" --fine-tune-rate "$FINE_TUNE_RATE"} \
-        ${CAMERA_EFFECTS:+--camera-effects}
-    TRAIN_EXIT=$?
-    set -e
-    TRAIN_SECONDS=$(( $(date +%s) - TRAIN_START ))
-    # Only reported here. Whether the variant finished follows from what it leaves behind, once run.json
-    # is written below: a variant can complete and still exit non-zero.
-    echo "   variant ${VARIANT} exited ${TRAIN_EXIT} after ${TRAIN_SECONDS}s"
-
-    # Collected even on failure - a run that died halfway still says something about why.
-    RUN_DIR="$REPO/output/training/${VARIANT_RUN}"
-    [ -d "$RUN_DIR" ] && cp -R "$RUN_DIR/." "$VARIANT_OUT/"
-
-    # Only what this variant achieved. Everything about the run it belongs to - commit, seed,
-    # image count, GPU - is in the manifest one folder up, written once instead of once per variant.
-    "$PYTHON" src/scripts/write_run_json.py \
-        --out "$VARIANT_OUT/run.json" \
-        --results "$RUN_DIR/results.csv" \
-        --variant "$VARIANT" \
-        --train-seconds "$TRAIN_SECONDS" \
-        --exit-code "$TRAIN_EXIT" >/dev/null
-
-    # Sent now rather than at the end: a later variant can still take the machine down with it, and
-    # what this one produced has already been paid for.
-    upload "$VARIANT_OUT" "$VARIANT"
-    checkpoint running "$VARIANT"
-    notify variant "${VARIANT} exited ${TRAIN_EXIT} after ${TRAIN_SECONDS}s"
-
-    SUMMARY="${SUMMARY}   ${VARIANT}: exit ${TRAIN_EXIT}, ${TRAIN_SECONDS}s\n"
+        ${START_RUN:+--model "$REPO/output/start/${VARIANT}.pt" --fine-tune-rate "$FINE_TUNE_RATE"}
 done
+
+if [ "$FINE_TUNE_COUNT" != 0 ]; then
+    echo
+    echo "== second stage: generate its dataset =="
+    BASE_WEIGHTS="$OUT/c-base/weights/best.pt"
+    [ -f "$BASE_WEIGHTS" ] || { echo "!  the first stage left no weights to train on from"; exit 1; }
+    generate "$FINE_TUNE_COUNT" "$FINE_TUNE_SEED"
+    [ -z "$FINE_TUNE_DATASET" ] || fetch_extra "$FINE_TUNE_DATASET"
+    train c c "$FINE_TUNE_EPOCHS" "$FINE_TUNE_BATCH" \
+        --model "$BASE_WEIGHTS" --fine-tune-rate "$FINE_TUNE_RATE" --close-mosaic "$FINE_TUNE_CLOSE_MOSAIC" \
+        ${FINE_TUNE_DATASET:+--extra-data "$REPO/output/extra"}
+fi
 
 # ---------------------------------------------------------------- 4. report
 echo
 echo "== done =="
 printf "%b" "$SUMMARY"
-echo "   dataset generated once in ${GEN_SECONDS}s and shared by all variants"
 echo "   results in ${OUT}"
 [ "$UPLOAD" = 1 ] && [ -n "${AZURE_STORAGE_ACCOUNT:-}" ] \
     && echo "   and under ${AZURE_STORAGE_CONTAINER:-training-runs}/${RUN_ID}/"

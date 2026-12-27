@@ -25,8 +25,8 @@ func loadVisionModel(_ url: URL) throws -> VNCoreMLModel {
 
 // MARK: - C: one-pass detector
 
-/// Variant C. The 72-class detector (both decks) with NMS baked in: Vision returns finished boxes and
-/// labels. The only variant a release bundles.
+/// Variant C. The detector of one deck with NMS baked in: Vision returns finished boxes and labels. The
+/// only variant a release bundles, with one model per deck.
 final class DetectorRecognizer: CardRecognizer, @unchecked Sendable {
     private let model: VNCoreMLModel
 

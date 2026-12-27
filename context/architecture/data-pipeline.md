@@ -83,10 +83,13 @@ being sorted by angle: the first few hundred images – what anyone looks at whe
 already span the whole range. Its step is derived from the count (about n/φ, sharing no factor with
 n), because a fixed step is congruent to 1 for some counts and would sort the run after all.
 
-**Deck.** Even positions of the same permutation are French, odd ones German. Each deck therefore gets
-exactly half the run *and* an even sweep of its own, every second step of the full one. A coin flip
-would leave the halves unequal, and a deck chosen independently of the sweep could end up with more
-flat frames than the other. A standard run of 200 000 images gives each deck 100 000.
+**Deck.** `--deck` names the deck a run deals from: `french`, `german`, or `both`, the default. A run over
+both deals them in turn along the same permutation: even positions are French, odd ones German. Each deck
+therefore gets exactly half the run *and* an even sweep of its own, every second step of the full one. A
+coin flip would leave the halves unequal, and a deck chosen independently of the sweep could end up with
+more flat frames than the other. A run of one deck holds nothing else and gives it the whole sweep; the
+models the apps ship are trained on such runs. The class IDs are the same in every dataset, 0–71 over both
+decks – only the training of one deck numbers its cards from 0 (see *Class IDs* below).
 
 **Why 60°.** It is the flattest view the renderer draws correctly. The horizon enters the frame at
 about 90° minus half the field of view, which is drawn from 45–55°: no frame shows it at 62°, some do
@@ -214,7 +217,7 @@ ranges live in `RandomizerOptions`. Deck and tilt come from `RunPlan` instead (s
 
 | Parameter | Meaning | Default range |
 |---|---|---|
-| deck (`ScenePlan`, not a parameter) | Which deck the whole pile is dealt from | not drawn: half the run each |
+| deck (`ScenePlan`, not a parameter) | Which deck the whole pile is dealt from | not drawn: the run's deck, or half the run each |
 | `TopCard` | Topmost (target) card | uniform over that deck's 36 |
 | `UnderCardCount` | Number of underlying cards | 0..35 |
 | `AlignedStack` | Squared deck instead of a scattered heap | 5 % of the frames |
@@ -244,7 +247,7 @@ differs only in the label format and the model. `--tasks` selects them; the defa
 
 | Variant | `--tasks` | Idea | Output |
 |---|---|---|---|
-| **C** | `c` / `detect` | Detector with 72 classes: box and value in one step | `detect/` (box `classId cx cy w h`) |
+| **C** | `c` / `detect` | Detector: box and value in one step | `detect/` (box `classId cx cy w h`) |
 | **B** | `b` (= `locate` + `classify-crop`) | Oriented localisation (OBB, 1 class) → rectify → classify | `locate/` (OBB `0 x1 y1 … x4 y4`) + `classify_crop/` (rectified card crop) |
 | **A** | `a` / `classify-full` | Classification of the whole image, no box | `classify_full/` (whole image per class) |
 
@@ -257,6 +260,18 @@ image classifier on the crops (`--variant b2`).
 
 The thesis investigates A, B and C on the same data. After the thesis only C is pursued: A and B stay
 in the code and remain trainable, but they are not used in the apps.
+
+**Class IDs.** Every dataset – generated, 3D and `data/real/val` – numbers the cards of both decks, 0–71.
+Only `src/training/train.py --deck` narrows a dataset to one deck: it keeps that deck's images, drops those
+that show the other deck, with or without a label, and numbers the remaining classes from 0 in the same
+order. `src/training/decks.py` takes a deck's cards from the folder of its scans, so the number of classes
+is written nowhere.
+
+**A further card set** needs a folder of scans under `data/cards/<id>/`, the deck in
+`JassCardEye.Dataset.Cards` with new class IDs appended behind the existing ones, real photos to validate on
+with the id in their names, and one run of its own ([pipeline.md](../../src/training/pipeline.md#a-model-for-one-deck)).
+In the release its run id goes into `src/app/model_runs.json`; in the apps the deck, its suits and its counting
+rules are added. The existing card sets, their class IDs and their models stay as they are.
 
 **Off-centre topmost card:** `TopCardJitter` is deliberately large (0.32), so the top card does not
 systematically lie in the centre – otherwise variant A learns "centre = answer". It also makes the
@@ -878,9 +893,14 @@ small fraction of the 2D generator's rate, which is why it is rendered once and 
   every image is either a labelled card or a negative, never both and never neither; an image sits in
   exactly one classification folder; the class of a detect label matches the crop folder it was filed
   into; every labelled card has a crop; the detect and locate label sets match; and no labelled card
-  touches the image border. It exits non-zero on any problem.
-- **`src/tools/check_run_plan.py`** checks that the tilt sweep is exact and that each deck holds half of
-  it, for a set of awkward counts, by asking the CLI's `plan` command.
+  touches the image border. With `--deck` it also refuses any card of another deck. It exits non-zero on any
+  problem.
+- **`src/tools/check_run_plan.py`** checks that the tilt sweep is exact and that each deck of the run holds
+  its share of it, for a set of awkward counts and for runs over both decks and over each one, by asking the
+  CLI's `plan` command.
+- **`src/tools/test_decks.py`** checks with an invented deck of a few cards that a dataset narrowed to one deck
+  keeps the right images, numbers the classes from 0, and refuses a label that contradicts the deck the image
+  is recorded as.
 - **`src/tools/dataset/Checks`** checks how the dataset tool reads a recognition log - what it
   accepts and what it refuses - the anomaly rules, and the rules a label proposal follows: the corner
   order of an oriented box, the way back from the stored square to the photo, and the thresholds. It
@@ -898,15 +918,15 @@ small fraction of the 2D generator's rate, which is why it is rendered once and 
   nothing but the standard library.
 - **`src/tools/check_recorder.swift`** checks on a Mac that the iOS recorder's rows describe its frames;
   `SessionRecorderTest` holds the Android rows to the same columns.
-- **CI** (`.github/workflows/ci.yml`, Ubuntu) builds the solution, generates 300 images with seed 1,
-  rebuilds `data/real/val`, and runs both dataset checks on the generated dataset and on the real set,
-  the session scoring check and the dataset tool's checks.
+- **CI** (`.github/workflows/ci.yml`, Ubuntu) builds the solution, generates 300 images with seed 1 and 100
+  more for each deck, rebuilds `data/real/val`, and runs the dataset checks on the generated datasets and on
+  the real set, the deck check, the session scoring check and the dataset tool's checks.
   `src/scripts/run_training.sh` runs `check_dataset.py` on the real set before generating and on the
   generated dataset afterwards.
 
 ## Reproducibility and speed
 
-A run is deterministic from `--seed` and `--count`: the same seed, count, code and card scans give an
+A run is deterministic from `--seed`, `--count` and `--deck`: the same seed, count, deck, code and card scans give an
 identical dataset, bit for bit, on any machine. That is why datasets are regenerated for every training
 run rather than stored.
 
@@ -918,7 +938,7 @@ run rather than stored.
   switching the light colour off or changing a glare range leaves every card, the camera and the lamp
   where they were, and only the frames the glare rule turns into negatives change their label. With
   `--light-colour off --wood-tables 0 --glare 0` every image is its plain scene, byte for byte.
-- **The count is part of the identity.** Tilt and deck come from `RunPlan.For(i, count)`, so a dataset
+- **The count is part of the identity.** Tilt and deck come from `RunPlan.For(i, count, decks)`, so a dataset
   is **not** prefix-stable: the first 500 images of a 5000-image run are not those of a 500-image run.
   Datasets of different sizes are independent samples of the same distribution, not subsets of each
   other.

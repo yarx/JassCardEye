@@ -20,13 +20,13 @@ public readonly record struct ScenePlan(Deck Deck, float TiltDegrees);
 /// model, so they must be exactly as common as steep ones. Drawing the tilt uniformly from the
 /// whole range would achieve that only on average; deriving the angle from the index makes it exact.
 ///
-/// <b>Each deck gets exactly half the run.</b> Jass is played with one deck or the other, so a pile
-/// is never mixed and the model has to learn two full decks. Splitting the run by a coin flip would
-/// leave the halves unequal, and - worse - a deck chosen independently of the sweep could end up
-/// with more flat frames than the other, which is precisely the imbalance the sweep exists to
-/// remove. Both therefore come from the same permuted position: even positions are French, odd ones
-/// German. Each deck then holds half the images *and* an even sweep of its own, every second step of
-/// the full one.
+/// <b>Each deck of the run gets exactly its share.</b> Jass is played with one deck or the other, so a
+/// pile is never mixed. Splitting a run over both decks by a coin flip would leave the halves unequal,
+/// and - worse - a deck chosen independently of the sweep could end up with more flat frames than the
+/// other, which is precisely the imbalance the sweep exists to remove. Both therefore come from the
+/// same permuted position, which deals the decks in turn: with both decks, even positions are French
+/// and odd ones German. Each deck then holds half the images *and* an even sweep of its own, every
+/// second step of the full one. A run of a single deck gives it every position, and so the full sweep.
 ///
 /// This is deliberately not a <see cref="RandomizerOptions"/> value. Nothing here is drawn, and the
 /// upper bound is not a preference but a property of the renderer (see <see cref="MaxTiltDegrees"/>).
@@ -48,8 +48,11 @@ public static class RunPlan
     /// </summary>
     public const float MaxTiltDegrees = 60f;
 
-    /// <summary>The deck and tilt of image <paramref name="index"/> in a run of <paramref name="count"/>.</summary>
-    public static ScenePlan For(int index, int count)
+    /// <summary>
+    /// The deck and tilt of image <paramref name="index"/> in a run of <paramref name="count"/> that deals
+    /// from <paramref name="decks"/>.
+    /// </summary>
+    public static ScenePlan For(int index, int count, IReadOnlyList<Deck> decks)
     {
         long position = Position(index, count);
 
@@ -58,7 +61,7 @@ public static class RunPlan
         float tilt = MinTiltDegrees
                      + (MaxTiltDegrees - MinTiltDegrees) * (position + 0.5f) / count;
 
-        return new ScenePlan(position % 2 == 0 ? Deck.French : Deck.German, tilt);
+        return new ScenePlan(decks[(int)(position % decks.Count)], tilt);
     }
 
     /// <summary>

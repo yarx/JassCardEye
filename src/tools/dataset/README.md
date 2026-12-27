@@ -70,6 +70,7 @@ dotnet run -c Release --project src/tools/dataset/Cli -- generate --count 2000
 | `--out` | `output/dataset` | Target folder. A sample of the same name is replaced; images of an earlier, larger run stay behind, so start from an empty folder |
 | `--cards` | `data/cards` | Root of the card scans, `{deck}/{suit}/{rank}.jpg` |
 | `--count` | `100` | Number of images |
+| `--deck` | `both` | `both`, `french` or `german`: the deck every pile is dealt from. With `both` each deck gets half the run. The class IDs are the same in every case, 0–71 over both decks |
 | `--seed` | `1` | Seed; seed and count together decide every image |
 | `--size` | `640` | Edge length of the square images |
 | `--tasks` | `all` | Variants, comma-separated: `c` or `detect`, `b` (= `locate` + `classify-crop`), `a` or `classify-full`, `locate`, `classify-crop`, `all` |
@@ -88,8 +89,9 @@ dotnet run -c Release --project src/tools/dataset/Cli -- generate --count 2000
 | `--quality` | `90` | JPEG quality |
 | `--parallel` | one per processor | Images rendered at once; the result is the same at any value |
 
-Camera tilt and deck are not options: both follow from the image index and the count – see `plan`. A
-training run renders `--count 200000 --seed 1 --size 640 --tasks all` (`src/scripts/run_training.sh`).
+The camera tilt is not an option, and neither is which image of a run over both decks shows which deck: both
+follow from the image index and the count – see `plan`. A training run renders `--count 200000 --seed 1 --size 640 --tasks all`, with `--deck` for the model of one deck
+(`src/scripts/run_training.sh`).
 
 At the end `generate` prints how fast it rendered, how many images are labelled and how many are
 negatives, and what the lamp's reflection did: on how many fully visible top cards it lies, how many it
@@ -126,6 +128,7 @@ anything.
 | Option | Default | Meaning |
 |---|---|---|
 | `--count` | `1000` | Size of the run |
+| `--deck` | `both` | The decks the run deals from, as for `generate` |
 | `--summary` | off | Print only `count`, `min`, `max` (the tilt range) and `decks` – what `src/tools/check_run_plan.py` reads |
 
 ### classes

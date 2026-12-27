@@ -13,7 +13,7 @@ and only C ships in the apps. Their documentation stays, because the thesis rest
 
 | `--variant` | Approach | Task | Classes | Data | After the thesis |
 |---|---|---|---|---|---|
-| `c` | C: detector | detect | 72 | `detect/` | pursued - the model both apps ship |
+| `c` | C: detector | detect | 72, or the cards of one deck | `detect/` | pursued - both apps ship one model per deck |
 | `b1` | B, stage 1: oriented localisation | obb | 1 (`card`) | `locate/` | trainable, not pursued |
 | `b2` | B, stage 2: classify the rectified crop | classify | 72 | `classify_crop/` | trainable, not pursued |
 | `a` | A: classify the whole image | classify | 73, including `none` | `classify_full/` | trainable, not pursued |
@@ -83,6 +83,7 @@ same: 16 here, 64 in `src/scripts/run_training.sh` and the `train` workflow.
 | Option | Default | |
 |---|---|---|
 | `--variant` | required | `c`, `b1`, `b2` or `a` |
+| `--deck` | `both` | `c`: `french` or `german` trains on this deck's cards only, numbered from 0; see [pipeline.md](pipeline.md#a-model-for-one-deck) |
 | `--epochs` | `20` | |
 | `--size` | `n` | model size `n`, `s`, `m` or `l`; the `train` workflow offers `n`, `s` and `m` |
 | `--model` | | explicit weights; overrides `--size` |
@@ -101,7 +102,7 @@ same: 16 here, 64 in `src/scripts/run_training.sh` and the `train` workflow.
 | `--val-data` | `data/real/val` | |
 | `--name` | the variant | the name of the output folder |
 | `--smoke` | off | one epoch at 160 px and batch 4, only to prove that everything runs |
-| `--run-id`, `--artifacts` | | the pipeline's hook for its per-epoch report; not needed by hand |
+| `--run-id`, `--artifacts`, `--report-as` | | the pipeline's hook for its per-epoch report; not needed by hand |
 
 `--close-mosaic` and `--warmup-epochs` count epochs, not fractions, and are handed to Ultralytics
 only when given. On a short run that matters: with 10 epochs, the default of 10 switches mosaic off
@@ -109,7 +110,8 @@ for the whole training, and three warm-up epochs are 30 % of it - pass about 2-3
 
 Results land in `output/training/<name>/` (git-ignored): `<variant>` by default, `<run id>-<variant>`
 when `src/scripts/run_training.sh` calls it, which then copies the folder to `artifacts/<variant>/`.
-The datasets are staged for Ultralytics under `output/training/_stage/<variant>/`.
+The datasets are staged for Ultralytics under `output/training/_stage/<variant>/`. With `--deck`, the images
+and labels of that deck are there as well: hard links to the images, and labels with the new numbers.
 
 ## Fine-tuning for fewer wrong counts
 
@@ -318,7 +320,7 @@ workflow runs the same script on a rented GPU. Its inputs, where the results end
 a run back are in [src/training/pipeline.md](pipeline.md).
 
 `ci.yml` trains nothing - GitHub-hosted runners have no GPU - but on every pull request and on main
-it generates a small dataset and checks it, so a change that breaks what a training needs fails there
+it generates a small dataset, and one per deck, and checks them, so a change that breaks what a training needs fails there
 first.
 
 ## Notes
@@ -326,7 +328,8 @@ first.
 - Horizontal and vertical flips are disabled (`fliplr=0`, `flipud=0`). A mirrored card is a different
   card, so those augmentations would teach the model wrong labels.
 - **Class names.** The detector (`c`) takes them from the dataset's `classes.txt`, in the class-ID
-  order that `JassCardEye.Dataset.Cards` defines, so its indices are the class IDs. `b1` has the
+  order that `JassCardEye.Dataset.Cards` defines, so its indices are the class IDs. Trained for one deck, it
+  has that deck's names only, in the same order, so its indices count from 0. `b1` has the
   single class `card`. The classifiers (`a`, `b2`) take their classes from the class folders, which
   Ultralytics numbers alphabetically, so their indices are *not* the class IDs. Every exported model
   carries its own names - in the Core ML metadata, in the LiteRT `.labels.txt` - and the apps read
@@ -344,6 +347,8 @@ first.
 | File | Purpose |
 |---|---|
 | `train.py` | trains one variant |
+| `decks.py` | the decks, their cards, and a dataset narrowed to one of them |
+| `dataset_files.py` | class names and file links, shared by `train.py` and `decks.py` |
 | `augmentation.py` | the detector's own augmentation: whole cards, camera effects and a lamp's reflection |
 | `export.py` | Core ML and LiteRT export, with one table of formats |
 | `fetch_run.py` | lists training runs in Azure, fetches one, and exports it with its provenance |

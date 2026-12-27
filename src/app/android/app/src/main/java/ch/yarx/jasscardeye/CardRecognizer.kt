@@ -70,7 +70,7 @@ class LiteRtModel private constructor(
 
     val inputSize: Int = inputShape[3]
 
-    /** The output tensor's shape, e.g. `[1, 76, 8400]` for the detector. */
+    /** The output tensor's shape, `[1, 4 + classes, 8400]` for the detector. */
     val shape: IntArray = interpreter.getOutputTensor(0).shape()
 
     private val inputValues = FloatArray(inputShape.fold(1) { a, b -> a * b })
@@ -190,7 +190,7 @@ class LiteRtModel private constructor(
 // MARK: - C: one-pass detector
 
 /**
- * Variant C. The 72-class detector. Its LiteRT export carries no NMS, so the raw `[1, 4 + classes, 8400]`
+ * Variant C. The detector of one deck. Its LiteRT export carries no NMS, so the raw `[1, 4 + classes, 8400]`
  * tensor is decoded here (see [TensorDecoding]).
  *
  * Decoded to match what the NMS stage of the Core ML export hands iOS with its defaults - candidates from

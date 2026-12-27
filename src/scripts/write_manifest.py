@@ -38,6 +38,8 @@ from pathlib import Path
 
 # Kept in the variant's record when it finished and its process still exited non-zero afterwards.
 ABORTED_AFTER_COMPLETION = "aborted after completion"
+# A run with a second stage keeps the first one's results beside the variant's own folder.
+BASE_SUFFIX = "-base"
 
 
 def now() -> str:
@@ -114,6 +116,15 @@ def verdict(variants: dict) -> str:
     return "finished" if variants and all(v["state"] == "finished" for v in variants.values()) else "failed"
 
 
+def result_epochs(record: dict) -> dict[str, int]:
+    """The result folders of a run in training order, each with the epochs it has to complete."""
+    config, fine_tune = record["config"], record.get("fine_tune")
+    if not fine_tune:
+        return dict.fromkeys(config["variants"], config["epochs"])
+    return {**{variant + BASE_SUFFIX: config["epochs"] for variant in config["variants"]},
+            **dict.fromkeys(config["variants"], fine_tune["epochs"])}
+
+
 def machine() -> dict:
     return {
         "host": platform.node(),
@@ -132,12 +143,26 @@ def machine() -> dict:
 def recipe(args) -> dict:
     return {
         "start_run": args.start_run,
-        "fine_tune_rate": args.fine_tune_rate,
+        "fine_tune_rate": args.fine_tune_rate if args.start_run else None,
         "extra_dataset": args.extra_dataset,
         "extra_repeat": args.extra_repeat,
         "whole_cards": args.whole_cards,
         "camera_effects": args.camera_effects,
         "close_mosaic": args.close_mosaic,
+    }
+
+
+def second_stage(args) -> dict | None:
+    if not args.fine_tune_count:
+        return None
+    return {
+        "count": args.fine_tune_count,
+        "seed": args.fine_tune_seed,
+        "extra_dataset": args.fine_tune_dataset,
+        "epochs": args.fine_tune_epochs,
+        "batch": args.fine_tune_batch,
+        "fine_tune_rate": args.fine_tune_rate,
+        "close_mosaic": args.fine_tune_close_mosaic,
     }
 
 
@@ -152,17 +177,19 @@ def create(args) -> dict:
             "seed": args.seed,
             # The dataset is not stored anywhere: seed plus commit reproduce it bit for bit, which
             # is why there is no upload of forty gigabytes of images next to this file.
-            "reproduce": f"src/scripts/run_training.sh --count {args.count} --seed {args.seed}",
+            "reproduce": f"src/scripts/run_training.sh --deck {args.deck} --count {args.count} --seed {args.seed}",
             "generate_seconds": 0,
         },
         "config": {
             "variants": [v for v in args.variants.replace(",", " ").split() if v],
+            "deck": args.deck,
             "model_size": args.size,
             "epochs": args.epochs,
             "imgsz": args.imgsz,
             "batch": args.batch,
         },
         "recipe": recipe(args),
+        "fine_tune": second_stage(args),
     }
 
 
@@ -183,6 +210,7 @@ def main() -> int:
     first.add_argument("--imgsz", type=int)
     first.add_argument("--batch", type=int)
     first.add_argument("--git-sha")
+    first.add_argument("--deck", default="both", help="the deck the model is trained for")
     first.add_argument("--start-run", help="the earlier run whose best weights are trained on")
     first.add_argument("--fine-tune-rate", type=float)
     first.add_argument("--extra-dataset", help="the second dataset, by its name in the run store")
@@ -190,6 +218,12 @@ def main() -> int:
     first.add_argument("--whole-cards", action="store_true")
     first.add_argument("--camera-effects", action="store_true")
     first.add_argument("--close-mosaic", type=int)
+    first.add_argument("--fine-tune-count", type=int, default=0, help="images of the second stage")
+    first.add_argument("--fine-tune-seed", type=int)
+    first.add_argument("--fine-tune-dataset")
+    first.add_argument("--fine-tune-epochs", type=int)
+    first.add_argument("--fine-tune-batch", type=int)
+    first.add_argument("--fine-tune-close-mosaic", type=int)
 
     later = p.add_argument_group("updates: what changed since the last write")
     later.add_argument("--state", choices=["starting", "generating", "running", "finished", "failed"])
@@ -217,8 +251,8 @@ def main() -> int:
     else:
         p.error(f"no manifest at {path} - run with --init first")
 
-    variants = {v: variant_record(args.artifacts, v, record["config"]["epochs"])
-                for v in record["config"]["variants"]}
+    epochs = result_epochs(record)
+    variants = {name: variant_record(args.artifacts, name, needed) for name, needed in epochs.items()}
     if args.finish:
         record["state"] = verdict(variants)
     elif args.state:
@@ -228,7 +262,7 @@ def main() -> int:
     record["current_variant"] = args.variant
     record["progress"] = None if args.epoch is None else {
         "epoch": args.epoch,
-        "epochs": record["config"]["epochs"],
+        "epochs": epochs.get(args.variant),
         "fitness": args.fitness,
     }
     record["updated_at"] = now()

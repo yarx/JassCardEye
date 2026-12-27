@@ -20,6 +20,8 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "src" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parent / "training"))
+from notify import text_for  # noqa: E402
 from write_manifest import ABORTED_AFTER_COMPLETION, variant_record  # noqa: E402
 
 EPOCHS = 20
@@ -147,13 +149,14 @@ def test_runs() -> None:
 
 def test_recipe() -> None:
     print("\nwhat a run was trained with:")
+    unused = ("--fine-tune-rate", "0.002")
     plain = {"start_run": None, "fine_tune_rate": None, "extra_dataset": None, "extra_repeat": None,
              "whole_cards": False, "camera_effects": False, "close_mosaic": None}
     fine_tuned = {"start_run": "20260101-1200-abc1234", "fine_tune_rate": 0.002, "extra_dataset": "table3d",
                   "extra_repeat": 1, "whole_cards": True, "camera_effects": True, "close_mosaic": 1}
     options = ("--start-run", "20260101-1200-abc1234", "--fine-tune-rate", "0.002", "--extra-dataset",
                "table3d", "--extra-repeat", "1", "--whole-cards", "--camera-effects", "--close-mosaic", "1")
-    for what, given, expected in (("a plain run", (), plain), ("a fine-tuning", options, fine_tuned)):
+    for what, given, expected in (("a plain run", unused, plain), ("a fine-tuning", options, fine_tuned)):
         with tempfile.TemporaryDirectory() as tmp:
             start(Path(tmp), "c", *given)
             recorded = json.loads((Path(tmp) / "manifest.json").read_text())["recipe"]
@@ -162,10 +165,59 @@ def test_recipe() -> None:
             FAILURES.append(f"{what}: expected {expected}, got {recorded}")
 
 
+def test_second_stage() -> None:
+    print("\na run of one deck with a second stage:")
+    stage = ("--deck", "french", "--fine-tune-count", "200", "--fine-tune-seed", "5", "--fine-tune-dataset", "table3d",
+             "--fine-tune-epochs", "4", "--fine-tune-batch", "32", "--fine-tune-close-mosaic", "1",
+             "--fine-tune-rate", "0.002")
+    recorded = {"count": 200, "seed": 5, "extra_dataset": "table3d", "epochs": 4, "batch": 32,
+                "fine_tune_rate": 0.002, "close_mosaic": 1}
+    for what, base_epochs, final_epochs, printed in (
+            ("both stages complete", EPOCHS, 4, "finished 0"),
+            ("the first stage died in its twelfth epoch", 12, 4, "failed 1"),
+            ("the second stage stopped after two of its four epochs", EPOCHS, 2, "failed 1"),
+            ("the second stage never ran", EPOCHS, None, "failed 1")):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            variant(root, "c-base", epochs=base_epochs)
+            if final_epochs is not None:
+                variant(root, "c", epochs=final_epochs)
+            start(root, "c", *stage)
+            result = subprocess.run([sys.executable, str(SCRIPTS / "write_manifest.py"), "--artifacts", str(root),
+                                     "--finish"], capture_output=True, text=True)
+            expect(what, root, result, printed)
+            manifest = json.loads((root / "manifest.json").read_text())
+            if (manifest["config"]["deck"], manifest["fine_tune"], list(manifest["variants"])) != (
+                    "french", recorded, ["c-base", "c"]):
+                FAILURES.append(f"{what}: the manifest does not record the deck and both stages: {manifest}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        start(root, "c")
+        manifest = json.loads((root / "manifest.json").read_text())
+        ok = manifest["config"]["deck"] == "both" and manifest["fine_tune"] is None and list(manifest["variants"]) == ["c"]
+        print(f"  {'ok  ' if ok else 'FAIL'} a run without a second stage records none, over both decks")
+        if not ok:
+            FAILURES.append(f"a run without a second stage records {manifest}")
+
+
+def test_message() -> None:
+    print("\nwhat the message about a run says:")
+    with tempfile.TemporaryDirectory() as tmp:
+        start(Path(tmp), "c", "--deck", "german", "--fine-tune-count", "200", "--fine-tune-epochs", "4")
+        text = text_for(json.loads((Path(tmp) / "manifest.json").read_text()), "started", "")
+    ok = "deck german" in text and "then 4 epochs · 200 images" in text
+    print(f"  {'ok  ' if ok else 'FAIL'} the deck and the second stage")
+    if not ok:
+        FAILURES.append(f"the message names neither deck nor second stage: {text}")
+
+
 def main() -> int:
     test_variants()
     test_runs()
     test_recipe()
+    test_second_stage()
+    test_message()
     if FAILURES:
         print("\nFAILED:")
         for failure in FAILURES:

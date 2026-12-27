@@ -91,8 +91,7 @@ data class MarkCredit(val file: String, val author: String, val publicDomain: Bo
 /**
  * A class label as the model emits it, taken apart.
  *
- * The model has 72 classes - both decks, 36 cards each - and writes them as `suit_rank` ("hearts_ace",
- * "roses_9"). The suit tokens are unique across the decks, so splitting at the first underscore is
+ * The models write their classes as `suit_rank` ("hearts_ace", "roses_9"). The suit tokens are unique across the decks, so splitting at the first underscore is
  * all it takes to read one.
  */
 class CardLabel private constructor(val rank: String, val suit: JassSuit) {

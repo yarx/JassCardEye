@@ -70,14 +70,18 @@ it breaks in a script that also runs on the desk.
 |---|---|---|
 | `--variant` | `c` | comma separated, or `all` for `c,b1,b2,a`, trained in that order |
 | `--size` | `n` | model size |
-| `--count` | `200000` | synthetic images, half from each deck |
+| `--deck` | `both` | variant c: `french` or `german` trains a model that knows this deck's cards only |
+| `--count` | `200000` | synthetic images; with `--deck both` half from each deck |
 | `--seed` | `1` | dataset seed |
 | `--epochs` | `20` | |
 | `--imgsz` | `640` | rendered and trained image size |
 | `--batch` | `64` | |
 | `--workers`, `--close-mosaic`, `--warmup-epochs` | Ultralytics' own | handed to `train.py` only when given |
 | `--start-run` | none | train on from the best weights of this earlier run instead of the pretrained model |
-| `--fine-tune-rate` | `0.002` | the learning rate with `--start-run` |
+| `--fine-tune-rate` | `0.002` | the learning rate with `--start-run` and in the second stage |
+| `--fine-tune-count` | `0` | variant c: images of a [second stage](#a-model-for-one-deck) that trains on from this run's own model; 0 means none |
+| `--fine-tune-seed`, `--fine-tune-dataset` | `5`, none | the second stage's dataset seed, and its second dataset by its name in the run store |
+| `--fine-tune-epochs`, `--fine-tune-batch`, `--fine-tune-close-mosaic` | `4`, `32`, `1` | the second stage's own values |
 | `--extra-dataset` | none | variant c: a second dataset, by its name in the run store |
 | `--extra-repeat` | `1` | how often an epoch sees the second dataset |
 | `--whole-cards` | off | variant c: a card cut off by mosaic or scaling loses its label |
@@ -127,6 +131,7 @@ commit the branch pointed at when the run was dispatched.
 | Input | Default | Accepted |
 |---|---|---|
 | `variants` | `c` | `all`, or a comma separated list of `a`, `b1`, `b2`, `c` |
+| `deck` | `both` | `both`, `french`, `german`; one deck is for variant c only |
 | `size` | `n` | `n`, `s`, `m` |
 | `count` | `200000` | a whole number above zero |
 | `seed` | `1` | a whole number above zero |
@@ -138,7 +143,10 @@ commit the branch pointed at when the run was dispatched.
 | `extra_dataset` | blank, meaning none | variant c only: the name of a dataset in the run store |
 | `extra_repeat` | `1` | a whole number above zero |
 | `start_run` | blank, meaning the pretrained model | the id of a run that holds the same variants |
-| `fine_tune_rate` | `0.002` | a decimal below 1; used with `start_run` only |
+| `fine_tune_rate` | `0.002` | a decimal below 1; used with `start_run` and in the second stage |
+| `fine_tune_count` | `0`, meaning no second stage | a whole number; variant c only, not together with `start_run` |
+| `fine_tune_dataset` | blank, meaning none | the second stage's second dataset, by its name in the run store |
+| `fine_tune_epochs` | `4` | a whole number above zero |
 | `keep_epochs` | off | keeps the weights of every epoch, not only the best and the last |
 | `max_hours` | `20` | a whole number above zero: the ceiling at which the pod stops the training |
 | `image_tag` | blank, meaning `latest` | letters, digits, dot, underscore and dash; a commit of `main` runs the image built from it |
@@ -166,6 +174,35 @@ worth waiting for: the run script writes it before it renders a single image, so
 the image, the clone and the Azure credentials at once. That holds only when Azure is configured -
 without an account the wait passes immediately and proves nothing. The job has a second reason to
 stay: the pod clones with the job's own `GITHUB_TOKEN`, which expires when the job ends.
+
+### A model for one deck
+
+The apps ship one detector per deck. Each is trained in one run with two stages:
+
+```bash
+gh workflow run train.yml --ref <branch> \
+    -f variants=c -f deck=french -f count=200000 -f seed=1 -f epochs=20 -f batch=64 -f close_mosaic=3 \
+    -f whole_cards=true -f camera_effects=true \
+    -f fine_tune_count=10000 -f fine_tune_dataset=table3d-20k -f fine_tune_epochs=4 \
+    -f keep_epochs=true -f max_hours=8
+```
+
+1. **The base training** starts from the pretrained model, on images of this deck. Its results are in
+   `c-base/`.
+2. **The fine-tuning** trains on from the best weights of the first stage, on newly generated images and
+   the 3D sequences of this deck, with the values of the recipe below. Its results are in `c/`, where a
+   run without a second stage has its model too, so everything that fetches a model finds it there.
+
+Both stages keep their weights, so a later touch-up can start from either. The run counts as finished
+when both are complete.
+
+**What a model of one deck gets to see.** Datasets keep the class IDs over all decks;
+`src/training/decks.py` narrows them when the training starts. An image of the other deck is left out, not
+used as a counter-example, whether it has a label or not. The label names the deck, and without one the
+`look.csv` of the generated dataset, the file name of the real frames, or the 3D sequence does. Photos
+without any card count for every deck. The remaining classes are numbered from 0 in the order of
+`classes.txt` and keep their names. The same goes for the validation frames, so the figures of two decks are
+not comparable with each other or with those of a model of both.
 
 ### The fine-tuning recipe
 
@@ -240,6 +277,7 @@ it. The disk is sized for the dataset: the generator writes every variant, about
         results.csv  args.yaml  weights/best.pt  weights/last.pt
         results.png  confusion_matrix.png  PR_curve.png  …   (the box heads c and b1 only)
     b1/ …
+    c-base/                the first stage, in a run with two
 ```
 
 Beside the runs lies `00-datasets/`, with the datasets a run can fetch. Everything that lists runs skips
@@ -273,7 +311,9 @@ whole on every write, so a reader never sees half a file. Its `state` is what a 
 `starting`, `generating`, `running`, then `finished` when every variant finished, or `failed` when
 one did not or the run stopped early, its own ceiling included. `running` or `generating` with an
 `updated_at` that stopped moving is a run that died. It is also the heartbeat the watchdog reads,
-which is why the training loop keeps it moving rather than only the shell around it.
+which is why the training loop keeps it moving rather than only the shell around it. While the dataset is
+rendered, which can take more than an hour on a pod with few processor cores, the run script reports every
+ten minutes, but only when new images have appeared since the last time.
 
 **A variant is finished when its results are there,** whatever its process exited with. Three things
 must be present: `weights/best.pt`, metrics in `run.json` that could be ranked, and every configured
@@ -290,9 +330,11 @@ holds it to account in CI.
 ```
 run_id  state  started_at  updated_at  finished_at  git_sha
 dataset          count, seed, generate_seconds, reproduce
-config           variants (in training order), model_size, epochs, imgsz, batch
+config           variants (in training order), deck, model_size, epochs, imgsz, batch
 recipe           start_run, fine_tune_rate, extra_dataset, extra_repeat, whole_cards,
                  camera_effects, close_mosaic
+fine_tune        the second stage: count, seed, extra_dataset, epochs, batch, fine_tune_rate,
+                 close_mosaic; null in a run without one
 current_variant  the variant training now
 progress         its epoch, the number of epochs, and the fitness so far
 machine          host, gpu, pod_id, github_run_id, max_run_seconds
@@ -301,7 +343,8 @@ variants         per variant: state (pending, finished, failed, unreadable), exi
                  headline ("mAP@50 …" or "top-1 …"), metrics
 ```
 
-Runs before the end of December 2026 have no `recipe`. For those the inputs are in the log of the launch
+Runs before the end of December 2026 have no `recipe`, `deck` or `fine_tune`; they cover both decks in one
+stage. For those the inputs are in the log of the launch
 job, whose id is `machine.github_run_id`.
 
 `max_run_seconds` is there so the watchdog can judge a run by the ceiling it was actually given. The
@@ -588,6 +631,8 @@ run has no inputs.
 |---|---|
 | `src/scripts/run_training.sh` | the entire run; works on a laptop and in the pod |
 | `src/training/train.py` | trains one variant with Ultralytics |
+| `src/training/decks.py` | narrows a dataset to the cards of one deck |
+| `src/tools/test_decks.py` | checks that in CI, with an invented deck |
 | `src/training/augmentation.py` | the detector's own augmentation: whole cards, camera effects, a lamp's reflection |
 | `src/scripts/report_epoch.sh` | the one thing the training loop knows about the pipeline |
 | `src/scripts/write_run_json.py` | what one variant achieved |

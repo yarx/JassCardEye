@@ -5,15 +5,21 @@ card label, an image filed under two classes, a class in the label that disagree
 folder, or a labelled card that is cut off by the image border.
 
     python src/tools/check_dataset.py output/dataset data/real/val
+    python src/tools/check_dataset.py --deck french output/dataset     # and no card of another deck
 
 Exits non-zero if any dataset fails, so it can guard a pipeline.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "training"))
+from dataset_files import read_class_names  # noqa: E402
+from decks import cards_of, deck_ids, recorded_decks  # noqa: E402
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp"}
 
@@ -80,8 +86,21 @@ def check(root: Path) -> list[str]:
     return problems
 
 
-def main(argv: list[str]) -> int:
-    roots = [Path(a) for a in argv[1:]] or [Path("output/dataset")]
+def check_deck(root: Path, deck: str) -> list[str]:
+    names, own = read_class_names(root), cards_of(deck)
+    cards = {label.stem: names[int(label.read_text().split()[0])] for label in (root / "detect" / "labels").glob("*.txt")}
+    foreign = [f"card of another deck: {stem} shows {card}" for stem, card in sorted(cards.items()) if card not in own]
+    dealt = [f"image dealt from another deck: {stem} from {other}"
+             for stem, other in sorted(recorded_decks(root).items()) if other != deck]
+    return foreign + dealt
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("roots", type=Path, nargs="*", default=[Path("output/dataset")])
+    parser.add_argument("--deck", choices=deck_ids(), help="the datasets may show cards of this deck only")
+    arguments = parser.parse_args()
+    roots = arguments.roots
     failed = False
 
     for root in roots:
@@ -90,7 +109,7 @@ def main(argv: list[str]) -> int:
             failed = True
             continue
 
-        problems = check(root)
+        problems = check(root) + (check_deck(root, arguments.deck) if arguments.deck else [])
         images = len(list((root / "images").iterdir()))
         negatives = len(stems(root / "classify_full" / "train" / "none", "*"))
         summary = f"{images} images, {images - negatives} labelled, {negatives} negative"
@@ -109,4 +128,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

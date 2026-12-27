@@ -89,6 +89,8 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
     var variant by mutableStateOf(if (RecognitionVariant.C in availableVariants) RecognitionVariant.C
         else availableVariants.firstOrNull() ?: RecognitionVariant.C); private set
 
+    private val requiredModels: List<String> get() = variant.requiredModels(deck)
+
     private var framesState by mutableIntStateOf(DEFAULT_FRAMES)
 
     /** How many frames have to agree on the top card before it is committed - see [StabilityRule]. Persisted. */
@@ -129,10 +131,10 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
     /**
      * Which deck is on the table. Chosen before the session starts, not read off the frames.
      *
-     * The model knows all 72 cards, so on a French evening it can and does offer a Schilte - a card that is
-     * not in the game. With the deck fixed, everything from the other one is dropped in the frame loop
-     * before it can reach the pile, and the app names cards and trump the way that deck does. Changing it
-     * clears the pile.
+     * It decides which model the next session loads: each deck has its own, which knows that deck's cards only,
+     * so a Schilte cannot be read on a French evening. With variants A and B, whose models know every deck, a
+     * card of the other one is dropped in the frame loop before it can reach the pile. The app names cards and
+     * trump the way the chosen deck does. Changing it clears the pile.
      */
     var deck: JassDeck
         get() = deckState
@@ -216,9 +218,9 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         device = SessionInfo.deviceModel,
         system = SessionInfo.systemVersion,
         modelVariant = variant.id,
-        modelRun = SessionInfo.modelRun(context, variant.id),
+        modelRun = SessionInfo.modelRun(context, requiredModels.first()),
         // The recogniser's own word for where it runs: GPU, or CPU where LiteRT does not vouch for the GPU.
-        compute = loaded?.takeIf { it.variant == variant }?.recognizer?.backend ?: "not loaded yet",
+        compute = loaded?.takeIf { it.models == requiredModels }?.recognizer?.backend ?: "not loaded yet",
         confidenceThreshold = SessionInfo.rounded(minConfidence),
         stabilityRule = stabilityRule.id,
         stabilityFrames = requiredFrames,
@@ -418,8 +420,8 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
     /** The camera - or, in a debug build on the emulator, a looping test video. Everything downstream is identical. */
     val frames: FrameSource = FrameSource.make(application, analysisExecutor)
 
-    /** A recogniser together with the variant it was built for - one reference, so the two cannot disagree. */
-    private class Loaded(val variant: RecognitionVariant, val recognizer: CardRecognizer)
+    /** A recogniser together with the models it runs - one reference, so the two cannot disagree. */
+    private class Loaded(val models: List<String>, val recognizer: CardRecognizer)
 
     /** The recogniser in use. Analysis thread only: it is loaded, used and closed there. */
     private var loaded: Loaded? = null
@@ -495,7 +497,7 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         viewModelScope.launch {
-            if (!loadRecognizer(variant)) return@launch            // sets statusMessage on failure
+            if (!loadRecognizer()) return@launch                   // sets statusMessage on failure
             if (token != sessionToken) return@launch                // the session was closed while we waited
             if (!hasCameraPermission()) { cameraRefused(); return@launch }
             frames.onFrame = ::process
@@ -534,30 +536,39 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         variant = newVariant
         updateSettings { it.copy(variant = newVariant) }
         reset()
-        viewModelScope.launch { loadRecognizer(newVariant) }
+        viewModelScope.launch { loadRecognizer() }
     }
 
     /**
-     * Builds a variant's recogniser on the analysis thread and installs it. Kept across sessions: loading a
-     * model is slow enough to notice, and a counting app is opened and closed many times an evening. Returns
-     * false, with the reason in [statusMessage], only when loading failed.
+     * Builds the recogniser of the selected variant for the deck on the table, on the analysis thread, and
+     * installs it. Kept across sessions: loading a model is slow enough to notice, and a counting app is opened
+     * and closed many times an evening. Only the one in use is kept: the previous one is closed, with its GPU
+     * part, before the next is loaded, so a change of deck never holds two models in memory. Returns false, with
+     * the reason in [statusMessage], only when loading failed.
      *
-     * Frames are only analysed by the recogniser of the variant currently selected (see [process]), so a
-     * recogniser that finishes loading after the picker has moved on can do no harm: it is replaced by the
+     * Frames are only analysed by the models of the variant and deck currently selected (see [process]), so a
+     * recogniser that finishes loading after the choice has moved on can do no harm: it is replaced by the
      * load that the newer choice queued behind it.
      */
-    private suspend fun loadRecognizer(target: RecognitionVariant): Boolean = try {
-        withContext(analysisDispatcher) {
-            if (loaded?.variant == target || settings.get().variant != target) return@withContext
-            val recognizer = catalog.makeRecognizer(target)
-            loaded?.recognizer?.close()
-            loaded = Loaded(target, recognizer)
-            Log.i(TAG, "Model ${target.displayName} loaded on ${recognizer.backend}")
+    private suspend fun loadRecognizer(): Boolean {
+        val variant = variant
+        val deck = deck
+        val models = requiredModels
+        return try {
+            withContext(analysisDispatcher) {
+                val selected = settings.get().let { it.variant.requiredModels(it.deck) }
+                if (loaded?.models == models || selected != models) return@withContext
+                loaded?.recognizer?.close()
+                loaded = null
+                val recognizer = catalog.makeRecognizer(variant, deck)
+                loaded = Loaded(models, recognizer)
+                Log.i(TAG, "Model $models loaded on ${recognizer.backend}")
+            }
+            true
+        } catch (error: Throwable) {
+            statusMessage = context.getString(R.string.scan_model_failed, variant.displayName, error.message)
+            false
         }
-        true
-    } catch (error: Throwable) {
-        statusMessage = context.getString(R.string.scan_model_failed, target.displayName, error.message)
-        false
     }
 
     /** Clears the counted pile. The last trick is deliberately kept: rescanning the cards does not change who took it. */
@@ -584,9 +595,9 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
 
     private fun process(square: Bitmap) {
         val frame = settings.get()
-        // The recogniser of the variant the picker selected - not one still in place from before a switch, whose
-        // reading would land on the pile the switch has just cleared. Null while the selected one loads.
-        val recognizer = loaded?.takeIf { it.variant == frame.variant }?.recognizer ?: return
+        // Only the model of the variant and deck that are selected reads this frame - not one still in place from
+        // before a switch, whose reading would land on the pile the switch has just cleared. Null while it loads.
+        val recognizer = loaded?.takeIf { it.models == frame.variant.requiredModels(frame.deck) }?.recognizer ?: return
 
         val started = SystemClock.elapsedRealtimeNanos()
         var detections: List<Detection> = try {
@@ -598,8 +609,8 @@ class LiveDetectionModel(application: Application) : AndroidViewModel(applicatio
         }
         val elapsed = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
 
-        // A card of the other deck is not a card at all tonight: dropped here, so it cannot win the stability
-        // window, cannot land on the pile, and does not even draw a box.
+        // A card of the other deck, which only variants A and B can name, is not a card at all tonight: dropped
+        // here, so it cannot win the stability window, cannot land on the pile, and does not even draw a box.
         detections = detections.filter { CardLabel.parse(it.label)?.deck == frame.deck }
 
         // A requested save happens on this frame: the detections are known, so the name records what the model

@@ -66,6 +66,9 @@ public sealed record DatasetOptions
     /// <summary>Number of images to generate.</summary>
     public int Count { get; init; } = 100;
 
+    /// <summary>The decks the run deals from, in turn; every pile holds the cards of one of them.</summary>
+    public IReadOnlyList<Deck> Decks { get; init; } = JassDeck.Decks;
+
     /// <summary>Seed for reproducibility.</summary>
     public int Seed { get; init; } = 1;
 
@@ -199,7 +202,7 @@ public sealed class DatasetGenerator
             // see RunPlan. They are passed alongside the parameters rather than inside them so that
             // they survive the visibility re-roll in ResolveScene: a frame whose top card landed out
             // of view is resolved again, and keeps its deck and its place in the sweep.
-            var plan = RunPlan.For(i, options.Count);
+            var plan = RunPlan.For(i, options.Count, options.Decks);
             var scene = ResolveScene(randomizer, sampleParameters, plan, rng, size, options, out bool usable);
             scene = randomizer.WithLook(scene, look);
 

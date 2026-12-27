@@ -59,6 +59,8 @@ final class LiveDetectionModel {
     /// a score must not mix two models.
     private(set) var variant: RecognitionVariant
 
+    private var requiredModels: [String] { variant.requiredModels(for: deck) }
+
     /// A card must be the top detection in this many consecutive frames before it is committed.
     /// Persisted: it is tuned once for how someone holds the phone, not per session.
     var requiredFrames = LiveDetectionModel.defaultFrames {
@@ -116,11 +118,10 @@ final class LiveDetectionModel {
     /// evening, asked where the other facts about the round are asked. The last choice is kept, so
     /// a table that always plays the same deck confirms it and moves on.
     ///
-    /// The model knows all 72 cards, so on a French evening it can and does offer a Schilte - a
-    /// card that is not in the game. Reading the deck off what was recognised would make that worse,
-    /// not better: one wrong detection would switch the whole app over. With the deck fixed,
-    /// everything from the other one is dropped in the frame loop before it can reach the pile, and
-    /// the app names cards and trump the way that deck does.
+    /// It decides which model the next session loads: each deck has its own, which knows that deck's
+    /// cards only, so a Schilte cannot be read on a French evening. With variants A and B, whose models
+    /// know every deck, a card of the other one is dropped in the frame loop before it can reach the
+    /// pile. The app names cards and trump the way the chosen deck does.
     ///
     /// Changing it clears the pile - a count half in one deck and half in the other is meaningless.
     /// In the normal flow there is nothing to clear, because the choice is made before counting.
@@ -226,7 +227,7 @@ final class LiveDetectionModel {
             device: SessionInfo.deviceModel,
             system: SessionInfo.systemVersion,
             modelVariant: variant.rawValue,
-            modelRun: SessionInfo.modelRun(variant: variant.rawValue),
+            modelRun: requiredModels.first.flatMap(SessionInfo.modelRun(of:)),
             // Core ML decides per layer between Neural Engine, GPU and CPU; the app allows all three.
             compute: "Core ML, all compute units",
             confidenceThreshold: SessionInfo.rounded(minConfidence),
@@ -420,14 +421,14 @@ final class LiveDetectionModel {
     let camera = CameraService()
     #endif
 
-    /// A recogniser together with the variant it was built for - one value, so the two cannot disagree.
+    /// A recogniser together with the models it runs - one value, so the two cannot disagree.
     private struct LoadedRecognizer: Sendable {
-        let variant: RecognitionVariant
+        let models: [String]
         let recognizer: CardRecognizer
     }
 
     // The active recogniser is read on the camera queue and swapped from the main actor when the
-    // variant changes, so it lives behind a lock rather than in an actor-isolated property.
+    // variant or the deck changes, so it lives behind a lock rather than in an actor-isolated property.
     private nonisolated let activeRecognizer = OSAllocatedUnfairLock<LoadedRecognizer?>(initialState: nil)
 
     init() {
@@ -533,7 +534,7 @@ final class LiveDetectionModel {
             statusMessage = "Kein Modell im Bundle - src/training/export.py ausführen."
             return
         }
-        guard await loadRecognizer(variant) else { return }   // sets statusMessage on failure
+        guard await loadRecognizer() else { return }   // sets statusMessage on failure
         #if targetEnvironment(simulator)
         if let problem = await video.configure() {
             statusMessage = problem
@@ -591,29 +592,33 @@ final class LiveDetectionModel {
         variant = newVariant
         settings.withLock { $0.variant = newVariant }
         reset()
-        Task { await loadRecognizer(newVariant) }
+        Task { await loadRecognizer() }
     }
 
-    /// Builds a variant's recogniser off the main thread and installs it. Returns false, with the
-    /// reason in the status message, only when a model is missing or fails to load.
+    /// Builds the recogniser of the selected variant for the deck on the table, off the main thread, and
+    /// installs it. Returns false, with the reason in the status message, only when a model is missing or
+    /// fails to load.
     ///
     /// Kept across sessions: loading a CoreML model is slow enough to notice, and a counting app is
-    /// opened and closed many times an evening. Memory is the cheaper side of that trade.
+    /// opened and closed many times an evening. Only the one in use is kept - the previous one goes
+    /// before the next is loaded, so a change of deck never holds two models in memory.
     @discardableResult
-    private func loadRecognizer(_ target: RecognitionVariant) async -> Bool {
+    private func loadRecognizer() async -> Bool {
+        let (variant, deck, models) = (variant, deck, requiredModels)
         // Already loaded from an earlier session - reuse it rather than pay the load again.
-        if activeRecognizer.withLock({ $0?.variant }) == target { return true }
+        if activeRecognizer.withLock({ $0?.models }) == models { return true }
+        activeRecognizer.withLock { $0 = nil }
         do {
             let recognizer = try await Task.detached(priority: .userInitiated) {
-                try ModelCatalog.makeRecognizer(target)
+                try ModelCatalog.makeRecognizer(variant, for: deck)
             }.value
-            // The picker can have moved on while this loaded. A recogniser for a variant that is no
-            // longer selected must not replace the one that is; the newer choice loads its own.
-            guard target == variant else { return true }
-            activeRecognizer.withLock { $0 = LoadedRecognizer(variant: target, recognizer: recognizer) }
+            // The choice can have moved on while this loaded. A recogniser that is no longer asked for
+            // must not replace the one that is; the newer choice loads its own.
+            guard models == requiredModels else { return true }
+            activeRecognizer.withLock { $0 = LoadedRecognizer(models: models, recognizer: recognizer) }
             return true
         } catch {
-            statusMessage = String(localized: "scan.model_failed", defaultValue: "Modell (\(target.displayName)) konnte nicht geladen werden: \(error.localizedDescription)")
+            statusMessage = String(localized: "scan.model_failed", defaultValue: "Modell (\(variant.displayName)) konnte nicht geladen werden: \(error.localizedDescription)")
             return false
         }
     }
@@ -654,9 +659,10 @@ final class LiveDetectionModel {
             ($0.confidence, $0.frames, $0.counting, $0.discipline, $0.rule, $0.deck, $0.variant)
         }
 
-        // The recogniser of the variant the picker selected - not one still in place from before a
-        // switch. Nil while the selected one loads.
-        guard let loaded = activeRecognizer.withLock({ $0 }), loaded.variant == variant else { return }
+        // Only the model of the variant and deck that are selected reads this frame - not one still in
+        // place from before a switch. Nil while the selected one loads.
+        guard let loaded = activeRecognizer.withLock({ $0 }),
+              loaded.models == variant.requiredModels(for: deck) else { return }
         let recognizer = loaded.recognizer
 
         let started = CFAbsoluteTimeGetCurrent()
@@ -676,9 +682,9 @@ final class LiveDetectionModel {
         }
         let elapsed = (CFAbsoluteTimeGetCurrent() - started) * 1000
 
-        // A card of the other deck is not a card at all tonight. Dropped here rather than ignored
-        // later, so it cannot win the stability window, cannot land on the pile, and does not even
-        // draw a box - the same nothing an empty table gets.
+        // A card of the other deck, which only variants A and B can name, is not a card at all tonight.
+        // Dropped here rather than ignored later, so it cannot win the stability window, cannot land on
+        // the pile, and does not even draw a box - the same nothing an empty table gets.
         detections.removeAll { CardLabel($0.label)?.deck != deck }
 
         // A requested save happens here, on this frame: the detections are known, so the file name
