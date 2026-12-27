@@ -101,7 +101,7 @@ jobs:
     name: 🍎 iOS to TestFlight
     needs: version
     if: inputs.platforms != 'android'
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 60
     permissions:
       contents: read

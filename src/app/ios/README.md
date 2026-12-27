@@ -101,6 +101,9 @@ maps them file by file.
 
 ## Build
 
+The app needs Xcode 27 or newer, whose iOS 27 SDK App Store Connect wants for every upload from April 2027.
+It still runs from iOS 17.
+
 ```bash
 # 1. The model, in the pinned Core ML export environment (see src/training/requirements-export.txt)
 python3.13 -m venv src/training/.venv-export
@@ -202,8 +205,10 @@ product is `ch.yarx.jasscardeye.counting`: non-consumable, CHF 5, Family Sharing
   to write - a refund, clearing transactions, Ask to Buy, an interrupted purchase, a simulated offline
   start - fails inside `SKTestSession` with `SKInternalErrorDomain Code=3`, a known StoreKit issue, and
   those cases skip with a reason; the Transaction Manager covers them by hand.
-- **`xcodebuild test`** depends on the simulator runtime: on the iOS 26.1 simulator every case passes,
-  on others the session cannot save its configuration (`SKInternalErrorDomain Code=3`) and every case
+- **`xcodebuild test`** depends on the simulator runtime. On the iOS 26.1 simulator every case passes. On
+  iOS 27.2 all pass but `testAskToBuyDeclinedStaysTheDemo`, because the test session there answers a
+  declined request with a signed purchase, and on a simulator that has just booted the first run can hang.
+  On others the session cannot save its configuration (`SKInternalErrorDomain Code=3`) and every case
   fails without reaching the app's code. That is why the tests run from Xcode and not in CI.
 - **`testWalkthroughByHand`** keeps the test session alive for ten minutes, to walk through the running
   app with the local product; it runs only with `TEST_RUNNER_JASSCARDEYE_WALKTHROUGH=1`.
@@ -337,8 +342,10 @@ src/scripts/release_ios.sh --no-upload
 src/scripts/release_ios.sh --build <n>
 ```
 
-The script checks the models first and runs `xcodegen generate` itself, then writes the archive, the
-`.ipa` and - with a named profile - the export options it used to `artifacts/ios/` (`--out` elsewhere).
+The script prints the Xcode and iOS SDK version and stops when the SDK is older than iOS 27, so the wrong
+Xcode shows before the build and not at the upload. It then checks the models, runs `xcodegen generate`
+itself and writes the archive, the `.ipa` and - with a named profile - the export options it used to
+`artifacts/ios/` (`--out` elsewhere).
 It warns when the working tree is dirty, because such a build cannot be reproduced from its commit.
 `--version` overrides the version; `--variant` defaults to `c`, the only variant a release ships.
 
@@ -365,7 +372,8 @@ them alone.
 
 ### The Release workflow
 
-`.github/workflows/release.yml` builds both apps. It starts in two ways:
+`.github/workflows/release.yml` builds both apps. The iOS job runs on GitHub's `xcode-27` image, because
+`macos-latest` still carries Xcode 26 and an image holds only one major version. It starts in two ways:
 
 - **A GitHub release** whose tag starts with `v` (`v1.0.0`; `v1.2` becomes 1.2.0) ships both apps under
   the tag's version. A release under any other tag builds nothing. Bump `MARKETING_VERSION` in the
