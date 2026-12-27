@@ -42,7 +42,7 @@ alike. Each part of the code has its own README for the details.
 - **`src/web`** - the website: Angular, every page prerendered. [README](src/web/README.md)
 - **`data/cards`** - the 72 card scans the training images are rendered from, 36 per deck.
 - **`data/real/val`** - labelled real photos and video frames: the validation set.
-- **`data/real/sessions`** - the verified ground truth of ten recorded counting sessions: which card landed
+- **`data/real/sessions`** - the verified ground truth of sixteen recorded counting sessions: which card landed
   on the pile on which frame. The videos stay in the YARX Dropbox, one ZIP per session.
   [Data pipeline](context/architecture/data-pipeline.md#the-session-test-set)
 - **`docker`** - the training image the rented GPU pods run. [Training pipeline](src/training/pipeline.md)
@@ -54,7 +54,7 @@ Datasets, training results, the exported models, the Xcode project and the apps'
 generated and never committed.
 Both apps build without a model and then say so.
 
-The apps ship recognition variant C, one detector for all 72 cards. The thesis compares it with a
+The apps ship recognition variant C, a detector with one model per deck. The thesis compares it with a
 classifier of the whole image (A) and a two-stage approach that locates the card and then classifies it
 (B). After the thesis only C is pursued; A and B stay trainable.
 

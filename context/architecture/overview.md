@@ -51,9 +51,10 @@ a finished run back, and `src/training/export.py` turns one `best.pt` into the m
 see [src/training/README.md](../../src/training/README.md).
 
 The pipeline can train all three recognition variants the thesis investigates: **A** classifies the
-whole image, **B** locates the card (B₁) and classifies the rectified crop (B₂), **C** is one detector
-over the 72 classes. After the thesis only C is pursued, and it is what both apps ship. A and B stay
-in the code and remain trainable, but are not used in the apps.
+whole image, **B** locates the card (B₁) and classifies the rectified crop (B₂), **C** is one detector.
+After the thesis only C is pursued, and it is what both apps ship, trained once for each deck: a model
+learns the 36 cards of its deck and never sees a card of the other. A and B stay in the code and remain
+trainable over both decks, but are not used in the apps.
 
 ## The counting apps
 
@@ -63,9 +64,10 @@ lands in both in the same change. `src/app/ios/Sources/` is the reference the Ko
 every Swift file has a Kotlin file of the same name, and both keep their settings under the same keys.
 The iOS target also builds for macOS as a compile guard; only the iPhone app ships.
 
-Both bundle one model exported by `src/training/export.py` from the same `best.pt` - Core ML for
-Apple, LiteRT for Android - so a card is recognised by the same weights on both platforms. A release
-carries exactly one variant; the release scripts refuse more.
+Both bundle one model per deck, exported by `src/training/export.py` from the same `best.pt` - Core ML
+for Apple, LiteRT for Android - so a card is recognised by the same weights on both platforms. The deck
+chosen for a round decides which of them runs. `src/app/model_runs.json` names the training run of each,
+and the release scripts refuse any other model.
 
 Inside, both apps are built from the same parts:
 
@@ -112,7 +114,7 @@ data/cards/<deck>/<suit>/<rank>.jpg      data/negatives/
    evaluate_sessions.py: counted end to end on data/real/sessions
         │
         ▼
-   fetch_run.py → export.py (one best.pt, variant C)
+   fetch_run.py → export.py (variant C, one best.pt per deck)
         ├──► Core ML (.mlpackage) ──► src/app/ios/       iPhone
         └──► LiteRT  (.tflite)    ──► src/app/android/   Android
                         │
@@ -134,8 +136,10 @@ acorns, roses, bells, shields) × rank ascending (6 → ace), labels `suit_rank`
 0–35 and the German deck 36–71, so each deck is one contiguous block. Variant A adds a 73rd class,
 `none`, for images without a card. Defined in `JassCardEye.Dataset.Cards` and binding for all
 training data; the apps read the class names from the model and split a label at its first
-underscore. The second deck is modelled as more classes of the same model rather than a second model,
-so one export serves both decks and the app filters by the deck in play.
+underscore. The datasets keep these IDs for every deck. A model of one deck numbers its own cards from 0
+in the same order, which `src/training/decks.py` does when it narrows a dataset for the training; the
+names stay the same, so nothing after the model depends on the number. A further deck appends its IDs
+behind the existing ones.
 
 ## Output responsibility
 

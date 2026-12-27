@@ -17,6 +17,9 @@ detection of the deck in play (the deck is in the sample's name; card-free photo
 counts against them), kept when its score reaches the threshold. Single frames only - the stability rule,
 which needs several frames to agree, is not applied, so these are the raw errors it has to catch.
 
+A model of one deck is asked with --deck: the frames of that deck, and the card-free photos with that deck
+in play, so that a model of both decks can be held against it.
+
 Prints a table and, with --json, writes the numbers for a comparison of several models.
 """
 from __future__ import annotations
@@ -25,16 +28,10 @@ import argparse
 import json
 from pathlib import Path
 
+from decks import cards_of, deck_ids, deck_in_name
+
 ROOT = Path(__file__).resolve().parents[2]
 APP_THRESHOLD = 0.6          # both apps count with this (context/architecture/recognition.md)
-SUITS = {"french": {"clubs", "diamonds", "hearts", "spades"}, "german": {"acorns", "roses", "bells", "shields"}}
-
-
-def deck_of(stem: str) -> str | None:
-    for deck in SUITS:
-        if f"_{deck}_" in stem:
-            return deck
-    return None
 
 
 def ultralytics_detections(weights: Path, device: str | None):
@@ -105,10 +102,13 @@ def pile_context(frames: list[tuple[str, str | None]]) -> dict[str, tuple[set[st
     return context
 
 
-def evaluate(weights: Path, dataset: Path, threshold: float, device: str | None) -> dict:
+def evaluate(weights: Path, dataset: Path, threshold: float, device: str | None, only: str | None = None) -> dict:
     names = (dataset / "classes.txt").read_text().split()
     detect = litert_detections(weights) if weights.suffix == ".tflite" else ultralytics_detections(weights, device)
-    images = sorted((dataset / "images").glob("*.jpg"))
+    decks = deck_ids()
+    cards = {deck: cards_of(deck) for deck in decks}
+    in_play = {image: deck_in_name(image.stem, decks) or only for image in sorted((dataset / "images").glob("*.jpg"))}
+    images = [image for image, deck in in_play.items() if only in (None, deck)]
 
     truth: dict[str, str | None] = {}
     for image in images:
@@ -126,10 +126,10 @@ def evaluate(weights: Path, dataset: Path, threshold: float, device: str | None)
     for start in range(0, len(images), 32):
         batch = images[start:start + 32]
         for image, detections in zip(batch, detect(batch)):
-            deck = deck_of(image.stem)
+            deck = in_play[image]
             best = None
             for name, score in detections:
-                if deck is not None and name.split("_", 1)[0] not in SUITS[deck]:
+                if deck is not None and name not in cards[deck]:
                     continue                                   # the other deck is not a card tonight
                 if best is None or score > best[1]:
                     best = (name, score)
@@ -228,12 +228,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("weights", type=Path, nargs="+", help="best.pt of each model to compare")
     parser.add_argument("--data", type=Path, default=ROOT / "data/real/val")
+    parser.add_argument("--deck", choices=deck_ids(), default=None,
+                        help="only this deck's frames and the card-free photos, asked with this deck in play")
     parser.add_argument("--threshold", type=float, default=APP_THRESHOLD)
     parser.add_argument("--device", default=None, help="cpu, mps or a CUDA device; Ultralytics' choice by default")
     parser.add_argument("--json", type=Path, default=None, help="write all numbers there")
     args = parser.parse_args()
 
-    results = [evaluate(w, args.data, args.threshold, args.device) for w in args.weights]
+    results = [evaluate(w, args.data, args.threshold, args.device, args.deck) for w in args.weights]
     for r, spread in zip(results, resampled(results)):
         r.update(spread)
 

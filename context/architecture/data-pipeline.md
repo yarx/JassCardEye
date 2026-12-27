@@ -12,7 +12,7 @@
 | `data/cards/{deck}/{suit}/{rank}.jpg` | the 72 card scans | the cards of every rendered scene |
 | `data/negatives/` | 25 photographs of card-free everyday scenes | a quarter of the negatives |
 | `data/real/val/` | hand-labelled phone photos and video frames | validation only, never training |
-| `data/real/sessions/` | the verified ground truth of ten recorded counting sessions | judging a model end to end, never training |
+| `data/real/sessions/` | the verified ground truth of sixteen recorded counting sessions | judging a model end to end, never training |
 
 The scans are 1710×2670 pixels – the proportion of a real Jass card (57×89 mm) – JPEG at quality 75
 with 4:2:0 subsampling and no colour profile or metadata. The French deck is AGMüller's standard deck,
@@ -660,11 +660,17 @@ What the tool marks as an **anomaly** is a heuristic, not ground truth
 
 ## The session test set
 
-`data/real/sessions/` holds the verified ground truth of ten counting sessions recorded with *Session
-aufzeichnen* on one iPhone (iPhone18,2) in September and October 2026: 203 laid cards, three French and
-seven German sessions, under diffuse room light and warm overhead lamps, on oak tables - most of them
-varnished - a white desk and a steel counter. The landing frames were checked frame by frame, so a file
-says which card landed on the pile on which frame, not what a model made of it. The videos, about 300 MB
+`data/real/sessions/` holds the verified ground truth of sixteen counting sessions recorded with *Session
+aufzeichnen* on one iPhone (iPhone18,2), 419 laid cards. They fall into two groups:
+
+| Recorded | Sessions | Laid cards | Under |
+|---|---|---|---|
+| September and October 2026 | 3 French, 7 German | 108 and 95 | diffuse room light and warm overhead lamps, on oak tables - most of them varnished - a white desk and a steel counter |
+| 25 December 2026 | 2 French, 4 German | 72 and 144 | daylight, on an oak table and steel surfaces; each lays a whole deck |
+
+A file says which card landed on the pile on which frame, read from the pictures and not from what a model
+made of them. In the first group the landing was checked frame by frame, in the second on every fourth
+frame, so it can be up to four frames off there - well inside the half second the scoring allows. The videos, about 470 MB
 together, are not in the repository: they lie in the YARX Dropbox as one ZIP per session, and are
 unzipped into `output/sessions/` to be evaluated, each into a folder as the app packed it.
 
@@ -685,12 +691,25 @@ the best-scoring detection of the deck in play, at the session's threshold – a
 when it was not laid in that segment, **premature** when it was counted more than 2 s before it landed or
 before a card laid ahead of it, **early** when it was the next card and counted up to 2 s before it
 landed, and **correct** from half a second before it landed on; a laid card never counted is **missed**.
-The shipped model (run 20260917-0000-75d6401) counts 172 correctly, 1 early, 9 premature, 6 false and
-misses 21, each session at the settings it was recorded with. At the apps' default of five agreeing
-frames it is 166 correct, 7 premature, 3 false and 30 missed.
+What the models reach is in
+[src/training/README.md](../../src/training/README.md#holding-a-new-model-against-the-old-one).
 
-These ten sessions are what the light colour and the glare were measured on, so a model trained with
-them has to be confirmed on new recordings - ideally under a warm lamp and on a second phone.
+The first ten sessions are what the light colour and the glare were measured on and what the training
+recipe was chosen by, so they cannot confirm a model alone. The six of December were recorded afterwards
+and used for neither. They show daylight only: a warm lamp and a second phone are still missing.
+
+**Harder pictures.** The recorded pictures hardly tell two good models apart. `--conditions all` therefore
+asks the same frames five more times (`src/training/conditions.py`), each changed at the 640 px the model
+reads:
+
+| Condition | What is done to the frame |
+|---|---|
+| `clean` | nothing |
+| `dark` | every value raised to the power 1.7 |
+| `blur` | Gaussian blur, sigma 1.6 px |
+| `hot` | green × 0.883 and blue × 0.75, a warm lamp the camera did not correct |
+| `noise` | normal noise, sigma 4.5 % of the full range |
+| `far` | the picture shrunk to 480 px on a grey ground, so the cards are a quarter smaller |
 
 ## 3D counting sequences
 

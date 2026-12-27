@@ -16,16 +16,16 @@ adding them up.
 
 JassCardEye is a counting app for iPhone and Android, distributed through the App Store and Google
 Play. It is the proof of concept of a CAS thesis and a product at the same time: thesis and app share
-one code base and one model.
+one code base.
 
 The two apps are one app on two platforms. Every feature, text and design change lands on iOS and
 Android in the same change.
 
 ## What the system should do
 
-- From a camera image of a card stack, **classify the topmost card** (one of 72 classes - both
-  decks, 36 cards each) and give its position in the image. A round is played with one deck, so the
-  app accepts only the 36 cards of the deck chosen for it.
+- From a camera image of a card stack, **classify the topmost card** and give its position in the
+  image. There are 72 cards, 36 in each of the two decks. A round is played with one deck, so the app
+  runs the model of the deck chosen for it, which knows only those 36.
 - Robust against realistic capture conditions: camera tilts from straight above to 60°, varying
   distances above the table, different **exposure**, and different **table surfaces / Jass mats**.
 - Runs on-device - Core ML on the iPhone, LiteRT (formerly TensorFlow Lite) on Android, both exported

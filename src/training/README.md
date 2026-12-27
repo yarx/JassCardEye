@@ -151,7 +151,8 @@ The runs of `914822c` also have the lamp's reflection among the camera effects; 
 - **As recorded, the sessions hardly separate these models; harder pictures do.** They were counted again
   with darkness, blur, warm light, noise and smaller cards laid over them, 1218 laid cards with the
   originals. There `20261223-0413-914822c` counts none wrong and misses 42, the shipped model 61 and 532.
-  That script is not part of the repository.
+  Today that is `evaluate_sessions.py --conditions all`; it misses 44 instead of 42, because it draws other
+  noise and rounds each picture to whole colour values, as a camera does.
 - **On the real validation frames it holds as well.** `evaluate_real.py` finds 7 false counts instead of the
   shipped model's 19 in 813 frames (−1.5 points [−2.5 to −0.4]) and 491 instead of 448 of 513 cards. The two
   full trainings have 21 and 14 false counts there, no fewer than the shipped model beyond chance. These
@@ -184,7 +185,7 @@ plot classification training batches, so `train.py` turns plots off for them.
 ## Counting the recorded sessions
 
 `evaluate_sessions.py` judges a model the way a counting app is judged: by what lands on the pile. It
-runs the model over every frame of the ten recorded test sessions, takes the top card as the apps do,
+runs the model over every frame of the sixteen recorded test sessions, takes the top card as the apps do,
 counts it on a port of the app's pile with each session's own threshold and stability rule, and scores
 every counted card against the verified ground truth in `data/real/sessions` - false, premature, early,
 correct, and the laid cards it missed, false counts first. What each outcome means is in
@@ -194,14 +195,15 @@ correct, and the laid cards it missed, false counts first. What each outcome mea
 src/training/.venv/bin/python src/training/evaluate_sessions.py output/training/c/weights/best.pt --device mps
 src/training/.venv/bin/python src/training/evaluate_sessions.py old/best.pt new/best.pt -v --json sessions.json
 src/training/.venv/bin/python src/training/evaluate_sessions.py best.pt --rule majority --frames 3
+src/training/.venv/bin/python src/training/evaluate_sessions.py french.pt --deck french --conditions all
 ```
 
 The videos are not in the repository. The YARX Dropbox holds one ZIP per session; unzip them into
 `output/sessions/`, where each becomes a folder `session_<time>_<discipline>/` with the `.mov`, `.csv`
 and `.json` the app wrote, or point `--videos` at the folders. The detections of a model are cached in
 `<videos>/_detections/`, keyed by the weights file's content and the device, so the first run of a
-model decodes and detects all 11 264 frames - about two minutes on an M4 Max with `--device mps` - and
-every later replay with another `--threshold`, `--rule` or `--frames` takes seconds. Ultralytics stops
+model decodes and detects all 16 987 frames - about three minutes on an M4 Max with `--device mps`, and
+five times as many with `--conditions all` - and every later replay with another `--threshold`, `--rule` or `--frames` takes seconds. Ultralytics stops
 non-maximum suppression after a time limit and returns an empty frame when it is exceeded, which
 happens when other jobs share the GPU; the script lifts that limit.
 
@@ -211,16 +213,15 @@ happens when other jobs share the GPU; the script lifts that limit.
 | `--videos` | `output/sessions` | the folder holding the session folders |
 | `--truth` | `data/real/sessions` | the ground truth |
 | `--sessions` | all | only sessions whose name contains one of these |
+| `--deck` | all | only the sessions played with this deck; a model of one deck is asked this way |
+| `--conditions` | `clean` | the pictures to ask: `clean`, `dark`, `blur`, `hot`, `noise`, `far`, or `all` ([what they are](../../context/architecture/data-pipeline.md#the-session-test-set)) |
 | `--threshold`, `--rule`, `--frames` | as recorded | instead of each session's own threshold, rule (`run`, `majority`) and number of frames |
 | `--device` | Ultralytics' choice | `cpu`, `mps` or a CUDA device |
 | `-v` | off | list every false, premature, early and missed card |
 | `--json` | none | write every number and every counted card there |
 
-The shipped model, run `20260917-0000-75d6401`, counts 172 correctly, 1 early, 9 prematurely and
-6 falsely and misses 21 of the 203 laid cards; with `--device mps` its detections match those the
-analysis of the sessions was made with on every frame. These sessions are what the generator's light
-colour and glare were measured on, so a gain on them has to be confirmed on new recordings.
-
+The first ten sessions are what the generator's light colour and glare were measured on, so a gain on them
+has to be confirmed on the six recorded after that.
 ## Counting on the real frames
 
 Ultralytics' validation ranks boxes and classes (mAP). What a counting app does on a frame is harsher:
@@ -256,6 +257,39 @@ raw errors it has to catch. A `.tflite` - the model the Android app ships - is r
 app's own decoding instead of Ultralytics; that needs `ai-edge-litert`, which the export environment for
 Android has. `--json` writes every number, the intervals, and the outcome of every frame.
 
+## Holding a new model against the old one
+
+The apps ship one model per deck, and a new one replaces it only when it is at least as good on the same
+data. The models are asked the way the apps are set - threshold 0.6, *Serie* of 5 - and each only with the
+sessions and frames of its deck:
+
+```bash
+src/training/.venv/bin/python src/training/evaluate_sessions.py old/best.pt new/best.pt \
+    --deck french --conditions all --rule run --frames 5 --device mps
+src/training/.venv/bin/python src/training/evaluate_real.py old/best.pt new/best.pt --deck french --device mps
+```
+
+| Data | The new model must |
+|---|---|
+| the first ten sessions, as recorded and under the five harder conditions | count nothing wrong and miss no more cards than the old one |
+| the six sessions of December 2026, the same way | count no more wrong and miss no more than the old one |
+| `data/real/val` | have no more false counts and name no fewer cards than the old one |
+
+What there is to beat is run `20261223-0413-914822c`, the last model over both decks. *Wrong* is false and
+premature together:
+
+| Deck | Data | Cards | Right | Wrong | Missed |
+|---|---|---|---|---|---|
+| French | first ten sessions, six conditions | 648 | 645 | 0 | 3 |
+| French | December, six conditions | 432 | 432 | 0 | 0 |
+| French | `data/real/val`, frames | 305 | 294 | 1 | 9 |
+| German | first ten sessions, six conditions | 570 | 529 | 0 | 41 |
+| German | December, six conditions | 864 | 860 | 0 | 4 |
+| German | `data/real/val`, frames | 208 | 197 | 6 | 6 |
+
+The false counts on `data/real/val` include those on frames without a card, 175 asked for the French deck and
+139 for the German one. Its card-free photos belong to no deck and are asked for both.
+
 ## Exporting for the apps
 
 Both apps run the same weights: `export.py` turns one `best.pt` into Core ML for iOS and macOS and
@@ -275,23 +309,26 @@ comments in the two requirements files record how each set was verified and whic
 ```bash
 python3.13 -m venv src/training/.venv-export
 src/training/.venv-export/bin/pip install -r src/training/requirements-export.txt
-src/training/.venv-export/bin/python src/training/export.py --variant c
+src/training/.venv-export/bin/python src/training/export.py --variant c --deck french
 
 python3.13 -m venv src/training/.venv-export-android
 src/training/.venv-export-android/bin/pip install -r src/training/requirements-export-android.txt
-src/training/.venv-export-android/bin/python src/training/export.py --format litert --variant c
+src/training/.venv-export-android/bin/python src/training/export.py --format litert --variant c --deck french
 ```
 
 By default `export.py` takes `output/training/<variant>/weights/best.pt`, which is where a direct
 `train.py` run leaves it. Weights from anywhere else need `--weights <path>` with a single
-`--variant` - or come through `src/training/fetch_run.py --export`, which downloads a training run
-and exports it in one step. Only that way also writes `models.json`, the record of which run a
-bundled model came from ([src/training/pipeline.md](pipeline.md)). `--out <dir>` exports somewhere
+`--variant` - or come through `src/training/fetch_run.py`, which downloads a training run and exports it in
+one step: `--approved` for the models a release ships, `--run-id <id> --export` for any other. Only that
+way also writes `models.json`, the record of which run a bundled model came from
+([src/training/pipeline.md](pipeline.md#getting-a-model-back-onto-the-phone)). `--out <dir>` exports somewhere
 else, without touching what an app bundles.
 
-The models carry fixed names because the apps look for them: `JassCardEye-c`, `JassCardEye-a`, and
-for the two-stage B `JassCardEye-b1` plus `JassCardEye-b2`. A release bundles exactly one variant -
-`c` - and the app READMEs describe how one is prepared.
+The models carry fixed names because the apps look for them: `JassCardEye-c-french` and
+`JassCardEye-c-german`, `JassCardEye-a`, and for the two-stage B `JassCardEye-b1` plus `JassCardEye-b2`.
+`--deck` gives a detector the name of its deck, and `export.py` refuses weights that know other cards than
+that deck's. A release bundles `c` for both decks and nothing else; the app READMEs describe how one is
+prepared.
 
 ## Proposing a label for the Dataset Tool
 
@@ -355,6 +392,8 @@ first.
 | `notify.py` | the pipeline's Telegram messages |
 | `propose.py` | runs B₁ and B₂ for the Dataset Tool's label proposals |
 | `evaluate_sessions.py` | counts a model end to end on the recorded test sessions, false counts first |
+| `conditions.py` | the harder pictures it can ask the same sessions with |
+| `evaluate_real.py` | counts what a model names on each frame of `data/real/val` |
 | `requirements.txt` | the training environment, `.venv` |
 | `requirements-export.txt` | the Core ML export environment, `.venv-export` |
 | `requirements-export-android.txt` | the LiteRT export environment, `.venv-export-android` |

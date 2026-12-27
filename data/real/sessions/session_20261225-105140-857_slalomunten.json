@@ -1,0 +1,480 @@
+{
+ "session": "session_20261225-105140-857_slalomunten",
+ "info": {
+  "app_build": "1202",
+  "app_version": "1.0.2",
+  "camera_lens": "ultraWide",
+  "compute": "Core ML, all compute units",
+  "confidence_threshold": 0.6,
+  "deck": "french",
+  "device": "iPhone18,2",
+  "discipline": "Slalom (unten)",
+  "model_run": "20261223-0413-914822c",
+  "model_variant": "c",
+  "platform": "iOS",
+  "stability_frames": 5,
+  "stability_rule": "majority",
+  "started_at": "2026-12-25T09:51:40.859Z",
+  "system": "27.3.0"
+ },
+ "frames": 892,
+ "segments": [
+  {
+   "first_frame": 0,
+   "end_frame": 892,
+   "laid": [
+    {
+     "card": "diamonds_queen",
+     "frame": 30
+    },
+    {
+     "card": "clubs_9",
+     "frame": 51
+    },
+    {
+     "card": "diamonds_8",
+     "frame": 69
+    },
+    {
+     "card": "clubs_queen",
+     "frame": 87
+    },
+    {
+     "card": "diamonds_ace",
+     "frame": 105
+    },
+    {
+     "card": "diamonds_10",
+     "frame": 122
+    },
+    {
+     "card": "hearts_7",
+     "frame": 139
+    },
+    {
+     "card": "hearts_ace",
+     "frame": 155
+    },
+    {
+     "card": "spades_6",
+     "frame": 171
+    },
+    {
+     "card": "diamonds_jack",
+     "frame": 190
+    },
+    {
+     "card": "spades_queen",
+     "frame": 207
+    },
+    {
+     "card": "diamonds_king",
+     "frame": 226
+    },
+    {
+     "card": "hearts_queen",
+     "frame": 243
+    },
+    {
+     "card": "hearts_jack",
+     "frame": 262
+    },
+    {
+     "card": "clubs_6",
+     "frame": 282
+    },
+    {
+     "card": "hearts_6",
+     "frame": 299
+    },
+    {
+     "card": "spades_10",
+     "frame": 315
+    },
+    {
+     "card": "clubs_ace",
+     "frame": 335
+    },
+    {
+     "card": "spades_king",
+     "frame": 351
+    },
+    {
+     "card": "clubs_jack",
+     "frame": 370
+    },
+    {
+     "card": "clubs_king",
+     "frame": 387
+    },
+    {
+     "card": "hearts_10",
+     "frame": 406
+    },
+    {
+     "card": "spades_8",
+     "frame": 422
+    },
+    {
+     "card": "clubs_7",
+     "frame": 443
+    },
+    {
+     "card": "spades_jack",
+     "frame": 463
+    },
+    {
+     "card": "spades_7",
+     "frame": 479
+    },
+    {
+     "card": "clubs_8",
+     "frame": 502
+    },
+    {
+     "card": "hearts_9",
+     "frame": 522
+    },
+    {
+     "card": "spades_ace",
+     "frame": 542
+    },
+    {
+     "card": "clubs_10",
+     "frame": 566
+    },
+    {
+     "card": "diamonds_6",
+     "frame": 586
+    },
+    {
+     "card": "diamonds_9",
+     "frame": 606
+    },
+    {
+     "card": "diamonds_7",
+     "frame": 638
+    },
+    {
+     "card": "hearts_king",
+     "frame": 739
+    },
+    {
+     "card": "spades_9",
+     "frame": 763
+    },
+    {
+     "card": "hearts_8",
+     "frame": 787
+    }
+   ]
+  }
+ ],
+ "pile_events": [
+  {
+   "kind": "laid",
+   "card": "diamonds_queen",
+   "frame": 30,
+   "t_s": 0.97,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_9",
+   "frame": 51,
+   "t_s": 1.68,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_8",
+   "frame": 69,
+   "t_s": 2.28,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_queen",
+   "frame": 87,
+   "t_s": 2.88,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_ace",
+   "frame": 105,
+   "t_s": 3.48,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_10",
+   "frame": 122,
+   "t_s": 4.04,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_7",
+   "frame": 139,
+   "t_s": 4.61,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_ace",
+   "frame": 155,
+   "t_s": 5.15,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_6",
+   "frame": 171,
+   "t_s": 5.68,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_jack",
+   "frame": 190,
+   "t_s": 6.31,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_queen",
+   "frame": 207,
+   "t_s": 6.88,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_king",
+   "frame": 226,
+   "t_s": 7.51,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_queen",
+   "frame": 243,
+   "t_s": 8.07,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_jack",
+   "frame": 262,
+   "t_s": 8.72,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_6",
+   "frame": 282,
+   "t_s": 9.37,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_6",
+   "frame": 299,
+   "t_s": 9.94,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_10",
+   "frame": 315,
+   "t_s": 10.47,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_ace",
+   "frame": 335,
+   "t_s": 11.14,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_king",
+   "frame": 351,
+   "t_s": 11.68,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_jack",
+   "frame": 370,
+   "t_s": 12.31,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_king",
+   "frame": 387,
+   "t_s": 12.88,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_10",
+   "frame": 406,
+   "t_s": 13.51,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_8",
+   "frame": 422,
+   "t_s": 14.04,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_7",
+   "frame": 443,
+   "t_s": 14.73,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_jack",
+   "frame": 463,
+   "t_s": 15.41,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_7",
+   "frame": 479,
+   "t_s": 15.95,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_8",
+   "frame": 502,
+   "t_s": 16.71,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_9",
+   "frame": 522,
+   "t_s": 17.38,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_ace",
+   "frame": 542,
+   "t_s": 18.04,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_10",
+   "frame": 566,
+   "t_s": 18.84,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_6",
+   "frame": 586,
+   "t_s": 19.51,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_9",
+   "frame": 606,
+   "t_s": 20.18,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_7",
+   "frame": 638,
+   "t_s": 21.24,
+   "certainty": "sure"
+  },
+  {
+   "kind": "removed",
+   "card": "diamonds_7",
+   "frame": 690,
+   "t_s": 22.98,
+   "certainty": "sure",
+   "note": "The card slid down beside the pile; the hand reaches it at about f656, lifts it at about f690 and lays it onto the pile again."
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_7",
+   "frame": 707,
+   "t_s": 23.54,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_king",
+   "frame": 739,
+   "t_s": 24.61,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_9",
+   "frame": 763,
+   "t_s": 25.41,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_8",
+   "frame": 787,
+   "t_s": 26.21,
+   "certainty": "sure"
+  }
+ ],
+ "off_pile_cards": [
+  {
+   "card": null,
+   "t0_s": 0.83,
+   "t1_s": 26.18,
+   "where": "in_flight",
+   "note": "Every card enters from the lower left as a motion-blurred card in flight for 2-6 frames before it lands."
+  }
+ ],
+ "conditions": [
+  {
+   "t0_s": 0.0,
+   "t1_s": 21.71,
+   "glare": "slight",
+   "glare_on_cards": false,
+   "camera_motion": "steady",
+   "hands_in_view": false,
+   "lighting": "daylight on a steel surface with a dark shadow; the pile lies in a round grey metal frame"
+  },
+  {
+   "t0_s": 21.71,
+   "t1_s": 23.57,
+   "glare": "slight",
+   "glare_on_cards": false,
+   "camera_motion": "steady",
+   "hands_in_view": true,
+   "lighting": "daylight on a steel surface"
+  },
+  {
+   "t0_s": 23.57,
+   "t1_s": 29.68,
+   "glare": "slight",
+   "glare_on_cards": false,
+   "camera_motion": "steady",
+   "hands_in_view": false,
+   "lighting": "daylight on a steel surface with a dark shadow"
+  }
+ ]
+}

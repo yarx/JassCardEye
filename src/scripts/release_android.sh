@@ -10,15 +10,14 @@
 # to Play happens in the workflow (or by hand in the Play Console), because the Play Developer API
 # needs a service account that has no business on a developer machine.
 #
-# What the app ships with is decided before the build: a release bundles ONE model variant, not the
-# four a comparison build carries.
+# What the app ships with is decided before the build: a release bundles the approved model of every deck,
+# from the runs in src/app/model_runs.json, and nothing else.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 source src/scripts/lib/release.sh
 
-VARIANT=c
 VERSION=""
 BUILD=""
 REHEARSAL=0
@@ -27,13 +26,12 @@ MODELS_DIR=src/app/android/app/src/main/assets/models
 
 usage() {
     sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
-    echo "Options: --variant <c|a|b1|b2> --version <x.y.z> --build <n> --out <dir> --rehearsal"
+    echo "Options: --version <x.y.z> --build <n> --out <dir> --rehearsal"
     exit "${1:-0}"
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --variant)   VARIANT=$2; shift 2 ;;
         --version)   VERSION=$2; shift 2 ;;
         --build)     BUILD=$2; shift 2 ;;
         --out)       OUT=$2; shift 2 ;;
@@ -51,9 +49,10 @@ fi
 # ---------------------------------------------------------------- 1. what goes in the bundle
 # The models in the assets are the release decision, exactly as src/app/ios/Models is for iOS - and checked by
 # the same code, in src/scripts/lib/release.sh.
-release_require_one_variant "$MODELS_DIR" tflite "$VARIANT" \
-    "src/training/.venv-export-android/bin/python src/training/fetch_run.py --run-id <id> --variant ${VARIANT} --weights-only --export --format litert"
-[ -f "$MODELS_DIR/JassCardEye-${VARIANT}.labels.txt" ] || { echo "$MODELS_DIR/JassCardEye-${VARIANT}.labels.txt is missing - the app cannot name a class without it"; exit 1; }
+# Each model needs its labels beside it: the app cannot name a class without them.
+release_require_approved_models \
+    "src/training/.venv-export-android/bin/python src/training/fetch_run.py --approved --format litert" \
+    "$MODELS_DIR" tflite labels.txt
 
 # ---------------------------------------------------------------- 2. version, versionCode and key
 # The same version and the same number the iOS build of a release gets; how they are chosen, and why a
@@ -70,7 +69,7 @@ SIGNED=0
 if [ -n "${ANDROID_KEYSTORE_PATH:-}" ] || [ -f src/app/android/keystore.properties ]; then SIGNED=1; fi
 GRADLE_ARGS=(-Pjasscardeye.versionName="$VERSION" -Pjasscardeye.versionCode="$BUILD")
 
-echo "== JassCardEye ${VERSION} (${BUILD}) from ${GIT_SHA}, variant ${VARIANT} =="
+echo "== JassCardEye ${VERSION} (${BUILD}) from ${GIT_SHA} =="
 if [ "$SIGNED" = 1 ]; then
     echo "   signing with the upload key"
 elif [ "$REHEARSAL" = 1 ]; then

@@ -100,10 +100,14 @@ jobs:
       - name: 🏷️ Check how a run is named and its launch waits for its own pod
         run: python src/tools/test_launch.py
 
-      # Whether a training run counts as finished decides which run a release without a run id takes
-      # its model from. It follows what each variant left behind, not its exit code.
+      # Whether a training run counts as finished decides whether a release may take its model from it. It
+      # follows what each variant left behind, not its exit code.
       - name: 🏁 Check when a training run counts as finished
         run: python src/tools/test_manifest.py
+
+      # A release ships the approved model of every deck and nothing else.
+      - name: 🧠 Check which models a release accepts
+        run: python src/tools/test_release_models.py
 
       - name: 🎯 Check the replay and scoring of the recorded sessions
         run: python src/tools/test_evaluate_sessions.py

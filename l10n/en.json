@@ -156,7 +156,7 @@
   "about.licence_link": "Licence text (AGPL-3.0)",
   "about.source": "Source code",
   "about.recognition": "Recognition",
-  "about.model_text": "The recognition model was trained with Ultralytics YOLO11 (AGPL-3.0) on one French and one Swiss German Jass deck.",
+  "about.model_text": "The two recognition models, one for the French and one for the Swiss German Jass deck, were trained with Ultralytics YOLO11 (AGPL-3.0).",
   "about.credits": "Image credits",
   "about.credits_licence": "Licence CC BY-SA 4.0",
   "about.credits_note": "The suit marks come from Wikimedia Commons and are used unchanged.",

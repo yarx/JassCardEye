@@ -158,7 +158,7 @@
   "about.licence_link": "Texte de la licence (AGPL-3.0)",
   "about.source": "Code source",
   "about.recognition": "Reconnaissance",
-  "about.model_text": "Le modèle de reconnaissance a été entraîné avec Ultralytics YOLO11 (AGPL-3.0), sur un jeu de Jass français et un jeu suisse allemand.",
+  "about.model_text": "Les deux modèles de reconnaissance, l'un pour le jeu de Jass français, l'autre pour le jeu suisse allemand, ont été entraînés avec Ultralytics YOLO11 (AGPL-3.0).",
   "about.credits": "Crédits des images",
   "about.credits_licence": "Licence CC BY-SA 4.0",
   "about.credits_note": "Les signes des couleurs proviennent de Wikimedia Commons et sont repris sans modification.",

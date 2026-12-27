@@ -8,16 +8,14 @@
 # The three steps are archive, export and upload, and each one is a plain xcodebuild or altool
 # call - the same commands the GitHub workflow runs, so a failure can always be reproduced here.
 #
-# What the app ships with is decided before the archive: the release bundles ONE model variant,
-# not the four a comparison build carries. The script checks that and refuses to build a 30 MB app
-# by accident.
+# What the app ships with is decided before the archive: the release bundles the approved model of every
+# deck, from the runs in src/app/model_runs.json, and nothing else. The script checks that.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 source src/scripts/lib/release.sh
 
-VARIANT=c
 VERSION=""
 BUILD=""
 UPLOAD=1
@@ -28,15 +26,14 @@ OUT="$REPO/artifacts/ios"
 PROFILE="${PROVISIONING_PROFILE_NAME:-}"
 
 usage() {
-    sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
-    echo "Options: --variant <c|a|b1|b2> --version <x.y.z> --build <n> --out <dir>"
+    sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    echo "Options: --version <x.y.z> --build <n> --out <dir>"
     echo "         --profile <name of the provisioning profile> --no-upload"
     exit "${1:-0}"
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --variant)  VARIANT=$2; shift 2 ;;
         --version)  VERSION=$2; shift 2 ;;
         --build)    BUILD=$2; shift 2 ;;
         --out)      OUT=$2; shift 2 ;;
@@ -50,11 +47,11 @@ done
 command -v xcodegen >/dev/null || { echo "xcodegen is missing: brew install xcodegen"; exit 1; }
 
 # ---------------------------------------------------------------- 1. what goes in the bundle
-# The app decides at launch which variants it can offer from the models actually present, so the
-# contents of src/app/ios/Models are the release decision - checked in src/scripts/lib/release.sh, shared with
-# the Android release.
-release_require_one_variant src/app/ios/Models mlpackage "$VARIANT" \
-    "src/training/.venv-export/bin/python src/training/fetch_run.py --run-id <id> --variant ${VARIANT} --weights-only --export"
+# The app decides at launch what it can offer from the models actually present, so the contents of
+# src/app/ios/Models are the release decision - checked in src/scripts/lib/release.sh, shared with the
+# Android release.
+release_require_approved_models "src/training/.venv-export/bin/python src/training/fetch_run.py --approved" \
+    src/app/ios/Models mlpackage
 
 # ---------------------------------------------------------------- 2. version and build number
 # The same version and the same build number the Android build of a release gets. How they are chosen,
@@ -65,7 +62,7 @@ VERSION=$(release_version "$VERSION")
 BUILD=$(release_build "$BUILD" "$REHEARSAL" "$VERSION")
 GIT_SHA=$(git rev-parse --short=7 HEAD)
 
-echo "== JassCardEye ${VERSION} (${BUILD}) from ${GIT_SHA}, variant ${VARIANT} =="
+echo "== JassCardEye ${VERSION} (${BUILD}) from ${GIT_SHA} =="
 if [ -n "$PROFILE" ]; then echo "   signing manually with '${PROFILE}'"; else echo "   signing automatically"; fi
 git diff --quiet || echo "!  the working tree is dirty - this build is not reproducible from ${GIT_SHA}"
 

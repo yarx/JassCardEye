@@ -20,7 +20,7 @@ RunPod pod              docker/start.sh: clone the commit â†’ check the upload â
 
 Locally, `src/training/fetch_run.py` is the way back: list the runs, pull one down, and export it -
 Core ML for the iOS app, LiteRT for the Android app - with a record of where it came from. Releases
-take their model from a run the same way.
+take their models, one per deck, the same way.
 
 For scale: a run of variant c with 200 000 images and 20 epochs on an NVIDIA H100 80GB HBM3
 generates its dataset in about 24 minutes and trains in about two and a half hours; the A100 pod that
@@ -40,8 +40,8 @@ This document says how the pipeline works and how to operate it.
   read any manifest, and releases cannot fetch a model - see step 3 of the setup.
 - **The half-hourly sweep costs Actions minutes whether or not anything trains:** about 1 440 a
   month, which matters where the repository is private and has a monthly allowance.
-- **A release with a blank `run_id` ships the newest finished run**, whatever that run was for - see
-  "How a release takes its model".
+- **A release ships the runs named in `src/app/model_runs.json`, one per deck**, and stops as long as one
+  of them is missing there - see "How a release takes its models".
 
 ## The one thing to understand
 
@@ -573,11 +573,11 @@ Above it, `manifest.json` says the same for the run as a whole, and `src/trainin
 trained, and it needs no second copy kept in step by hand.
 
 Below it, `models.json` beside the bundled models - in `src/app/ios/Models/` and in
-`src/app/android/app/src/main/assets/models/` - closes the last gap: for each variant the run id, the
-commit, the dataset count and seed, the metrics and the time of the export. Only `fetch_run.py
---export` writes it; `export.py` on local weights does not. The file is not versioned, it travels
-into the build, and the release scripts warn when it is missing. Without it a tester's report cannot
-be tied to a model, and the app ships a file whose origin nobody can name.
+`src/app/android/app/src/main/assets/models/` - closes the last gap: for each model the run id, the
+deck, the commit, the dataset count and seed, the metrics and the time of the export. Only `fetch_run.py`
+writes it, with `--approved` or `--export`; `export.py` on local weights does not. The file is not
+versioned, it travels into the build, and a release refuses to build without it. Without it a tester's
+report cannot be tied to a model, and the app ships a file whose origin nobody can name.
 
 Without that chain a figure in the thesis cannot be traced back to the code and data that produced
 it.
@@ -589,13 +589,18 @@ it.
 python3 src/training/fetch_run.py --list
 # the whole run into output/runs/<id>/
 python3 src/training/fetch_run.py --run-id <id>
-# Core ML into src/app/ios/Models
+# the models that ship, one per deck, as Core ML into src/app/ios/Models
+src/training/.venv-export/bin/python src/training/fetch_run.py --approved
+# the same as LiteRT into src/app/android/app/src/main/assets/models
+src/training/.venv-export-android/bin/python src/training/fetch_run.py --approved --format litert
+# the model of any other run, to try it
 src/training/.venv-export/bin/python src/training/fetch_run.py \
     --run-id <id> --variant c --weights-only --export
-# LiteRT into src/app/android/app/src/main/assets/models
-src/training/.venv-export-android/bin/python src/training/fetch_run.py \
-    --run-id <id> --variant c --weights-only --export --format litert
 ```
+
+The file name of a model follows from its run: variant c trained for one deck becomes
+`JassCardEye-c-<deck>`, and that is the name the apps load it by. A run over both decks becomes
+`JassCardEye-c`, which no app looks for any more; it is there to be compared, not to be counted with.
 
 Listing and fetching need Python and the Azure CLI; exporting needs the export environment of the
 format, which [src/training/README.md](README.md) sets up. The account defaults to
@@ -608,22 +613,33 @@ that needs no setup: owning a subscription lets you read the account key, while 
 to the *data* in a container - a distinction that otherwise produces a baffling permission error on
 the first attempt.
 
-## How a release takes its model
+## How a release takes its models
 
-The model is not in the repository. Both platform jobs of `release.yml` run
-`.github/actions/fetch-model`, which sets up the pinned export environment of its format, downloads
-`best.pt` of one variant of one training run, and exports it into the app's model folder together
-with `models.json`. So the build in TestFlight and the one in Play carry the same weights, and both
-name the run they came from.
+The models are not in the repository, but which ones ship is: `src/app/model_runs.json` holds one training
+run per deck.
 
-The workflow's `run_id` input decides which run. A release meant for the stores names its run there,
-with variant `c`.
+```json
+{
+  "french": "<run id>",
+  "german": "<run id>"
+}
+```
 
-**A blank `run_id` is a release risk worth knowing.** It takes the newest run whose manifest says
-`finished` among the 20 newest in the container, whatever that run was for: a small rehearsal that
-finished yesterday would ship. If that run lacks the requested variant, nothing is exported and the
-release fails. A release started by creating a GitHub release always takes this path, because such a
-run has no inputs.
+A run id goes in there once its model has held against the one before it, on the recorded sessions and on
+the real frames ([README, "Holding a new model against the old one"](README.md#holding-a-new-model-against-the-old-one)).
+Changing a shipped model is therefore a commit like any other, and a build made from a commit always
+carries the same weights.
+
+Both platform jobs of `release.yml` run `.github/actions/fetch-model`, which sets up the pinned export
+environment of its format and calls `fetch_run.py --approved`. It downloads `best.pt` of variant c of each
+named run and exports it into the app's model folder together with `models.json`, so the build in TestFlight
+and the one in Play carry the same weights and both name the runs they came from. It refuses a run that is
+not finished, and one that was trained for another deck than the one it is named for.
+
+`src/scripts/release_models.py` then holds the folder against the file, on the runner as on a desk. The
+release stops when a deck has no run, when a model is missing, when `models.json` names another run than
+the file, and when the folder holds any model beyond those - a left-over from a test would travel into the
+build unseen.
 
 ## Files
 
@@ -652,13 +668,16 @@ run has no inputs.
 | `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished, and what it records of the recipe |
 | `src/tools/test_augmentation.py` | checks which cards keep their label in a training image; needs the training environment |
 | `src/tools/check_dataset.py` | the consistency check the run applies to both datasets before training |
-| `src/training/fetch_run.py` | the way back: list runs, fetch one, export it with its provenance |
+| `src/training/fetch_run.py` | the way back: list runs, fetch one or the approved ones, export them with their provenance |
+| `src/app/model_runs.json` | the training run whose model ships, for each deck |
+| `src/scripts/release_models.py` | holds the bundled models against it before a release builds |
+| `src/tools/test_release_models.py` | checks in CI what a release accepts and what it refuses |
 | `src/training/export.py` | Core ML and LiteRT export, also used by `fetch_run.py` |
 | `docker/` | the toolchain image (PyTorch with CUDA, .NET SDK, Ultralytics, azcopy) and `start.sh`, the pod's whole life |
 | `.github/workflows/train.yml` | create the pod and confirm it started - minutes, not hours |
 | `.github/workflows/image.yml` | build the image when a change to `docker/` or the workflow reaches `main` |
 | `.github/workflows/cleanup.yml` | `cleanup-orphan-pods`: the sweep, every half hour |
-| `.github/actions/fetch-model/action.yml` | how a release takes its model from a run |
+| `.github/actions/fetch-model/action.yml` | how a release takes its models from their runs |
 
 Deciding whether to *destroy* a pod is the most expensive judgement in the project in both directions, so
 it lives in a script with a test and not in the workflow. It also has to run on a laptop, which rules out

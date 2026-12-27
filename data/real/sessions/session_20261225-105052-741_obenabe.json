@@ -1,0 +1,478 @@
+{
+ "session": "session_20261225-105052-741_obenabe",
+ "info": {
+  "app_build": "1202",
+  "app_version": "1.0.2",
+  "camera_lens": "ultraWide",
+  "compute": "Core ML, all compute units",
+  "confidence_threshold": 0.6,
+  "deck": "german",
+  "device": "iPhone18,2",
+  "discipline": "Obenabe",
+  "model_run": "20261223-0413-914822c",
+  "model_variant": "c",
+  "platform": "iOS",
+  "stability_frames": 5,
+  "stability_rule": "majority",
+  "started_at": "2026-12-25T09:50:52.745Z",
+  "system": "27.3.0"
+ },
+ "frames": 844,
+ "segments": [
+  {
+   "first_frame": 0,
+   "end_frame": 730,
+   "laid": [
+    {
+     "card": "shields_6",
+     "frame": 27
+    },
+    {
+     "card": "bells_10",
+     "frame": 50
+    },
+    {
+     "card": "shields_10",
+     "frame": 75
+    },
+    {
+     "card": "bells_ace",
+     "frame": 94
+    },
+    {
+     "card": "bells_6",
+     "frame": 114
+    },
+    {
+     "card": "bells_9",
+     "frame": 131
+    },
+    {
+     "card": "shields_7",
+     "frame": 149
+    },
+    {
+     "card": "acorns_7",
+     "frame": 166
+    },
+    {
+     "card": "bells_king",
+     "frame": 184
+    },
+    {
+     "card": "bells_jack",
+     "frame": 199
+    },
+    {
+     "card": "bells_7",
+     "frame": 216
+    },
+    {
+     "card": "bells_8",
+     "frame": 231
+    },
+    {
+     "card": "shields_8",
+     "frame": 256
+    },
+    {
+     "card": "bells_queen",
+     "frame": 271
+    },
+    {
+     "card": "roses_queen",
+     "frame": 290
+    },
+    {
+     "card": "roses_8",
+     "frame": 308
+    },
+    {
+     "card": "shields_9",
+     "frame": 325
+    },
+    {
+     "card": "shields_jack",
+     "frame": 342
+    },
+    {
+     "card": "shields_ace",
+     "frame": 362
+    },
+    {
+     "card": "shields_king",
+     "frame": 380
+    },
+    {
+     "card": "acorns_ace",
+     "frame": 401
+    },
+    {
+     "card": "acorns_queen",
+     "frame": 418
+    },
+    {
+     "card": "acorns_8",
+     "frame": 435
+    },
+    {
+     "card": "shields_queen",
+     "frame": 453
+    },
+    {
+     "card": "acorns_6",
+     "frame": 467
+    },
+    {
+     "card": "acorns_10",
+     "frame": 485
+    },
+    {
+     "card": "acorns_9",
+     "frame": 499
+    },
+    {
+     "card": "acorns_king",
+     "frame": 522
+    },
+    {
+     "card": "acorns_jack",
+     "frame": 542
+    },
+    {
+     "card": "roses_ace",
+     "frame": 558
+    },
+    {
+     "card": "roses_7",
+     "frame": 578
+    },
+    {
+     "card": "roses_10",
+     "frame": 595
+    },
+    {
+     "card": "roses_6",
+     "frame": 613
+    },
+    {
+     "card": "roses_king",
+     "frame": 635
+    },
+    {
+     "card": "roses_9",
+     "frame": 651
+    },
+    {
+     "card": "roses_jack",
+     "frame": 675
+    }
+   ]
+  },
+  {
+   "first_frame": 730,
+   "end_frame": 844,
+   "laid": []
+  }
+ ],
+ "pile_events": [
+  {
+   "kind": "laid",
+   "card": "shields_6",
+   "frame": 27,
+   "t_s": 0.87,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_10",
+   "frame": 50,
+   "t_s": 1.65,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_10",
+   "frame": 75,
+   "t_s": 2.48,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_ace",
+   "frame": 94,
+   "t_s": 3.12,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_6",
+   "frame": 114,
+   "t_s": 3.78,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_9",
+   "frame": 131,
+   "t_s": 4.35,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_7",
+   "frame": 149,
+   "t_s": 4.95,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_7",
+   "frame": 166,
+   "t_s": 5.51,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_king",
+   "frame": 184,
+   "t_s": 6.11,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_jack",
+   "frame": 199,
+   "t_s": 6.62,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_7",
+   "frame": 216,
+   "t_s": 7.18,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_8",
+   "frame": 231,
+   "t_s": 7.68,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_8",
+   "frame": 256,
+   "t_s": 8.52,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "bells_queen",
+   "frame": 271,
+   "t_s": 9.01,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_queen",
+   "frame": 290,
+   "t_s": 9.65,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_8",
+   "frame": 308,
+   "t_s": 10.25,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_9",
+   "frame": 325,
+   "t_s": 10.82,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_jack",
+   "frame": 342,
+   "t_s": 11.38,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_ace",
+   "frame": 362,
+   "t_s": 12.05,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_king",
+   "frame": 380,
+   "t_s": 12.64,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_ace",
+   "frame": 401,
+   "t_s": 13.35,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_queen",
+   "frame": 418,
+   "t_s": 13.91,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_8",
+   "frame": 435,
+   "t_s": 14.48,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "shields_queen",
+   "frame": 453,
+   "t_s": 15.09,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_6",
+   "frame": 467,
+   "t_s": 15.55,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_10",
+   "frame": 485,
+   "t_s": 16.15,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_9",
+   "frame": 499,
+   "t_s": 16.61,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_king",
+   "frame": 522,
+   "t_s": 17.38,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "acorns_jack",
+   "frame": 542,
+   "t_s": 18.05,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_ace",
+   "frame": 558,
+   "t_s": 18.58,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_7",
+   "frame": 578,
+   "t_s": 19.25,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_10",
+   "frame": 595,
+   "t_s": 19.81,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_6",
+   "frame": 613,
+   "t_s": 20.42,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_king",
+   "frame": 635,
+   "t_s": 21.15,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_9",
+   "frame": 651,
+   "t_s": 21.68,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "roses_jack",
+   "frame": 675,
+   "t_s": 22.48,
+   "certainty": "sure"
+  },
+  {
+   "kind": "pile_cleared",
+   "card": null,
+   "frame": 730,
+   "t_s": 24.32,
+   "certainty": "sure",
+   "note": "The hand covers the pile from f704 and pulls it out of the frame; the surface is empty from f734 to the end."
+  }
+ ],
+ "off_pile_cards": [
+  {
+   "card": null,
+   "t0_s": 0.64,
+   "t1_s": 22.45,
+   "where": "in_flight",
+   "note": "Every card enters from the lower left as a motion-blurred card in flight for 2-6 frames before it lands."
+  }
+ ],
+ "conditions": [
+  {
+   "t0_s": 0.0,
+   "t1_s": 23.32,
+   "glare": "slight",
+   "glare_on_cards": false,
+   "camera_motion": "steady",
+   "hands_in_view": false,
+   "lighting": "daylight on a steel surface with a dark shadow; the pile lies in a round grey metal frame"
+  },
+  {
+   "t0_s": 23.32,
+   "t1_s": 24.45,
+   "glare": "slight",
+   "glare_on_cards": false,
+   "camera_motion": "steady",
+   "hands_in_view": true,
+   "lighting": "daylight on a steel surface"
+  },
+  {
+   "t0_s": 24.45,
+   "t1_s": 28.08,
+   "glare": "slight",
+   "glare_on_cards": false,
+   "camera_motion": "steady",
+   "hands_in_view": false,
+   "lighting": "daylight on the empty steel surface"
+  }
+ ]
+}

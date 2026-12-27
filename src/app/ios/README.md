@@ -59,28 +59,31 @@ maps them file by file.
 
 ## Recognition
 
-- **One model ships: C, the detector.** A YOLO11 detector at 640 px with 72 classes - both decks, 36
-  cards each - that finds and names the card in one pass. After the thesis only C is pursued. The
-  classifier A and the two-stage B stay in the code and remain trainable and exportable, but they are
-  not shipped.
+- **One variant ships: C, the detector - with a model for each deck.** A YOLO11 detector at 640 px that
+  finds and names the card in one pass and knows the cards of its deck only. The deck chosen in the start
+  sheet decides which one is loaded; only one is in memory at a time, and a change of deck loads the
+  other before the first frame is counted. A card of the other deck is not looked for and not reported.
+  After the thesis only C is pursued. The classifier A and the two-stage B stay in the code and remain
+  trainable and exportable, but they are not shipped; their models know every deck.
 
   | Variant (as the picker names it) | Pipeline | Bundled model(s) |
   |---|---|---|
-  | **C · Detektor** | one detector, boxes and labels in a single pass | `JassCardEye-c` |
+  | **C · Detektor** | one detector per deck, boxes and labels in a single pass | `JassCardEye-c-french`, `JassCardEye-c-german` |
   | **A · Klassifikation** | one classifier over the whole square, `none` = no card | `JassCardEye-a` |
   | **B · Zweistufig** | a locator finds the card, a classifier reads the rectified crop | `JassCardEye-b1` + `JassCardEye-b2` |
 
-- **Found at launch, not compiled in.** Xcode compiles each bundled `JassCardEye-<variant>.mlpackage`
+- **Found at launch, not compiled in.** Xcode compiles each bundled `JassCardEye-<model>.mlpackage`
   to an `.mlmodelc`, and `ModelCatalog` lists what is there, so a variant that was never exported does
-  not exist for the app. With more than one variant bundled, the settings offer a model picker, and
-  switching clears the pile - a score must not mix two models. A release bundles exactly one, `c`, so
+  not exist for the app. When only the model of the chosen deck is missing, the count says that it could
+  not be loaded instead of using another. With more than one variant bundled, the settings offer a model picker, and
+  switching clears the pile - a score must not mix two models. A release bundles only `c`, so
   the picker never shows in a store build. The class names travel inside the model's metadata, so the
   class-ID order needs no Swift-side list; the label names themselves are parsed through `JassSuit.all`
   and `DeckLayout`.
 - **Without a model** the project still builds, and starting a count shows *Kein Modell im Bundle -
   src/training/export.py ausführen.* - so the app compiles on a fresh checkout.
-- **Provenance.** `src/training/fetch_run.py --export` writes `Models/models.json` next to the model:
-  run, commit, dataset size and seed, metrics. It is bundled but not displayed; the release run prints
+- **Provenance.** `src/training/fetch_run.py` writes `Models/models.json` next to the models: for each
+  its run, deck, commit, dataset size and seed, metrics. It is bundled but not displayed; the release run prints
   it, so a build number leads to its Release run and from there to the training run.
 - **NMS.** The Core ML export bakes NMS into the detector, so Vision returns finished
   `VNRecognizedObjectObservation`s with the pipeline's defaults - candidates from 0.25, suppression per
@@ -102,12 +105,10 @@ maps them file by file.
 ## Build
 
 ```bash
-# 1. The model, in the pinned Core ML export environment (see src/training/requirements-export.txt)
+# 1. The models, in the pinned Core ML export environment (see src/training/requirements-export.txt)
 python3.13 -m venv src/training/.venv-export
 src/training/.venv-export/bin/pip install -r src/training/requirements-export.txt
-src/training/.venv-export/bin/python src/training/fetch_run.py --list
-src/training/.venv-export/bin/python src/training/fetch_run.py \
-    --run-id <run> --variant c --weights-only --export        # model and models.json into Models/
+src/training/.venv-export/bin/python src/training/fetch_run.py --approved   # both decks and models.json into Models/
 
 # 2. The Xcode project, generated from project.yml
 brew install xcodegen
@@ -117,8 +118,8 @@ open JassCardEye.xcodeproj
 
 `xcodegen generate` comes after the export: the project lists what is on disk, so a model or a
 `models.json` that arrives later is not in the bundle until the project is generated again. Weights
-from a local training run go through `src/training/export.py --variant c` instead, which writes no
-`models.json`.
+from a local training run go through `src/training/export.py --variant c --deck <deck>` instead, which
+writes no `models.json`.
 
 **macOS** is the compile guard for the shared sources. No workflow builds it; run it by hand from the
 repository root:
@@ -313,7 +314,7 @@ German default; on a Mac it compiles to nothing.
 | `Sources/` | the app - see "Where the sources meet" |
 | `Tests/` | `StoreTests`, the purchase against the StoreKit configuration |
 | `JassCardEye.storekit` | the local StoreKit configuration for the run action and the tests |
-| `Models/` | `JassCardEye-<variant>.mlpackage` and `models.json` - generated, not versioned |
+| `Models/` | `JassCardEye-c-<deck>.mlpackage` for each deck and `models.json` - generated, not versioned |
 | `Assets.xcassets/` | the app icon, and the eight suit marks as SVG image sets named after their tokens |
 | `Sounds/` | `card-tick.caf`, made by `src/tools/make_card_sound.py` |
 | `PrivacyInfo.xcprivacy` | the privacy manifest |
@@ -327,10 +328,9 @@ German default; on a Mac it compiles to nothing.
 `Release` workflow calls the same script, so a failure can be reproduced on the desk.
 
 ```bash
-# 1. The model that ships: exactly one variant, c. The script refuses anything else in Models/.
-src/training/.venv-export/bin/python src/training/fetch_run.py \
-    --run-id <run> --variant c --weights-only --export
-rm -rf src/app/ios/Models/JassCardEye-{a,b1,b2}.mlpackage
+# 1. The models that ship: one per deck, from the runs in src/app/model_runs.json. The script refuses
+#    anything else in Models/.
+src/training/.venv-export/bin/python src/training/fetch_run.py --approved
 
 # 2. A rehearsal, then the real thing - which from a desk needs a build number, see below.
 src/scripts/release_ios.sh --no-upload
@@ -340,7 +340,7 @@ src/scripts/release_ios.sh --build <n>
 The script checks the models first and runs `xcodegen generate` itself, then writes the archive, the
 `.ipa` and - with a named profile - the export options it used to `artifacts/ios/` (`--out` elsewhere).
 It warns when the working tree is dirty, because such a build cannot be reproduced from its commit.
-`--version` overrides the version; `--variant` defaults to `c`, the only variant a release ships.
+`--version` overrides the version.
 
 ### Version and build number
 
@@ -375,15 +375,13 @@ them alone.
 | Input | Default | Effect |
 |---|---|---|
 | `platforms` | `both` | `both`, `ios` or `android` |
-| `run_id` | blank | the training run whose model ships; blank takes the newest finished run |
-| `variant` | `c` | the variant bundled; a release uses `c` |
 | `version` | blank | blank means `MARKETING_VERSION` |
 | `track` | `internal` | the Play track; every value but `none` also uploads iOS to TestFlight, `none` only builds and keeps the builds as artefacts |
 | `status` | `completed` | Play only |
 
-**Pin `run_id` for a release.** Blank takes whatever finished last, which is not necessarily the model
-that was tested; a release names the run (`<run-id>`) its test builds carried. The job prints
-`models.json` and keeps it with the `.ipa` as the `ios-build` artefact for 14 days.
+**The models are part of the commit.** `src/app/model_runs.json` names one training run per deck, and the
+job fetches exactly those ([pipeline.md](../../training/pipeline.md#how-a-release-takes-its-models)). It
+prints `models.json` and keeps it with the `.ipa` as the `ios-build` artefact for 14 days.
 
 **Secrets and variables** of the iOS job. All nine are checked before anything runs, because everything
 after is minutes on a macOS runner:
