@@ -7,8 +7,8 @@ feeds the file to either model the way the apps do - the whole square scaled to 
 results, so the two can be set side by side. Each backend needs its own export environment, which is
 why it is two runs rather than one:
 
-    src/training/.venv-export/bin/python src/tools/compare_capture.py --backend coreml capture_….jpg
-    src/training/.venv-export-android/bin/python src/tools/compare_capture.py --backend litert capture_….jpg
+    src/training/.venv-export/bin/python src/tools/compare_capture.py --backend coreml --model c-french capture_….jpg
+    src/training/.venv-export-android/bin/python src/tools/compare_capture.py --backend litert --model c-french capture_….jpg
 
 How each output is read:
 
@@ -120,12 +120,12 @@ def decode(out: np.ndarray, names: list[str], scale: float) -> list[Result]:
                      f"{4 + classes} (detector) or {4 + classes + 1} (oriented locator).")
 
 
-def coreml(image: Image.Image, variant: str) -> list[Result]:
+def coreml(image: Image.Image, model_name: str) -> list[Result]:
     import coremltools as ct
 
     # CPU only: on a Mac the GPU path of coremltools aborts on the classifiers (an MPSGraph assertion),
     # and the numbers of interest are the model's, not the accelerator's.
-    model = ct.models.MLModel(str(IOS_MODELS / f"JassCardEye-{variant}.mlpackage"),
+    model = ct.models.MLModel(str(IOS_MODELS / f"JassCardEye-{model_name}.mlpackage"),
                               compute_units=ct.ComputeUnit.CPU_ONLY)
     # Only the image. The detector pipeline also has iouThreshold/confidenceThreshold inputs; leaving them
     # out makes it use its own defaults, exactly as the iOS app (via Vision) does.
@@ -144,11 +144,11 @@ def coreml(image: Image.Image, variant: str) -> list[Result]:
     return decode(raw[0], names, 1.0 / SIZE)
 
 
-def litert(image: Image.Image, variant: str) -> list[Result]:
+def litert(image: Image.Image, model_name: str) -> list[Result]:
     from ai_edge_litert.interpreter import Interpreter
 
-    names = (ANDROID_MODELS / f"JassCardEye-{variant}.labels.txt").read_text().splitlines()
-    interpreter = Interpreter(model_path=str(ANDROID_MODELS / f"JassCardEye-{variant}.tflite"))
+    names = (ANDROID_MODELS / f"JassCardEye-{model_name}.labels.txt").read_text().splitlines()
+    interpreter = Interpreter(model_path=str(ANDROID_MODELS / f"JassCardEye-{model_name}.tflite"))
     interpreter.allocate_tensors()
     source, target = interpreter.get_input_details()[0], interpreter.get_output_details()[0]
     pixels = np.asarray(image, dtype=np.float32)[None] / 255.0
@@ -166,11 +166,11 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("capture", type=Path)
     p.add_argument("--backend", choices=["coreml", "litert"], required=True)
-    p.add_argument("--variant", default="c")
+    p.add_argument("--model", required=True, help="the bundled model's name behind JassCardEye-, e.g. c-german")
     args = p.parse_args()
 
     run = coreml if args.backend == "coreml" else litert
-    results = run(square(args.capture), args.variant)
+    results = run(square(args.capture), args.model)
     if not results:
         print(f"{args.backend:7} nothing above the floor")
     for r in results[:SHOW]:

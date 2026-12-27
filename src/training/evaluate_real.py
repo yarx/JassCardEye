@@ -1,7 +1,7 @@
 """Counts what a detector would do on the real validation set, frame by frame, the way the apps decide.
 
     src/training/.venv/bin/python src/training/evaluate_real.py output/training/c/weights/best.pt
-    python evaluate_real.py src/app/android/app/src/main/assets/models/JassCardEye-c.tflite   # needs ai-edge-litert
+    python evaluate_real.py --deck french JassCardEye-c-french.tflite   # the Android model, needs ai-edge-litert
 
 A `.pt` is read by Ultralytics; a `.tflite` - the model the Android app ships - through LiteRT and the
 Android app's own decoding (`decode` in src/tools/compare_capture.py), with its labels file beside it.
