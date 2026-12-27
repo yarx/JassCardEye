@@ -290,6 +290,36 @@ premature together:
 The false counts on `data/real/val` include those on frames without a card, 175 asked for the French deck and
 139 for the German one. Its card-free photos belong to no deck and are asked for both.
 
+The first run per deck, `20261227-1119-f36f92c-62605` for the French and `20261227-1125-f36f92c-56329` for the
+German one, trained as [pipeline.md](pipeline.md) describes, does not meet the rule:
+
+| Deck | Data | Right | Wrong | Missed | |
+|---|---|---|---|---|---|
+| French | first ten sessions, six conditions | 636 | 6 | 6 | worse |
+| French | December, six conditions | 429 | 0 | 3 | worse |
+| French | `data/real/val`, frames | 301 | 0 | 3 | better |
+| German | first ten sessions, six conditions | 535 | 0 | 35 | better |
+| German | December, six conditions | 853 | 0 | 11 | worse |
+| German | `data/real/val`, frames | 193 | 6 | 11 | worse |
+
+- **Neither names a card that was not there on the sessions.** The six wrong counts are one card, the eight of
+  spades of `20260914-214608-110_obenabe`, once in each condition: it lies free beside the pile and is counted
+  63 frames before it is laid on it. The count would end right.
+- **What they miss more often are few cards**: in the December sessions the nine of clubs, three times, the
+  six of bells, five times, and the nine of roses, three times. On `data/real/val` it is the tens of the
+  German deck, missed or misnamed on 11 of 23 frames instead of 4. The base training already fails on 12 of
+  them and the fine-tuning did not help; in the last model's series the base failed on 8, and four of five
+  fine-tunings brought that down to between 2 and 5.
+- **The difference lies within what one training differs from the next.** Five more runs of the last model's
+  series, asked as recorded and with noise only, miss 3 to 7 French and 12 to 18 German cards on the first ten
+  sessions, where the last model misses 2 and 17 and the new ones 6 and 13; two of the five count a French card
+  wrong. Held to the rule under all conditions, `20261223-0417-914822c` alone meets it, and for the French
+  deck only: the last model is the best of its series, chosen on the first ten sessions and `data/real/val`.
+- **Another epoch does not help.** None of the four fine-tuning epochs and neither base training meets the rule.
+- **With the wrong deck chosen, a model of one deck counts wrong cards**, because it knows no others: on
+  eight of the sessions, as recorded, the French one counts 32 while 180 German cards are laid, the German one
+  14 while 108 French cards are laid. The last model knew both decks and counted none.
+
 ## Exporting for the apps
 
 Both apps run the same weights: `export.py` turns one `best.pt` into Core ML for iOS and macOS and

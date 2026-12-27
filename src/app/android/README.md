@@ -101,7 +101,8 @@ one step. The Kotlin sources are in `app/src/main/java/ch/yarx/jasscardeye/`, th
 - **One model per deck**, each from the same `best.pt` as its iOS counterpart and knowing the cards of its
   deck only. The deck chosen in the start sheet decides which one is loaded; only one is in memory at a
   time, and a change of deck closes it, with its GPU part, before the other is loaded. A card of the other
-  deck is not looked for and not reported. `src/training/fetch_run.py --approved --format litert` writes
+  deck gets no warning; with the wrong deck chosen, the model may take it for a card of its own and count
+  that. `src/training/fetch_run.py --approved --format litert` writes
   `JassCardEye-c-<deck>.tflite` and `JassCardEye-c-<deck>.labels.txt` (the class names in ID order) into
   `app/src/main/assets/models/`, and `models.json`, which names the run of each. A plain `export.py`
   exports local weights and leaves `models.json` as it was. FP32 in the file; the GPU delegate

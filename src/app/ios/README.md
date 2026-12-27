@@ -62,7 +62,8 @@ maps them file by file.
 - **One variant ships: C, the detector - with a model for each deck.** A YOLO11 detector at 640 px that
   finds and names the card in one pass and knows the cards of its deck only. The deck chosen in the start
   sheet decides which one is loaded; only one is in memory at a time, and a change of deck loads the
-  other before the first frame is counted. A card of the other deck is not looked for and not reported.
+  other before the first frame is counted. A card of the other deck gets no warning; with the wrong deck
+  chosen, the model may take it for a card of its own and count that.
   After the thesis only C is pursued. The classifier A and the two-stage B stay in the code and remain
   trainable and exportable, but they are not shipped; their models know every deck.
 

@@ -193,8 +193,8 @@ gh workflow run train.yml --ref <branch> \
    the 3D sequences of this deck, with the values of the recipe below. Its results are in `c/`, where a
    run without a second stage has its model too, so everything that fetches a model finds it there.
 
-Both stages keep their weights, so a later touch-up can start from either. The run counts as finished
-when both are complete.
+Both stages keep their weights in the run store. `start_run` trains on from those of `c/`; it does not
+offer those of `c-base/`. The run counts as finished when both stages are complete.
 
 **What a model of one deck gets to see.** Datasets keep the class IDs over all decks;
 `src/training/decks.py` narrows them when the training starts. An image of the other deck is left out, not
