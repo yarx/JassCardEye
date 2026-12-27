@@ -124,6 +124,7 @@ final class StoreTests: XCTestCase {
         try session.declineAskToBuyTransaction(identifier: transaction.identifier)
         try await Task.sleep(for: .seconds(1))
         await store.refresh()
+        try await requireDeclinedRequestLeftNoPurchase()
         XCTAssertFalse(store.unlocked)
     }
 
@@ -180,6 +181,12 @@ final class StoreTests: XCTestCase {
             try session.refundTransaction(identifier: UInt(transaction.id))
         } catch {
             throw XCTSkip("The test session cannot change transactions here: \(error)")
+        }
+    }
+
+    private func requireDeclinedRequestLeftNoPurchase() async throws {
+        if await Self.ownsProduct() {
+            throw XCTSkip("The test session issued a signed purchase for a declined request")
         }
     }
 

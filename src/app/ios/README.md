@@ -206,8 +206,8 @@ product is `ch.yarx.jasscardeye.counting`: non-consumable, CHF 5, Family Sharing
   start - fails inside `SKTestSession` with `SKInternalErrorDomain Code=3`, a known StoreKit issue, and
   those cases skip with a reason; the Transaction Manager covers them by hand.
 - **`xcodebuild test`** depends on the simulator runtime. On the iOS 26.1 simulator every case passes. On
-  iOS 27.2 all pass but `testAskToBuyDeclinedStaysTheDemo`, because the test session there answers a
-  declined request with a signed purchase, and on a simulator that has just booted the first run can hang.
+  iOS 27.2 all pass but `testAskToBuyDeclinedStaysTheDemo`, which skips because the test session there answers
+  a declined request with a signed purchase, and on a simulator that has just booted the first run can hang.
   On others the session cannot save its configuration (`SKInternalErrorDomain Code=3`) and every case
   fails without reaching the app's code. That is why the tests run from Xcode and not in CI.
 - **`testWalkthroughByHand`** keeps the test session alive for ten minutes, to walk through the running
