@@ -307,14 +307,18 @@ German one, trained as [pipeline.md](pipeline.md) describes, does not meet the r
   63 frames before it is laid on it. The count would end right.
 - **What they miss more often are few cards**: in the December sessions the nine of clubs, three times, the
   six of bells, five times, and the nine of roses, three times. On `data/real/val` it is the tens of the
-  German deck, missed or misnamed on 11 of 23 frames instead of 4. The base training already fails on 12 of
-  them and the fine-tuning did not help; in the last model's series the base failed on 8, and four of five
-  fine-tunings brought that down to between 2 and 5.
-- **The difference lies within what one training differs from the next.** Five more runs of the last model's
-  series, asked as recorded and with noise only, miss 3 to 7 French and 12 to 18 German cards on the first ten
-  sessions, where the last model misses 2 and 17 and the new ones 6 and 13; two of the five count a French card
-  wrong. Held to the rule under all conditions, `20261223-0417-914822c` alone meets it, and for the French
-  deck only: the last model is the best of its series, chosen on the first ten sessions and `data/real/val`.
+  German deck, missed or misnamed on 11 of 23 frames instead of 4.
+- **The tens come from `--whole-cards` in the base training.** Two base trainings on the same 200 000 images
+  fail on 4 of these frames without the option (`20261222-2341-5c82469`) and on 11 with it
+  (`20261222-2348-5c82469`); with camera effects as well it is 12 for the new model and 13 for
+  `20261222-2350-5c82469`. Fine-tuning does not repair it: both models fine-tuned from such a base fail on 11.
+  The last model and four more runs of its series started from an older base training without the option,
+  which fails on 8, and fail on 2 to 5 themselves.
+- **The French deck shows the same pattern, less clearly.** As recorded and with noise, the two models from
+  such a base miss 6 and 7 cards of the first ten sessions and count the eight of spades too early; the five
+  others miss 2 to 5, and one of them counts cards too early as well. Every one of these is a single
+  training, and the last model is the best of its series, chosen on the first ten sessions and
+  `data/real/val`.
 - **Another epoch does not help.** None of the four fine-tuning epochs and neither base training meets the rule.
 - **With the wrong deck chosen, a model of one deck counts wrong cards**, because it knows no others: on
   eight of the sessions, as recorded, the French one counts 32 while 180 German cards are laid, the German one
