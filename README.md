@@ -105,7 +105,8 @@ README. Training runs on a rented GPU started from GitHub Actions, as described 
 - .NET SDK 10
 - Python 3.12 for the checks; the model export environments want Python 3.13 (see `src/training`)
 - a Swift toolchain - Xcode on a Mac; CI uses the `swift:6.2` container on Linux
-- for the iPhone app: Xcode with the iOS platform and XcodeGen 2.38 or newer; the app runs from iOS 17
+- for the iPhone app: Xcode 27 or newer with the iOS platform and XcodeGen 2.38 or newer; the app runs from
+  iOS 17
 - for the Android app: JDK 17 or newer (CI uses 21), the Android SDK with platform 37.2, and for a release
   bundle the NDK version pinned in `src/app/android/gradle/libs.versions.toml`; the app runs from Android 10
 - for the website: Node 22

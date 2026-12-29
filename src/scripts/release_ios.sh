@@ -49,6 +49,17 @@ done
 
 command -v xcodegen >/dev/null || { echo "xcodegen is missing: brew install xcodegen"; exit 1; }
 
+require_ios_sdk() {
+    local minimum=$1 sdk
+    sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+    echo "== $(xcodebuild -version | paste -sd ' ' -), iOS SDK ${sdk} =="
+    [ "${sdk%%.*}" -ge "$minimum" ] || {
+        echo "App Store Connect wants the iOS ${minimum} SDK or later: select Xcode ${minimum} or newer with xcode-select."
+        exit 1
+    }
+}
+require_ios_sdk 27
+
 # ---------------------------------------------------------------- 1. what goes in the bundle
 # The app decides at launch which variants it can offer from the models actually present, so the
 # contents of src/app/ios/Models are the release decision - checked in src/scripts/lib/release.sh, shared with
