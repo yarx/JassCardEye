@@ -13,7 +13,7 @@ and only C ships in the apps. Their documentation stays, because the thesis rest
 
 | `--variant` | Approach | Task | Classes | Data | After the thesis |
 |---|---|---|---|---|---|
-| `c` | C: detector | detect | 72 | `detect/` | pursued - the model both apps ship |
+| `c` | C: detector | detect | 72, or the cards of one deck | `detect/` | pursued - both apps ship one model per deck |
 | `b1` | B, stage 1: oriented localisation | obb | 1 (`card`) | `locate/` | trainable, not pursued |
 | `b2` | B, stage 2: classify the rectified crop | classify | 72 | `classify_crop/` | trainable, not pursued |
 | `a` | A: classify the whole image | classify | 73, including `none` | `classify_full/` | trainable, not pursued |
@@ -83,6 +83,7 @@ same: 16 here, 64 in `src/scripts/run_training.sh` and the `train` workflow.
 | Option | Default | |
 |---|---|---|
 | `--variant` | required | `c`, `b1`, `b2` or `a` |
+| `--deck` | `both` | `c`: `french` or `german` trains on this deck's cards only, numbered from 0; see [pipeline.md](pipeline.md#a-model-for-one-deck) |
 | `--epochs` | `20` | |
 | `--size` | `n` | model size `n`, `s`, `m` or `l`; the `train` workflow offers `n`, `s` and `m` |
 | `--model` | | explicit weights; overrides `--size` |
@@ -95,13 +96,14 @@ same: 16 here, 64 in `src/scripts/run_training.sh` and the `train` workflow.
 | `--fine-tune-rate` | | with `--model`: start at this low learning rate and train on instead of afresh |
 | `--extra-data`, `--extra-repeat` | none, `1` | `c` and `b1`: a second training dataset, and how often an epoch sees it |
 | `--whole-cards` | off | `c`: a card that mosaic or scaling cuts off loses its label |
+| `--camera-colours` | off | `c`: the hues of the print vary as far as they do on [real cameras](#the-colours-of-a-camera) |
 | `--camera-effects` | off | `c`: blur, noise, exposure, compression and a lamp's reflection on the training images |
 | `--save-period` | off | keep the weights of every n-th epoch |
 | `--train-data` | `output/dataset` | |
 | `--val-data` | `data/real/val` | |
 | `--name` | the variant | the name of the output folder |
 | `--smoke` | off | one epoch at 160 px and batch 4, only to prove that everything runs |
-| `--run-id`, `--artifacts` | | the pipeline's hook for its per-epoch report; not needed by hand |
+| `--run-id`, `--artifacts`, `--report-as` | | the pipeline's hook for its per-epoch report; not needed by hand |
 
 `--close-mosaic` and `--warmup-epochs` count epochs, not fractions, and are handed to Ultralytics
 only when given. On a short run that matters: with 10 epochs, the default of 10 switches mosaic off
@@ -109,7 +111,8 @@ for the whole training, and three warm-up epochs are 30 % of it - pass about 2-3
 
 Results land in `output/training/<name>/` (git-ignored): `<variant>` by default, `<run id>-<variant>`
 when `src/scripts/run_training.sh` calls it, which then copies the folder to `artifacts/<variant>/`.
-The datasets are staged for Ultralytics under `output/training/_stage/<variant>/`.
+The datasets are staged for Ultralytics under `output/training/_stage/<variant>/`. With `--deck`, the images
+and labels of that deck are there as well: hard links to the images, and labels with the new numbers.
 
 ## Fine-tuning for fewer wrong counts
 
@@ -149,7 +152,8 @@ The runs of `914822c` also have the lamp's reflection among the camera effects; 
 - **As recorded, the sessions hardly separate these models; harder pictures do.** They were counted again
   with darkness, blur, warm light, noise and smaller cards laid over them, 1218 laid cards with the
   originals. There `20261223-0413-914822c` counts none wrong and misses 42, the shipped model 61 and 532.
-  That script is not part of the repository.
+  Today that is `evaluate_sessions.py --conditions all`; it misses 44 instead of 42, because it draws other
+  noise and rounds each picture to whole colour values, as a camera does.
 - **On the real validation frames it holds as well.** `evaluate_real.py` finds 7 false counts instead of the
   shipped model's 19 in 813 frames (−1.5 points [−2.5 to −0.4]) and 491 instead of 448 of 513 cards. The two
   full trainings have 21 and 14 false counts there, no fewer than the shipped model beyond chance. These
@@ -182,7 +186,7 @@ plot classification training batches, so `train.py` turns plots off for them.
 ## Counting the recorded sessions
 
 `evaluate_sessions.py` judges a model the way a counting app is judged: by what lands on the pile. It
-runs the model over every frame of the ten recorded test sessions, takes the top card as the apps do,
+runs the model over every frame of the sixteen recorded test sessions, takes the top card as the apps do,
 counts it on a port of the app's pile with each session's own threshold and stability rule, and scores
 every counted card against the verified ground truth in `data/real/sessions` - false, premature, early,
 correct, and the laid cards it missed, false counts first. What each outcome means is in
@@ -192,14 +196,15 @@ correct, and the laid cards it missed, false counts first. What each outcome mea
 src/training/.venv/bin/python src/training/evaluate_sessions.py output/training/c/weights/best.pt --device mps
 src/training/.venv/bin/python src/training/evaluate_sessions.py old/best.pt new/best.pt -v --json sessions.json
 src/training/.venv/bin/python src/training/evaluate_sessions.py best.pt --rule majority --frames 3
+src/training/.venv/bin/python src/training/evaluate_sessions.py french.pt --deck french --conditions all
 ```
 
 The videos are not in the repository. The YARX Dropbox holds one ZIP per session; unzip them into
 `output/sessions/`, where each becomes a folder `session_<time>_<discipline>/` with the `.mov`, `.csv`
 and `.json` the app wrote, or point `--videos` at the folders. The detections of a model are cached in
 `<videos>/_detections/`, keyed by the weights file's content and the device, so the first run of a
-model decodes and detects all 11 264 frames - about two minutes on an M4 Max with `--device mps` - and
-every later replay with another `--threshold`, `--rule` or `--frames` takes seconds. Ultralytics stops
+model decodes and detects all 16 987 frames - about three minutes on an M4 Max with `--device mps`, and
+five times as many with `--conditions all` - and every later replay with another `--threshold`, `--rule` or `--frames` takes seconds. Ultralytics stops
 non-maximum suppression after a time limit and returns an empty frame when it is exceeded, which
 happens when other jobs share the GPU; the script lifts that limit.
 
@@ -209,16 +214,15 @@ happens when other jobs share the GPU; the script lifts that limit.
 | `--videos` | `output/sessions` | the folder holding the session folders |
 | `--truth` | `data/real/sessions` | the ground truth |
 | `--sessions` | all | only sessions whose name contains one of these |
+| `--deck` | all | only the sessions played with this deck; a model of one deck is asked this way |
+| `--conditions` | `clean` | the pictures to ask: `clean`, `dark`, `blur`, `hot`, `noise`, `far`, or `all` ([what they are](../../context/architecture/data-pipeline.md#the-session-test-set)) |
 | `--threshold`, `--rule`, `--frames` | as recorded | instead of each session's own threshold, rule (`run`, `majority`) and number of frames |
 | `--device` | Ultralytics' choice | `cpu`, `mps` or a CUDA device |
 | `-v` | off | list every false, premature, early and missed card |
 | `--json` | none | write every number and every counted card there |
 
-The shipped model, run `20260917-0000-75d6401`, counts 172 correctly, 1 early, 9 prematurely and
-6 falsely and misses 21 of the 203 laid cards; with `--device mps` its detections match those the
-analysis of the sessions was made with on every frame. These sessions are what the generator's light
-colour and glare were measured on, so a gain on them has to be confirmed on new recordings.
-
+The first ten sessions are what the generator's light colour and glare were measured on, so a gain on them
+has to be confirmed on the six recorded after that.
 ## Counting on the real frames
 
 Ultralytics' validation ranks boxes and classes (mAP). What a counting app does on a frame is harsher:
@@ -254,6 +258,129 @@ raw errors it has to catch. A `.tflite` - the model the Android app ships - is r
 app's own decoding instead of Ultralytics; that needs `ai-edge-litert`, which the export environment for
 Android has. `--json` writes every number, the intervals, and the outcome of every frame.
 
+## Holding a new model against the old one
+
+The apps ship one model per deck, and a new one replaces it only when it is at least as good on the same
+data. The models are asked the way the apps are set - threshold 0.6, *Serie* of 5 - and each only with the
+sessions and frames of its deck:
+
+```bash
+src/training/.venv/bin/python src/training/evaluate_sessions.py old/best.pt new/best.pt \
+    --deck french --conditions all --rule run --frames 5 --device mps
+src/training/.venv/bin/python src/training/evaluate_real.py old/best.pt new/best.pt --deck french --device mps
+```
+
+| Data | The new model must |
+|---|---|
+| the first ten sessions, as recorded and under the five harder conditions | count nothing wrong and miss no more cards than the old one |
+| the six sessions of December 2026, the same way | count no more wrong and miss no more than the old one |
+| `data/real/val` | have no more false counts and name no fewer cards than the old one |
+
+What there is to beat is run `20261223-0413-914822c`, the last model over both decks. *Wrong* is false and
+premature together:
+
+| Deck | Data | Cards | Right | Wrong | Missed |
+|---|---|---|---|---|---|
+| French | first ten sessions, six conditions | 648 | 645 | 0 | 3 |
+| French | December, six conditions | 432 | 432 | 0 | 0 |
+| French | `data/real/val`, frames | 305 | 294 | 1 | 9 |
+| German | first ten sessions, six conditions | 570 | 529 | 0 | 41 |
+| German | December, six conditions | 864 | 860 | 0 | 4 |
+| German | `data/real/val`, frames | 208 | 197 | 6 | 6 |
+
+The false counts on `data/real/val` include those on frames without a card, 175 asked for the French deck and
+139 for the German one. Its card-free photos belong to no deck and are asked for both.
+
+The first run per deck, `20261227-1119-f36f92c-62605` for the French and `20261227-1125-f36f92c-56329` for the
+German one, trained as [pipeline.md](pipeline.md) describes, does not meet the rule:
+
+| Deck | Data | Right | Wrong | Missed | |
+|---|---|---|---|---|---|
+| French | first ten sessions, six conditions | 636 | 6 | 6 | worse |
+| French | December, six conditions | 429 | 0 | 3 | worse |
+| French | `data/real/val`, frames | 301 | 0 | 3 | better |
+| German | first ten sessions, six conditions | 535 | 0 | 35 | better |
+| German | December, six conditions | 853 | 0 | 11 | worse |
+| German | `data/real/val`, frames | 193 | 6 | 11 | worse |
+
+- **Neither names a card that was not there on the sessions.** The six wrong counts are one card, the eight of
+  spades of `20260914-214608-110_obenabe`, once in each condition: it lies free beside the pile and is counted
+  63 frames before it is laid on it. The count would end right.
+- **What they miss more often are few cards**: in the December sessions the nine of clubs, three times, the
+  six of bells, five times, and the nine of roses, three times. On `data/real/val` it is the tens of the
+  German deck, missed or misnamed on 11 of 23 frames instead of 4.
+- **The tens fail on [the colours of real cameras](#the-colours-of-a-camera)**, which the training images do
+  not show.
+- **`--whole-cards` in the base training makes them worse.** Two base trainings on the same 200 000 images
+  fail on 4 of these frames without the option (`20261222-2341-5c82469`) and on 11 with it
+  (`20261222-2348-5c82469`); with camera effects as well it is 12 for the new model and 13 for
+  `20261222-2350-5c82469`. Fine-tuning alone does not repair it: both models fine-tuned from such a base fail
+  on 11.
+  The last model and four more runs of its series started from an older base training without the option,
+  which fails on 8, and fail on 2 to 5 themselves.
+- **The French deck shows the same pattern, less clearly.** As recorded and with noise, the two models from
+  such a base miss 6 and 7 cards of the first ten sessions and count the eight of spades too early; the five
+  others miss 2 to 5, and one of them counts cards too early as well. Every one of these is a single
+  training, and the last model is the best of its series, chosen on the first ten sessions and
+  `data/real/val`.
+- **Another epoch does not help.** None of the four fine-tuning epochs and neither base training meets the rule.
+- **With the wrong deck chosen, a model of one deck counts wrong cards**, because it knows no others: on
+  eight of the sessions, as recorded, the French one counts 32 while 180 German cards are laid, the German one
+  14 while 108 French cards are laid. The last model knew both decks and counted none.
+
+## The colours of a camera
+
+A camera does not only tint the paper, which the generator's
+[light colour](../../context/architecture/data-pipeline.md#light-colour) covers. It moves the hues of the
+print, each in its own direction and with the paper still white. In degrees, as medians over the cards of a
+recording in `data/real/val` and in the recorded sessions:
+
+| Print | Scans | Real recordings | Drawn by `--camera-colours` |
+|---|---|---|---|
+| Red | 2-6 | -8 to 30 | -10 to 30 |
+| Yellow | 42-48 | 44 to 62 | 44 to 62 |
+| Green | 136-148 | 90 to 146 | 90 to 150 |
+| Blue | 198-204 | 192 to 224 | 192 to 224 |
+
+The German tens carry a red banner, and a model that knows only the scans' red loses them. Shown generated
+images with a typical camera's hues, the German model `20261227-1125-f36f92c-56329` names 20 of 34 tens instead
+of all 34, and 12 cards wrongly instead of none.
+
+`--camera-colours` draws one hue per colour and image. Five German fine-tunings of four epochs, the same in
+everything the table does not name, show what it does and what it costs. The sessions are the first ten and the
+December ones under six conditions:
+
+| Fine-tuned from | `--camera-colours` | `data/real/val`: right of 208 | tens of 23 | wrong card | Sessions: right of 1434 | wrong | missed |
+|---|---|---|---|---|---|---|---|
+| the new model's base | no | 191 | 11 | 5 | 1393 | 0 | 41 |
+| the new model's base | yes | 206 | 22 | 0 | 1387 | 3 | 45 |
+| the new model's base, with the 3D sequences twice per epoch | yes | 204 | 21 | 2 | 1390 | 2 | 43 |
+| a base without `--whole-cards` and `--camera-effects` | yes | 205 | 23 | 0 | 1382 | 5 | 47 |
+| the new model's base, with 3D sequences that show held packets and cards being taken away | yes | 206 | 21 | 2 | 1389 | 0 | 45 |
+
+- **Misread cards become rare**: none or two on the frames with a card instead of five. The frames of
+  `data/real/val` helped to set the hues, so an independent recording has to confirm it.
+- **Cards in the hand are counted instead, as long as the 3D sequences do not show them.** All ten wrong
+  counts are in `20261009-203218`, on a card held beside the pile or being taken off it, and all ten name that
+  card correctly. With the option every epoch counts one to six cards wrongly there, without it none does.
+  Showing the same 3D sequences twice as often hardly helps.
+- **Showing them helps.** The last row used 24 000 images with [held packets and cards being taken
+  away](../tools/render3d/README.md) in place of the 20 000 of `table3d-20k`, about 16 000 of either with a
+  labelled card. It counts nothing wrong, and it is the first German model that meets the rule above: on both
+  groups of sessions it counts and misses exactly as many cards as the last model, on `data/real/val` it names
+  206 instead of 197 with 5 false counts instead of 6. The margin is thin: no epoch counts the held card any
+  more, but the first three count one or two others wrongly, with noise or with smaller cards. It is one
+  training, made for the very session that showed the fault.
+- **A base without the strict options is not better**, so nothing here speaks for leaving them out of the base
+  training. It is one training, and its base had learned both decks.
+- **The French deck does not meet the rule with either.** Fine-tuned with the option it names 303 of 305 cards
+  of `data/real/val` right, 301 without it. On the sessions it counts 1 card of 1080 wrong instead of 6 and
+  misses 15 instead of 9. With the new 3D sequences as well it names 300, counts 2 wrong and misses 11. The
+  wrong counts are always the eight of spades lying free on the table beside the pile. Neither generator draws
+  such a card.
+
+The option is therefore not part of a recipe yet.
+
 ## Exporting for the apps
 
 Both apps run the same weights: `export.py` turns one `best.pt` into Core ML for iOS and macOS and
@@ -273,23 +400,26 @@ comments in the two requirements files record how each set was verified and whic
 ```bash
 python3.13 -m venv src/training/.venv-export
 src/training/.venv-export/bin/pip install -r src/training/requirements-export.txt
-src/training/.venv-export/bin/python src/training/export.py --variant c
+src/training/.venv-export/bin/python src/training/export.py --variant c --deck french
 
 python3.13 -m venv src/training/.venv-export-android
 src/training/.venv-export-android/bin/pip install -r src/training/requirements-export-android.txt
-src/training/.venv-export-android/bin/python src/training/export.py --format litert --variant c
+src/training/.venv-export-android/bin/python src/training/export.py --format litert --variant c --deck french
 ```
 
 By default `export.py` takes `output/training/<variant>/weights/best.pt`, which is where a direct
 `train.py` run leaves it. Weights from anywhere else need `--weights <path>` with a single
-`--variant` - or come through `src/training/fetch_run.py --export`, which downloads a training run
-and exports it in one step. Only that way also writes `models.json`, the record of which run a
-bundled model came from ([src/training/pipeline.md](pipeline.md)). `--out <dir>` exports somewhere
+`--variant` - or come through `src/training/fetch_run.py`, which downloads a training run and exports it in
+one step: `--approved` for the models a release ships, `--run-id <id> --export` for any other. Only that
+way also writes `models.json`, the record of which run a bundled model came from
+([src/training/pipeline.md](pipeline.md#getting-a-model-back-onto-the-phone)). `--out <dir>` exports somewhere
 else, without touching what an app bundles.
 
-The models carry fixed names because the apps look for them: `JassCardEye-c`, `JassCardEye-a`, and
-for the two-stage B `JassCardEye-b1` plus `JassCardEye-b2`. A release bundles exactly one variant -
-`c` - and the app READMEs describe how one is prepared.
+The models carry fixed names because the apps look for them: `JassCardEye-c-french` and
+`JassCardEye-c-german`, `JassCardEye-a`, and for the two-stage B `JassCardEye-b1` plus `JassCardEye-b2`.
+`--deck` gives a detector the name of its deck, and `export.py` refuses weights that know other cards than
+that deck's. A release bundles `c` for both decks and nothing else; the app READMEs describe how one is
+prepared.
 
 ## Proposing a label for the Dataset Tool
 
@@ -318,7 +448,7 @@ workflow runs the same script on a rented GPU. Its inputs, where the results end
 a run back are in [src/training/pipeline.md](pipeline.md).
 
 `ci.yml` trains nothing - GitHub-hosted runners have no GPU - but on every pull request and on main
-it generates a small dataset and checks it, so a change that breaks what a training needs fails there
+it generates a small dataset, and one per deck, and checks them, so a change that breaks what a training needs fails there
 first.
 
 ## Notes
@@ -326,7 +456,8 @@ first.
 - Horizontal and vertical flips are disabled (`fliplr=0`, `flipud=0`). A mirrored card is a different
   card, so those augmentations would teach the model wrong labels.
 - **Class names.** The detector (`c`) takes them from the dataset's `classes.txt`, in the class-ID
-  order that `JassCardEye.Dataset.Cards` defines, so its indices are the class IDs. `b1` has the
+  order that `JassCardEye.Dataset.Cards` defines, so its indices are the class IDs. Trained for one deck, it
+  has that deck's names only, in the same order, so its indices count from 0. `b1` has the
   single class `card`. The classifiers (`a`, `b2`) take their classes from the class folders, which
   Ultralytics numbers alphabetically, so their indices are *not* the class IDs. Every exported model
   carries its own names - in the Core ML metadata, in the LiteRT `.labels.txt` - and the apps read
@@ -344,12 +475,16 @@ first.
 | File | Purpose |
 |---|---|
 | `train.py` | trains one variant |
+| `decks.py` | the decks, their cards, and a dataset narrowed to one of them |
+| `dataset_files.py` | class names and file links, shared by `train.py` and `decks.py` |
 | `augmentation.py` | the detector's own augmentation: whole cards, camera effects and a lamp's reflection |
 | `export.py` | Core ML and LiteRT export, with one table of formats |
 | `fetch_run.py` | lists training runs in Azure, fetches one, and exports it with its provenance |
 | `notify.py` | the pipeline's Telegram messages |
 | `propose.py` | runs B₁ and B₂ for the Dataset Tool's label proposals |
 | `evaluate_sessions.py` | counts a model end to end on the recorded test sessions, false counts first |
+| `conditions.py` | the harder pictures it can ask the same sessions with |
+| `evaluate_real.py` | counts what a model names on each frame of `data/real/val` |
 | `requirements.txt` | the training environment, `.venv` |
 | `requirements-export.txt` | the Core ML export environment, `.venv-export` |
 | `requirements-export-android.txt` | the LiteRT export environment, `.venv-export-android` |

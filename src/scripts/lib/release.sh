@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What the two release scripts and the release workflow have in common: the version and the build
-# number a release ships under, the rule that it bundles one model variant, and the check that an
+# number a release ships under, the rule that it bundles the approved models, and the check that an
 # Android bundle is really signed with the upload key. Written once, so iOS and Android cannot work
 # them out side by side and arrive at different build numbers.
 #
@@ -108,25 +108,17 @@ release_build() {  # <build asked for, or empty> <rehearsal: 0|1> [version, for 
 }
 
 # ---------------------------------------------------------------- what goes in the bundle
-# The app decides at launch which variants it can offer from the models it finds, so the contents of
-# the models folder are the release decision. A build with all four is the comparison build from the
-# thesis and six times the download, and this refuses to make one by accident.
-release_require_one_variant() {  # <models folder> <extension> <variant> <command that exports it>
-    local dir=$1 ext=$2 variant=$3 export_command=$4 found extra="" v
-    found=$(find "$RELEASE_REPO/$dir" -maxdepth 1 -name "JassCardEye-*.${ext}" -exec basename {} ".${ext}" \; 2>/dev/null \
-            | sed 's/^JassCardEye-//' | sort | tr '\n' ' ' | sed 's/ $//')
-    if [ "$found" != "$variant" ]; then
-        for v in $found; do [ "$v" = "$variant" ] || extra="$extra $dir/JassCardEye-$v.*"; done
-        {
-            echo "$dir holds: ${found:-nothing}"
-            echo "A release bundles exactly one variant (${variant}). Export it and remove the rest:"
-            echo "  $export_command"
-            [ -z "$extra" ] || echo "  rm -rf$extra"
-        } >&2
+# The app decides at launch what it can offer from the models it finds, so the contents of the models
+# folder are the release decision: the approved model of every deck and nothing else. Which runs those are
+# stands in src/app/model_runs.json; src/scripts/release_models.py compares.
+release_require_approved_models() {  # <command that fetches them> <models folder> <extension>...
+    local fetch_command=$1
+    shift
+    if ! (cd "$RELEASE_REPO" && python3 src/scripts/release_models.py "$@"); then
+        release_error "$1 does not hold the approved models of src/app/model_runs.json."
+        echo "  Fetch them: $fetch_command" >&2
         return 1
     fi
-    [ -f "$RELEASE_REPO/$dir/models.json" ] \
-        || release_warn "$dir/models.json is missing - the build will not record the run its model came from"
 }
 
 # ---------------------------------------------------------------- the signature of an Android bundle

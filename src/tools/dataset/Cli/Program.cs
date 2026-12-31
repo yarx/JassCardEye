@@ -9,9 +9,9 @@ using System.Text;
 // the default paths (data/cards, data/negatives, output/dataset) are relative. Every option with its
 // default is listed in src/tools/dataset/README.md.
 //
-//   dotnet run -- generate    [--out output/dataset] [--count 100] [--seed 1] [--size 640] …
+//   dotnet run -- generate    [--out output/dataset] [--count 100] [--deck both] [--seed 1] [--size 640] …
 //   dotnet run -- rebuild     [--dataset output/dataset]
-//   dotnet run -- plan        [--count 1000] [--summary]
+//   dotnet run -- plan        [--count 1000] [--deck both] [--summary]
 //   dotnet run -- classes     [--out classes.txt]
 //   dotnet run -- backgrounds [--out output/backgrounds] [--count 8] [--size 1024] [--seed 1] [--wood]
 
@@ -42,6 +42,8 @@ static int Generate(Dictionary<string, string> o)
 {
     if (LookOptionsProblem(o) is { } problem)
         return Fail(problem);
+    if (SelectedDecks(o) is not { } decks)
+        return Fail(DeckProblem(o));
 
     var datasetOptions = new DatasetOptions
     {
@@ -50,6 +52,7 @@ static int Generate(Dictionary<string, string> o)
         // Without --backgrounds the table patterns are generated on-the-fly per image.
         BackgroundsFolder = o.GetValueOrDefault("backgrounds"),
         Count = ParseInt(o, "count", 100),
+        Decks = decks,
         Seed = ParseInt(o, "seed", 1),
         ImageSize = ParseInt(o, "size", 640),
         CameraDistance = ParseFloatOrNull(o, "distance"),
@@ -110,6 +113,12 @@ static int Generate(Dictionary<string, string> o)
     Console.WriteLine($"Tasks: {datasetOptions.Tasks}. One subfolder per variant under {datasetOptions.OutputDir}.");
     return 0;
 }
+
+static IReadOnlyList<Deck>? SelectedDecks(Dictionary<string, string> o) =>
+    DeckExtensions.ParseSelection(o.GetValueOrDefault("deck", "both"));
+
+static string DeckProblem(Dictionary<string, string> o) =>
+    $"--deck takes both or one of {string.Join(", ", JassDeck.Decks.Select(d => d.ToToken()))}, not \"{o["deck"]}\".";
 
 static string? LookOptionsProblem(Dictionary<string, string> o)
 {
@@ -230,6 +239,8 @@ static int Plan(Dictionary<string, string> o)
     int count = ParseInt(o, "count", 1000);
     if (count <= 0)
         return Fail("--count must be positive.");
+    if (SelectedDecks(o) is not { } decks)
+        return Fail(DeckProblem(o));
 
     if (o.ContainsKey("summary"))
     {
@@ -238,7 +249,7 @@ static int Plan(Dictionary<string, string> o)
         Console.WriteLine($"count {count}");
         Console.WriteLine($"min {RunPlan.MinTiltDegrees.ToString("0.######", CultureInfo.InvariantCulture)}");
         Console.WriteLine($"max {RunPlan.MaxTiltDegrees.ToString("0.######", CultureInfo.InvariantCulture)}");
-        Console.WriteLine($"decks {string.Join(' ', JassDeck.Decks.Select(d => d.ToToken()))}");
+        Console.WriteLine($"decks {string.Join(' ', decks.Select(d => d.ToToken()))}");
         return 0;
     }
 
@@ -248,7 +259,7 @@ static int Plan(Dictionary<string, string> o)
     var text = new StringBuilder();
     for (int i = 0; i < count; i++)
     {
-        var plan = RunPlan.For(i, count);
+        var plan = RunPlan.For(i, count, decks);
         text.Append(plan.TiltDegrees.ToString("0.######", CultureInfo.InvariantCulture))
             .Append(' ')
             .Append(plan.Deck.ToToken())
@@ -292,10 +303,12 @@ static int PrintUsage()
         JassCardEye.Dataset.Cli
 
         Commands:
-          generate [--out output/dataset] [--count 100] [--cards data/cards]
-                   [--backgrounds <dir>] [--seed 1] [--size 640] [--distance <n>]
+          generate [--out output/dataset] [--count 100] [--deck both|french|german]
+                   [--cards data/cards] [--backgrounds <dir>] [--seed 1] [--size 640] [--distance <n>]
                    [--format jpg|png] [--quality 90] [--tasks all] [--negatives 0.3]
               Generates the training data for all three approaches from one render run.
+              --deck deals every pile from one deck; both (default) gives each deck half the run.
+                The class IDs stay the same either way, 0-71 over both decks.
               --tasks selects variants (comma-separated): a=classify whole image,
                 b=localise + classify card crop, c=detector 72 classes, all (default).
               --negatives is the fraction of "no card" images (thrown card blurred beyond a read,
@@ -322,12 +335,12 @@ static int PrintUsage()
                 cards on it; these teach that paper, receipts and boxes out in the world are not
                 cards. Each use is a random square section in a random orientation, so a few
                 photos cover many frames.
-              Neither the camera tilt nor the deck is a knob: both come from the image's index.
-                Every image gets its own angle and the angles sweep 0–60° from vertical evenly
-                across the run, so a flat view is exactly as common as a steep one; and every
-                second image is dealt from the German deck instead of the French one, so each deck
+              The camera tilt is no knob, and neither is which image shows which deck: both come from
+                the image's index. Every image gets its own angle and the angles sweep 0–60° from
+                vertical evenly across the run, so a flat view is exactly as common as a steep one;
+                and with both decks every second image is dealt from the German one, so each deck
                 gets half the run and an even sweep of its own. A pile is never mixed.
-                `plan --count N` prints both.
+                `plan --count N --deck D` prints both.
               Table patterns are created on-the-fly; --backgrounds only to feed in own images.
               --distance fixes the camera proximity (smaller = closer, ~1.8 near … ~4.2 far).
               --format selects JPEG (small, default) or PNG (lossless, large).
@@ -346,7 +359,7 @@ static int PrintUsage()
           classes [--out classes.txt]
               Shows the 72 classes (both decks) and optionally writes classes.txt.
 
-          plan [--count 1000] [--summary]
+          plan [--count 1000] [--deck both|french|german] [--summary]
               Prints "<tilt> <deck>" per image, in generation order - what the index decides for a
               run of that size. --summary prints the tilt range and the deck names instead.
               src/tools/check_run_plan.py reads both from here rather than knowing them.

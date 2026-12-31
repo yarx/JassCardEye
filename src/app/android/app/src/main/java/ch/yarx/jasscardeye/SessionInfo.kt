@@ -71,10 +71,10 @@ data class SessionInfo(
 
         fun timestamp(): String = Instant.now().toString()
 
-        /** The training run a bundled model came from, out of the models.json the export writes beside it. */
-        fun modelRun(context: Context, variant: String): String? = runCatching {
+        /** The training run a bundled model came from, by the model's base name ("c-french"), out of the models.json the export writes beside it. */
+        fun modelRun(context: Context, name: String): String? = runCatching {
             val text = context.assets.open("${ModelCatalog.FOLDER}/models.json").bufferedReader().use { it.readText() }
-            JSONObject(text).getJSONObject("models").getJSONObject(variant).optString("run_id").ifEmpty { null }
+            JSONObject(text).getJSONObject("models").getJSONObject(name).optString("run_id").ifEmpty { null }
         }.getOrNull()
 
         private fun quote(value: String): String = buildString {

@@ -156,7 +156,7 @@
   "about.licence_link": "Lizenztext (AGPL-3.0)",
   "about.source": "Quellcode",
   "about.recognition": "Erkennung",
-  "about.model_text": "Das Erkennungsmodell wurde mit Ultralytics YOLO11 (AGPL-3.0) trainiert, auf je einem französischen und einem Deutschschweizer Jassblatt.",
+  "about.model_text": "Die beiden Erkennungsmodelle, eines für das französische und eines für das Deutschschweizer Jassblatt, wurden mit Ultralytics YOLO11 (AGPL-3.0) trainiert.",
   "about.credits": "Bildnachweis",
   "about.credits_licence": "Lizenz CC BY-SA 4.0",
   "about.credits_note": "Die Farbzeichen stammen von Wikimedia Commons und sind unverändert übernommen.",

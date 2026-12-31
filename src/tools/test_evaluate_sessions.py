@@ -6,10 +6,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src" / "training"))
-from evaluate_sessions import GROUND_TRUTH, SUITS, PileTracker, judge, replay, score_session, top_card  # noqa: E402
+from evaluate_sessions import GROUND_TRUTH, PileTracker, judge, replay, score_session, top_card  # noqa: E402
+from decks import cards_of, deck_ids  # noqa: E402
 
 FAILURES: list[str] = []
-RANKS = {"6", "7", "8", "9", "10", "jack", "queen", "king", "ace"}
 
 
 def check(ok: bool, what: str) -> None:
@@ -88,12 +88,13 @@ def detection(label: str, conf: float) -> dict:
 
 def test_frame() -> None:
     print("top card of a frame")
-    check(top_card([detection("bells_6", 0.95), detection("shields_6", 0.7)], "german", 0.6) == "bells_6",
+    german = cards_of("german")
+    check(top_card([detection("bells_6", 0.95), detection("shields_6", 0.7)], german, 0.6) == "bells_6",
           "the best-scoring card of the deck is the top card")
-    check(top_card([detection("spades_6", 0.99), detection("shields_6", 0.7)], "german", 0.6) == "shields_6",
+    check(top_card([detection("spades_6", 0.99), detection("shields_6", 0.7)], german, 0.6) == "shields_6",
           "a card of the other deck is not a card tonight, however strong")
-    check(top_card([detection("shields_6", 0.59)], "german", 0.6) is None, "below the threshold the frame says nothing")
-    check(top_card([detection("spades_6", 0.99)], "german", 0.6) is None, "only the other deck: nothing")
+    check(top_card([detection("shields_6", 0.59)], german, 0.6) is None, "below the threshold the frame says nothing")
+    check(top_card([detection("spades_6", 0.99)], german, 0.6) is None, "only the other deck: nothing")
     check(replay(["a", "a", "a", None, "b", "b", "b"], "run", 3) == [(2, "a"), (6, "b")],
           "a replay reports the frame each card was committed on")
 
@@ -139,10 +140,10 @@ def test_ground_truth() -> None:
         info, name = truth["info"], path.stem
         check(truth["session"] == name, f"{name}: named after its session")
         check(truth["segments"] == segments_from_events(truth), f"{name}: the segments are the pile events, cut where the pile was cleared")
-        check(info["deck"] in SUITS and info["stability_rule"] in ("run", "majority") and info["stability_frames"] >= 1,
+        check(info["deck"] in deck_ids() and info["stability_rule"] in ("run", "majority") and info["stability_frames"] >= 1,
               f"{name}: deck, rule and frames as the app writes them")
         cards = [e["card"] for e in truth["pile_events"] + truth["off_pile_cards"] if e["card"]]
-        check(all(c.split("_", 1)[0] in SUITS[info["deck"]] and c.split("_", 1)[1] in RANKS for c in cards),
+        check(set(cards) <= cards_of(info["deck"]),
               f"{name}: every card is a card of the deck in play")
         empty = score_session(truth, [[] for _ in range(truth["frames"])], None, None, None)
         check(empty["missed"] == empty["laid"] and empty["laid"] > 0, f"{name}: a model that sees nothing misses every laid card")

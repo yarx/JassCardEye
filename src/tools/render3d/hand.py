@@ -24,6 +24,13 @@ RAYS = {
     "ring": ((-92, -6, 19), (-64, -44, 19), (-31, -55, 21), (-30, -33, 28), (-46, -24, 25)),
     "little": ((-96, -11, 28), (-74, -48, 35), (-50, -57, 37), (-47, -40, 45), (-60, -33, 40)),
 }
+CRADLE = {
+    "thumb": RAYS["thumb"],
+    "index": ((-85, 9, 1), (-32, -22, -10), (4, -24, -14), (24, -17, -15), (36, -9, -8.5)),
+    "middle": ((-87, 0, 9), (-50, -35, 4), (-16, -48, -9), (5, -46, -15), (21, -40, -9.5)),
+    "ring": ((-92, -6, 19), (-64, -44, 19), (-36, -64, 8), (-17, -67, -6), (-2, -65, -10)),
+    "little": ((-96, -11, 28), (-74, -48, 35), (-54, -68, 30), (-42, -78, 18), (-32, -84, 8)),
+}
 
 
 def segments(digit):
@@ -32,7 +39,7 @@ def segments(digit):
     return ("metacarpal", "proximal", "middle", "distal")
 
 
-def build_hand(scene, hand):
+def build_hand(scene, hand, landmarks=RAYS, held_millimetres=0.0):
     scale = hand["size"] * 0.001
     side = 1 if hand["left"] else -1
 
@@ -59,14 +66,14 @@ def build_hand(scene, hand):
     try:
         forearm = bone("forearm", (-394, 58, 82), WRIST)
         wrist = bone("wrist", WRIST, PALM, forearm)
-        rays = {digit: list(map(Vector, points)) for digit, points in RAYS.items()}
+        rays = {digit: list(map(Vector, points)) for digit, points in landmarks.items()}
         for digit, points in rays.items():
             parent = wrist
             for part, a, b in zip(segments(digit), points, points[1:]):
                 parent = bone(f"{digit}.{part}", a, b, parent, parent != wrist)
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
-    build_skin(scene, rig, hand, rays, local)
+    build_skin(scene, rig, hand, rays, local, held_millimetres / hand["size"])
     return rig
 
 

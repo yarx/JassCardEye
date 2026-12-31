@@ -57,6 +57,14 @@ jobs:
       - name: 🎲 Generate a small synthetic dataset
         run: dotnet run -c Release --project src/tools/dataset/Cli -- generate --count 300 --seed 1
 
+      - name: 🎲 Generate a small dataset per deck
+        run: |
+          for scans in data/cards/*/; do
+            deck=$(basename "$scans")
+            dotnet run -c Release --no-build --project src/tools/dataset/Cli -- generate --count 100 --seed 1 \
+                --deck "$deck" --out "output/dataset-$deck"
+          done
+
       - name: ♻️ Rebuild the derived parts of the real dataset
         run: dotnet run -c Release --project src/tools/dataset/Cli -- rebuild --dataset data/real/val
 
@@ -68,7 +76,17 @@ jobs:
         run: python src/tools/check_run_plan.py
 
       - name: 🔍 Check dataset consistency
-        run: python src/tools/check_dataset.py output/dataset data/real/val
+        run: |
+          python src/tools/check_dataset.py output/dataset data/real/val
+          for scans in data/cards/*/; do
+            deck=$(basename "$scans")
+            python src/tools/check_dataset.py --deck "$deck" "output/dataset-$deck"
+          done
+
+      # A model of one deck is trained on that deck's cards alone, numbered from 0, although every dataset
+      # keeps the class IDs over all decks. Getting the filter wrong would teach a model wrong names.
+      - name: 🃏 Check how a dataset is narrowed to one deck
+        run: python src/tools/test_decks.py
 
       # The pod watchdog decides whether a rented GPU is terminated. It cannot be exercised for real
       # without renting one and then breaking it, so the judgement is a pure function and this is
@@ -82,10 +100,14 @@ jobs:
       - name: 🏷️ Check how a run is named and its launch waits for its own pod
         run: python src/tools/test_launch.py
 
-      # Whether a training run counts as finished decides which run a release without a run id takes
-      # its model from. It follows what each variant left behind, not its exit code.
+      # Whether a training run counts as finished decides whether a release may take its model from it. It
+      # follows what each variant left behind, not its exit code.
       - name: 🏁 Check when a training run counts as finished
         run: python src/tools/test_manifest.py
+
+      # A release ships the approved model of every deck and nothing else.
+      - name: 🧠 Check which models a release accepts
+        run: python src/tools/test_release_models.py
 
       - name: 🎯 Check the replay and scoring of the recorded sessions
         run: python src/tools/test_evaluate_sessions.py

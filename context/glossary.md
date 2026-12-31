@@ -47,17 +47,17 @@ table; the code uses the English tokens next to them.
 |---|---|
 | **Top card** | The topmost card of a pile - the only card that is labelled and recognised. |
 | **Class-ID contract** | Class ID = suit × 9 + rank: French deck 0-35, German deck 36-71. Labels are `suit_rank`, e.g. `hearts_ace`. |
-| **Variant A, B, C** | The three approaches compared in the thesis. **C** `detect`: one detector with 72 classes (shipped). **A** `classify_full`: classify the whole image (72 classes + `none`). **B**: **B₁** `locate` finds the card as an oriented box, **B₂** `classify_crop` classifies the rectified crop. After the thesis only C is pursued. |
+| **Variant A, B, C** | The three approaches compared in the thesis. **C** `detect`: one detector (shipped, one model per deck). **A** `classify_full`: classify the whole image (72 classes + `none`). **B**: **B₁** `locate` finds the card as an oriented box, **B₂** `classify_crop` classifies the rectified crop. After the thesis only C is pursued. |
 | **OBB** | Oriented bounding box: four corners in the order top-left, top-right, bottom-right, bottom-left. |
 | **Rectified crop** | The top card cut out along its OBB and straightened to 246×384 - what B₂ sees. |
 | **Negative** | An image in which no card should be recognised: empty table, a flying or covering card, a card clearly cut off by the border, a card the lamp's reflection washes out, or a real photo. Negatives have no box label and sit under `none` for A. |
 | **Light colour** | The cast a phone's white balance leaves on a scene, drawn per generated image as the blue-to-red ratio of the card's paper white (B90/R90, 0.74-1.25). |
 | **Glare** | The lamp's reflection on the glossy card faces and on a varnished table: a soft wash where the mirror law puts it. A top card it makes unreadable becomes a negative. |
 | **Real negative** | A photograph without cards (`data/negatives/`) used as a negative. |
-| **RunPlan** | What the image index decides in a run: the camera tilt (swept evenly 0-60°) and the deck (half the run each). |
+| **RunPlan** | What the image index decides in a run: the camera tilt (swept evenly 0-60°) and the deck (half the run each, or one deck for a run that names it). |
 | **Seed, count** | Together with the commit they identify a generated dataset; it is regenerated for every run, never stored. |
 | **Source of truth / derived parts** | The committed part of a dataset (`images/`, `detect/labels/`, `locate/labels/`, `classes.txt`) and what `rebuild` derives from it. |
-| **Session test set** | `data/real/sessions`: the verified ground truth of ten recorded counting sessions, which card landed on which frame; a model is counted on them end to end with `evaluate_sessions.py`. The videos are kept outside the repository. |
+| **Session test set** | `data/real/sessions`: the verified ground truth of sixteen recorded counting sessions, which card landed on which frame; a model is counted on them end to end with `evaluate_sessions.py`. The videos are kept outside the repository. |
 | **Validation set** | `data/real/val`: 813 hand-labelled real photos and video frames - 305 with a French card, 208 with a German card, 300 negatives - never trained on. There is no separate test set. |
 | **JassCardEye Dataset Tool** | The Avalonia app in `src/tools/dataset/Viewer`: browse a dataset, label photos, extract and review video frames. |
 
@@ -70,7 +70,8 @@ table; the code uses the English tokens next to them.
 | **Pod** | The rented RunPod GPU container a cloud run trains on; it deletes itself at the end. |
 | **manifest.json** | The one state file of a run (state, progress, heartbeat, per-variant results). |
 | **run.json** | The result of one variant: metrics of the best epoch, training time, exit code. |
-| **models.json** | Provenance of the models bundled into an app: run id, commit, dataset, metrics per variant. |
+| **models.json** | Provenance of the models bundled into an app: run id, deck, commit, dataset, metrics per model. |
+| **model_runs.json** | `src/app/model_runs.json`: the training run whose model ships, for each deck. |
 | **Sweep / watchdog** | `src/scripts/sweep_pods.py`, run every half hour by `cleanup.yml`, removes pods whose run finished, went silent or passed its ceiling. |
 | **mAP50, mAP50-95, top-1** | Detection accuracy at IoU 0.5 and averaged over 0.5-0.95; classification accuracy of the first guess. |
 | **best.pt** | The weights of the epoch Ultralytics ranks best; the model that is exported. |

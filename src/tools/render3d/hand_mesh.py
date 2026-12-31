@@ -255,9 +255,16 @@ def palm(skin, digits):
     return loops
 
 
-def finger(skin, digit, points, previous, radius):
+def below_the_cards(point, held_millimetres):
+    if point.x <= -38 or point.y <= -47:
+        return point.z
+    return min(point.z, -0.05 - held_millimetres * min(1, (point.x + 38) / 8))
+
+
+def finger(skin, digit, points, previous, radius, held_millimetres):
     """Fillet the two hinges with arcs, narrower at the joint folds."""
     thumb = digit == "thumb"
+    supports = not thumb and points[-1].z < 0
     meta = {digit + ".metacarpal": 1}
     proximal = {digit + ".proximal": 1}
     middle = {digit + ".middle": 1}
@@ -313,7 +320,7 @@ def finger(skin, digit, points, previous, radius):
     for i, (centre, direction, w, h, weights, fold) in enumerate(rings):
         up = axis.rotation_difference(direction) @ up
         axis = direction
-        if digit == "index":
+        if supports:
             up = up.lerp(Vector((0, 0, 1)), 0.45)
         across = up.cross(axis).normalized()
         up = axis.cross(across).normalized()
@@ -325,8 +332,8 @@ def finger(skin, digit, points, previous, radius):
             nail_side = s if thumb else -s
             crease = fold * max(s, 0) ** 2
             p = centre + across * (c * w) + up * (s * h - 0.88 * crease)
-            if digit == "index":
-                p.z = min(p.z, -0.05)
+            if supports:
+                p.z = below_the_cards(p, held_millimetres)
             elif thumb:
                 p.z = max(p.z, -0.12)
             colour = None
@@ -355,9 +362,9 @@ def finger(skin, digit, points, previous, radius):
     skin.faces.append(tuple(previous))
 
 
-def build_skin(scene, rig, hand, rays, local):
+def build_skin(scene, rig, hand, rays, local, held_millimetres):
     skin = Skin(hand, local)
     bases = palm(skin, list(rays))
     for (name, points), loop, radius in zip(rays.items(), bases, (11.0, 9.3, 8.7, 8.1, 7.0)):
-        finger(skin, name, points, loop, radius)
+        finger(skin, name, points, loop, radius, held_millimetres)
     skin.bind(scene, rig, not hand["left"])

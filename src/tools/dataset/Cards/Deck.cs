@@ -23,4 +23,10 @@ public static class DeckExtensions
         Deck.German => "german",
         _ => throw new ArgumentOutOfRangeException(nameof(deck), deck, null),
     };
+
+    /// <summary>The decks a run deals from: every deck for "both", otherwise the one the token names.</summary>
+    public static IReadOnlyList<Deck>? ParseSelection(string token) =>
+        token == "both" ? JassDeck.Decks
+        : JassDeck.Decks.Where(deck => deck.ToToken() == token).ToArray() is { Length: 1 } one ? one
+        : null;
 }

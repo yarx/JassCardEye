@@ -8,10 +8,10 @@ name: Release
 # number once, and both platform jobs take them from it - so a release carries the same build number on
 # the iPhone and on Android by construction, not by two workflows happening to agree.
 #
-# The model is not in the repository - it is generated - so each platform fetches the weights of a
-# training run out of Azure and exports them in its own format, Core ML or LiteRT, from the same best.pt.
-# models.json travels into each bundle with the run id, the commit and the metrics, which ties a build in
-# TestFlight or Play to a run in the thesis.
+# The models are not in the repository - they are generated - so each platform fetches the weights of the
+# approved training runs, one per deck in src/app/model_runs.json, out of Azure and exports them in its own
+# format, Core ML or LiteRT. models.json travels into each bundle with the run ids, the commits and the
+# metrics, which ties a build in TestFlight or Play to its runs.
 #
 # Everything here also runs locally through src/scripts/release_ios.sh and src/scripts/release_android.sh, which
 # is where a failure should be reproduced. A run with track `none` is the rehearsal: it builds and signs
@@ -28,14 +28,6 @@ on:
         type: choice
         options: [both, ios, android]
         default: both
-      run_id:
-        description: 'Training run whose model ships (blank = the newest finished one)'
-        default: ''
-      variant:
-        description: 'Model variant to bundle'
-        type: choice
-        options: [c, a, b1, b2]
-        default: c
       version:
         description: 'Version (blank = MARKETING_VERSION in src/app/ios/project.yml)'
         default: ''
@@ -113,7 +105,7 @@ jobs:
 
       # First, because everything below is minutes on a macOS runner and a missing secret is a second.
       # All nine listed here have to be there: the two Azure secrets and the storage variable fetch the
-      # model, the rest sign and upload. The variable is checked like a secret because Actions hands an
+      # models, the rest sign and upload. The variable is checked like a secret because Actions hands an
       # unset one over as an empty string, and the model fetch would then look for runs in a container
       # without a name.
       - name: 🔐 Check the secrets are set
@@ -205,12 +197,10 @@ jobs:
           echo -n "$APPSTORE_API_PRIVATE_KEY" | base64 --decode --output ~/private_keys/AuthKey_$APPSTORE_API_KEY_ID.p8
           echo "APPSTORE_API_KEY_PATH=$HOME/private_keys/AuthKey_$APPSTORE_API_KEY_ID.p8" >> "$GITHUB_ENV"
 
-      - name: 🧠 Fetch the model and export it to Core ML
+      - name: 🧠 Fetch the models and export them to Core ML
         uses: ./.github/actions/fetch-model
         with:
           format: coreml
-          run-id: ${{ inputs.run_id }}
-          variant: ${{ inputs.variant || 'c' }}
           azure-storage-account: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
           azure-storage-container: ${{ vars.AZURE_STORAGE_CONTAINER }}
           azure-storage-sas-token: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
@@ -225,11 +215,10 @@ jobs:
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
           RELEASE_BUILD: ${{ needs.version.outputs.build-number }}
-          INPUT_VARIANT: ${{ inputs.variant || 'c' }}
           TRACK: ${{ inputs.track || 'internal' }}
         run: |
           set -euo pipefail
-          ARGS=(--variant "${INPUT_VARIANT:-c}" --version "$RELEASE_VERSION" --build "$RELEASE_BUILD")
+          ARGS=(--version "$RELEASE_VERSION" --build "$RELEASE_BUILD")
           # Every Play track is TestFlight for iOS; only `none` keeps the build here. An `[ … ] && ARGS+=(…)`
           # would be a failing AND-OR list whenever the test is false - one `set -e` subtlety too many.
           if [ "$TRACK" = "none" ]; then ARGS+=(--no-upload); fi
@@ -303,12 +292,10 @@ jobs:
       - name: 🧰 Set up the Android build
         uses: ./.github/actions/setup-android
 
-      - name: 🧠 Fetch the model and export it to LiteRT
+      - name: 🧠 Fetch the models and export them to LiteRT
         uses: ./.github/actions/fetch-model
         with:
           format: litert
-          run-id: ${{ inputs.run_id }}
-          variant: ${{ inputs.variant || 'c' }}
           azure-storage-account: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
           azure-storage-container: ${{ vars.AZURE_STORAGE_CONTAINER }}
           azure-storage-sas-token: ${{ secrets.AZURE_STORAGE_SAS_TOKEN }}
@@ -333,11 +320,10 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
           RELEASE_BUILD: ${{ needs.version.outputs.build-number }}
-          INPUT_VARIANT: ${{ inputs.variant || 'c' }}
         run: |
           set -euo pipefail
           # The script also checks that the bundle carries the upload key's certificate.
-          src/scripts/release_android.sh --variant "${INPUT_VARIANT:-c}" --version "$RELEASE_VERSION" --build "$RELEASE_BUILD"
+          src/scripts/release_android.sh --version "$RELEASE_VERSION" --build "$RELEASE_BUILD"
           AAB="artifacts/android/JassCardEye-${RELEASE_VERSION}-${RELEASE_BUILD}.aab"
           MAPPING="artifacts/android/mapping-${RELEASE_VERSION}-${RELEASE_BUILD}.txt"
           [ -f "$MAPPING" ] || MAPPING=""

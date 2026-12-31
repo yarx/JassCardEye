@@ -1,7 +1,8 @@
 # 3D counting sequences (src/tools/render3d)
 
 Renders a counting sequence from a phone's point of view. A hand tosses a card onto the pile or
-places it gently. The card turns in flight, slides and stops. Blender renders it with the shadows of
+places it gently. The card turns in flight, slides and stops. In other sequences the hand takes cards
+off the pile, and often another hand holds cards beside it. Blender renders it with the shadows of
 the hand and the phone - hard under a small lamp, soft under ceiling lamps and a window - real
 motion blur, glossy cards and tables that mirror a lamp over the table, and a tone curve and
 exposure like a phone's. A frame's label starts from the scene's geometry, with the 2D generator's
@@ -12,9 +13,9 @@ out into a negative. Why this exists, what it showed and how it relates to the 2
 
 | File | What it does |
 |---|---|
-| `scene.py` | Decides what a seed means: cards, pile, the laid card's path, the hand, table, the cards' finish, lamps and white balance, camera and its shake; holds the tone curve, the highlight roll-off, the exposure rule and the glare rule. Pure Python, no Blender. |
+| `scene.py` | Decides what a seed means: cards, pile, the path of a laid card or of the cards taken away, the hand, the cards another player holds, table, the cards' finish, lamps and white balance, camera and its shake; holds the tone curve, the highlight roll-off, the exposure rule and the glare rule. Pure Python, no Blender. |
 | `render_table.py` | Runs inside Blender: builds the scene `scene.py` resolved, meters the exposure, renders the frames asked for as linear light and puts them through the tone curve, measures glare on the top card and writes the labels. |
-| `hand.py` | Defines the joints, builds the Blender armature and keys the wrist and fingers. |
+| `hand.py` | Defines the joints of the two grips, builds the Blender armature and keys the wrist and fingers. |
 | `hand_mesh.py` | Builds the continuous skin, nails and materials and assigns the skin weights. |
 | `check_hand.py` | Checks the deformed mesh and its grip inside Blender. |
 | `interior.py` | Builds the table, chairs, floor and room in the table's coordinate system. |
@@ -52,11 +53,24 @@ The following choices approximate those observations. The shares and speeds are 
   are light. In the recordings the linear colour of the skin is 0.45-0.73 / 0.25-0.38 / 0.20-0.34
   (red / green / blue) of the card paper beside it; a light rendered hand measured
   0.68 / 0.36 / 0.25.
-- In 45 % of the scenes another player holds open cards beside or over the pile: one to nine
-  cards the round has not dealt, fanned by 8-17° per card, 3-17 cm above the table and swaying by
-  about a centimetre. The recordings show such cards in the middle of the picture, and two of the
-  false counts on them were cards held in a hand. They never carry a label: only the card on top of
+- In 60 % of the scenes (`HELD_SHARE`) another player holds one to nine open cards the round has not
+  dealt, swaying by about a centimetre. Half of them are a **fan**, spread by 8-17° per card, beside
+  or over the pile and 3-17 cm above the table. The other half are a **packet** (`PACKET_SHARE`): the
+  cards lie on each other within 0-3° per card and 2 mm, upright or sideways in the hand, with the
+  thumb across the top card, which shows almost its whole face. The card's centre is put 55-90 % of
+  the way from the middle of the picture to its border and at most 35 % of the way up to the phone,
+  so it is in view and mostly beside the pile. Frames 149-275 of `20261009-203218` show such a
+  packet, and new models counted its king. Held cards never carry a label: only the card on top of
   the pile does. `held_fan: false` leaves them out and changes nothing else in the scene.
+- In a fifth of a dataset's sequences (`TAKE_SHARE` in `make_dataset.py`) the hand lays nothing and
+  **takes cards away**: one to four from the top of the pile, half the time the whole pile like a
+  trick (`TRICK_SHARE`). The hand comes in open, the near rim rises by at least 24 mm to make room for
+  the finger underneath, the grip closes, and the cards move as one rigid stack: dragged by 2-11 cm
+  for 0.65 s, then out of the picture. The stack turns about the card on top and stays above the rest
+  of the pile. Cards that stick out more than 3 cm behind the grip stay on the table, so fewer than
+  asked for may be taken. Frames 200-275 of the same session show it. Taken cards lose their label
+  when the rim starts to rise; until the grip has closed, 0.18 s later, the frame is ambiguous and
+  left out. From then on the label belongs to the next card, if it lies free.
 - The pile radius varies from 0.20 to 0.48 card heights. The camera aims up to 0.29 card
   heights off centre on each axis. It favours views from above, particularly on the steady path.
   A fixed horizontal reference keeps the phone from spinning as it crosses the vertical.
@@ -80,6 +94,11 @@ the pads stay on the card during approach. At release the thumb lifts, the index
 and the other three fingers open with a short delay between them. Blender also keys the
 card and grip at the instant of release and through the first 65 ms, even between frames.
 Contact follows a prescribed motion. There is no soft tissue or contact force simulation.
+Taking cards away plays the same release backwards, at 0.7 of its speed.
+
+Held cards need a second grip, `CRADLE` in `hand.py`: the index, middle and ring finger lie behind
+the cards and the thumb reaches 32-52 mm across the face, at most 45 mm on a card held sideways. Its
+fingers are lowered by the thickness of the packet. The skin comes from the same builder.
 
 Run the pose checks from the project root. The second command needs a Blender render device.
 
@@ -88,10 +107,10 @@ python3 src/tools/render3d/test_scene.py
 blender --background --factory-startup --python-exit-code 1 --python src/tools/render3d/check_hand.py
 ```
 
-The Blender check covers both hands, throws and placements. It checks topology, weights,
-mesh self-intersection and table clearance in 44 sampled poses. It also checks the closest
-vertices on both sides of the card during the grip and a 0.1 mm tolerance for penetration.
-These checks cover a sample of the possible poses.
+The Blender check covers both hands, throws, placements, taking cards away and held packets. It
+checks topology, weights, mesh self-intersection and table clearance in 84 sampled poses. It also
+checks the closest vertices on both sides of the card during the grip and a 0.1 mm tolerance for
+penetration. These checks cover a sample of the possible poses.
 
 ### Framing
 
@@ -109,8 +128,8 @@ The dimensions, furnishings and split between views are assumptions.
 
 For a repeatable preview use `deck=german`, `played=5`, `table=wood` and `light=ceiling`.
 Try `edge` with seeds 14 and 28 for the grip, seed 1 for a toss, and `room` with seed 7 for a
-placement. The 600-image dataset and glare comparison below predate the furnished room, the hand
-and the held cards.
+placement. The 600-image dataset and glare comparison below predate the furnished room, the hand,
+the held cards and the taking of cards.
 
 ## A dataset
 
@@ -131,14 +150,17 @@ src/training/.venv/bin/python src/training/train.py --variant c --train-data out
 | `--samples` | 16 for EEVEE, 32 for Cycles | per pixel |
 | `--blender` | found | the Blender binary |
 
-Each sequence lays one card. The deck alternates, so half the sequences are French and half German,
-like a 2D run; the pile holds 0-34 cards, a hand lays the card in 90 % of the sequences, and the
-camera is held by hand in 70 %, steady in 15 % and sweeps sideways in 15 %. The rest - table, light,
-finish, tilt, distance - is drawn per sequence. Each sequence gives one or two frames, 1.5 on
-average, so 600 images come from about 460 distinct scenes. Of 712 frames chosen for 600 images, 111
-(16 %) were ambiguous and left out unrendered (`KEPT_SHARE` in `make_dataset.py` sizes the last
-batch by that); of the 600 images, 62 % are positives, 10 % negatives because glare washes the card
-out, and the rest negatives by geometry - covered, cut off, smeared, or no card on the table yet.
+Four of five sequences lay one card, the fifth takes one to four away. The deck alternates, so half
+the sequences are French and half German, like a 2D run; the pile holds 0-34 cards, a hand lays the
+card in 90 % of the sequences that lay one, and the camera is held by hand in 70 %, steady in 15 %
+and sweeps sideways in 15 %. The rest - table, light, finish, tilt, distance - is drawn per
+sequence. Each sequence gives one or two frames, 1.5 on average; when cards are taken away, they
+come from the time between the hand's arrival and the cards' departure. In a dataset from before the
+packets and the taking, 600 images came from about 460 distinct scenes. Of 712 frames chosen for 600
+images, 111 (16 %) were ambiguous and left out unrendered (`KEPT_SHARE` in `make_dataset.py` sizes
+the last batch by that); of the 600 images, 62 % are positives, 10 % negatives because glare washes
+the card out, and the rest negatives by geometry - covered, cut off, smeared, or no card on the
+table yet.
 
 The output is `images/`, `detect/labels/`, `locate/labels/` and `classes.txt`, the source of truth
 of a generated dataset; at the end the script runs the CLI's `rebuild`, which derives the
@@ -180,7 +202,8 @@ their label files, and the ambiguous frames are left out without being rendered.
 already on the pile), `laid` (cards laid during the sequence, 1.6 s each), `table` (`felt`, `solid`,
 `speckle`, `checker`, `tartan`, `wood`, `laminate`), `light` (`ceiling`, `lamp`, `diffuse`, `hdri`),
 `hand`, `camera` (`handheld`, `steady`, `sweep`), `framing` (defaults to `random`), `seed`, `fps` and `size`. `random` draws a value
-from the seed.
+from the seed. Two more are not on that page: `taken` (cards the hand takes away instead, up to
+`played`; needs `laid` 0 and `hand`) and `held_fan`.
 
 ## Light, finish and tone
 
@@ -222,13 +245,14 @@ quality 90. Before a job it checks that its numpy copy of the curve gives what `
 | Field | |
 |---|---|
 | `kind` | `positive`, `negative` or `difficult` |
-| `reason` | why: `lies still and free`, `covered`, `smeared by motion`, `cut off by the border`, `touches the border`, `partly covered`, `blurred`, `no card on the table`, `glare washes out every corner`, `glare washes out pips`, `glare washes out the picture`, `glare over the pips`, `glare over the picture` |
+| `reason` | why: `lies still and free`, `covered`, `smeared by motion`, `cut off by the border`, `touches the border`, `partly covered`, `blurred`, `no card on the table`, `glare washes out every corner`, `glare washes out pips`, `glare washes out the picture`, `glare over the pips`, `glare over the picture`, `being picked up` |
 | `card`, `class_id` | the card on top of the pile - a laid card counts once it has settled |
 | `corners` | its four corners in pixels: top left, top right, bottom right, bottom left of the scan |
 | `visibility` | share of its face the camera sees, the least over the open shutter |
 | `in_frame` | share of its bounding box inside the picture |
 | `travel`, `motion` | how far its corners move while the shutter is open, in card heights: `still`, `slight`, `blurred`, `moving` |
 | `flying_card` | a laid card is in the air |
+| `taking` | where the cards to be taken away are: `resting`, `loosening` or `held`; `null` when none are taken |
 | `glare` | for a card that lies still and free: the share of the face outside the corners that is `washed` out and `faint`, how many corners are washed out (`corners_washed`), the `least_contrast` left, the `peak` of the mirrored light against the paper on the card (its median), and the `spot`, the diameter of the area where the mirrored light reaches half its peak, in card widths |
 
 The rules are the 2D generator's: a positive lies 3 px clear of the border, at least 95 % visible
@@ -299,6 +323,9 @@ which mirrors a little more light off the matte base - and the metered exposure 
 stops in the median and 0.37 at most.
 
 ## Speed
+
+A dataset with packets and taken cards renders at about 1 image/s in each of four processes side by
+side on an Apple M4 Max on mains power, so 24 000 images take about 1 h 40 min.
 
 On an Apple M4 Max at 640 × 640, EEVEE with 16 samples took about 16 s for 36 preview frames
 including metering and labels. The same job took about 12 s with the earlier hand and flat plane.

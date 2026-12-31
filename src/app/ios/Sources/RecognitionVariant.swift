@@ -4,7 +4,7 @@ import Foundation
 /// variant, `c`. A and B stay here and remain trainable; with their models bundled they are
 /// selectable at runtime.
 ///
-///   C  one detector, 72 classes: boxes and labels in a single pass.
+///   C  one detector per deck, which knows that deck's cards only: boxes and labels in a single pass.
 ///   A  one classifier over the whole framing square: a label, no localisation.
 ///   B  two stages: a locator finds the card, a classifier reads the rectified crop.
 enum RecognitionVariant: String, CaseIterable, Identifiable, Sendable {
@@ -20,11 +20,12 @@ enum RecognitionVariant: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The compiled model(s) this variant needs in the bundle, by base name
-    /// (`JassCardEye-<name>.mlmodelc`). B is the only one that needs two.
-    var requiredModels: [String] {
+    /// The compiled model(s) this variant needs in the bundle to read `deck`, by base name
+    /// (`JassCardEye-<name>.mlmodelc`). C has one model per deck; A and B read every deck with the same
+    /// ones, and B is the only one that needs two at once.
+    func requiredModels(for deck: JassDeck) -> [String] {
         switch self {
-        case .c: return ["c"]
+        case .c: return ["c-\(deck.rawValue)"]
         case .a: return ["a"]
         case .b: return ["b1", "b2"]
         }
@@ -37,21 +38,22 @@ enum RecognitionVariant: String, CaseIterable, Identifiable, Sendable {
 enum ModelCatalog {
     private static let prefix = "JassCardEye-"
 
-    /// Base names of every bundled model, e.g. `["c", "a", "b1", "b2"]`.
+    /// Base names of every bundled model, e.g. `["c-french", "c-german"]`.
     static func bundledModelNames() -> Set<String> {
         let urls = Bundle.main.urls(forResourcesWithExtension: "mlmodelc", subdirectory: nil) ?? []
         return Set(urls.compactMap { url in
-            let name = url.deletingPathExtension().lastPathComponent   // "JassCardEye-c"
+            let name = url.deletingPathExtension().lastPathComponent   // "JassCardEye-c-french"
             guard name.hasPrefix(prefix) else { return nil }
             return String(name.dropFirst(prefix.count))
         })
     }
 
-    /// Variants whose every required model is present, in the fixed order C, A, B.
+    /// Variants that can read at least one deck, in the fixed order C, A, B. A deck whose model is
+    /// missing does not hide the variant: the session says so, rather than running another model.
     static func availableVariants() -> [RecognitionVariant] {
         let present = bundledModelNames()
         return RecognitionVariant.allCases.filter { variant in
-            variant.requiredModels.allSatisfy(present.contains)
+            JassDeck.allCases.contains { variant.requiredModels(for: $0).allSatisfy(present.contains) }
         }
     }
 
@@ -66,17 +68,17 @@ enum ModelCatalog {
         }
     }
 
-    /// Builds the recogniser for a variant, loading its model(s) from the bundle. Throws when a model
-    /// is missing or fails to load, so the caller can show why a variant is unavailable.
-    static func makeRecognizer(_ variant: RecognitionVariant) throws -> CardRecognizer {
-        func url(_ name: String) throws -> URL {
+    /// Builds the recogniser of a variant for a deck, loading its model(s) from the bundle. Throws when a
+    /// model is missing or fails to load, so the caller can show why there is no recognition.
+    static func makeRecognizer(_ variant: RecognitionVariant, for deck: JassDeck) throws -> CardRecognizer {
+        let urls = try variant.requiredModels(for: deck).map { name in
             guard let url = modelURL(name) else { throw CatalogError.missingModel(name) }
             return url
         }
         switch variant {
-        case .c: return try DetectorRecognizer(modelURL: url("c"))
-        case .a: return try ClassifierRecognizer(modelURL: url("a"))
-        case .b: return try TwoStageRecognizer(locatorURL: try url("b1"), classifierURL: try url("b2"))
+        case .c: return try DetectorRecognizer(modelURL: urls[0])
+        case .a: return try ClassifierRecognizer(modelURL: urls[0])
+        case .b: return try TwoStageRecognizer(locatorURL: urls[0], classifierURL: urls[1])
         }
     }
 }

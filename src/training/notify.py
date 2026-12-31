@@ -69,8 +69,13 @@ def text_for(manifest: dict, kind: str, extra: str) -> str:
         "failed": "Training FEHLGESCHLAGEN",
     }.get(kind, kind)
     lines = [f"{head}: {manifest.get('run_id')}",
-             f"{','.join(config.get('variants', []))} · size {config.get('model_size')} · "
+             f"{','.join(config.get('variants', []))} · deck {config.get('deck', 'both')} · "
+             f"size {config.get('model_size')} · "
              f"{config.get('epochs')} epochs · {manifest.get('dataset', {}).get('count')} images"]
+    fine_tune = manifest.get("fine_tune")
+    if fine_tune:
+        extra_dataset = f" + {fine_tune['extra_dataset']}" if fine_tune.get("extra_dataset") else ""
+        lines.append(f"then {fine_tune['epochs']} epochs · {fine_tune['count']} images{extra_dataset}")
     # Read from the manifest rather than passed in: the caller already wrote it there, and a second
     # description of where a run has got to is a second thing that can disagree with the first.
     progress = manifest.get("progress")

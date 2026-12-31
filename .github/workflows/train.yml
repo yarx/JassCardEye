@@ -17,13 +17,18 @@ on:
       variants:
         description: 'Approaches to train (comma separated, or "all")'
         default: 'c'
+      deck:
+        description: 'Variant c: the deck whose cards the model learns (both = one model for all)'
+        type: choice
+        options: [both, french, german]
+        default: both
       size:
         description: 'Model size'
         type: choice
         options: [n, s, m]
         default: n
       count:
-        description: 'Synthetic training images (half French, half German)'
+        description: 'Synthetic training images (with deck both: half French, half German)'
         default: '200000'
       seed:
         description: 'Dataset seed - same seed means bit-identical images'
@@ -41,6 +46,10 @@ on:
         description: 'Variant c: a card cut off by mosaic or scaling loses its label'
         type: boolean
         default: false
+      camera_colours:
+        description: "Variant c: the hues of the print vary as far as they do on real cameras"
+        type: boolean
+        default: false
       camera_effects:
         description: "Variant c: motion blur, defocus, noise, exposure, compression and a lamp's reflection"
         type: boolean
@@ -55,8 +64,17 @@ on:
         description: "Train on from the best weights of this earlier run (blank = from the pretrained model)"
         default: ""
       fine_tune_rate:
-        description: "Learning rate when training on from an earlier run"
+        description: "Learning rate when training on, from an earlier run or in the second stage"
         default: "0.002"
+      fine_tune_count:
+        description: "Second stage in the same run: its synthetic images (0 = no second stage)"
+        default: "0"
+      fine_tune_dataset:
+        description: "Second stage: a second dataset by its name in the run store (blank = none)"
+        default: ""
+      fine_tune_epochs:
+        description: "Second stage: epochs"
+        default: "4"
       keep_epochs:
         description: 'Keep the weights of every epoch'
         type: boolean
@@ -150,6 +168,7 @@ jobs:
           # the line - a value carrying a quote would run as code, in this step, which holds the
           # clone token, the RunPod key, the Azure SAS token and the Telegram token.
           IN_VARIANTS: ${{ inputs.variants }}
+          IN_DECK: ${{ inputs.deck }}
           IN_SIZE: ${{ inputs.size }}
           IN_COUNT: ${{ inputs.count }}
           IN_SEED: ${{ inputs.seed }}
@@ -158,12 +177,16 @@ jobs:
           IN_BATCH: ${{ inputs.batch }}
           IN_CLOSE_MOSAIC: ${{ inputs.close_mosaic }}
           IN_WHOLE_CARDS: ${{ inputs.whole_cards }}
+          IN_CAMERA_COLOURS: ${{ inputs.camera_colours }}
           IN_CAMERA_EFFECTS: ${{ inputs.camera_effects }}
           IN_KEEP_EPOCHS: ${{ inputs.keep_epochs }}
           IN_EXTRA_DATASET: ${{ inputs.extra_dataset }}
           IN_EXTRA_REPEAT: ${{ inputs.extra_repeat }}
           IN_START_RUN: ${{ inputs.start_run }}
           IN_FINE_TUNE_RATE: ${{ inputs.fine_tune_rate }}
+          IN_FINE_TUNE_COUNT: ${{ inputs.fine_tune_count }}
+          IN_FINE_TUNE_DATASET: ${{ inputs.fine_tune_dataset }}
+          IN_FINE_TUNE_EPOCHS: ${{ inputs.fine_tune_epochs }}
           IN_MAX_HOURS: ${{ inputs.max_hours }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
@@ -187,8 +210,18 @@ jobs:
           number batch "$IN_BATCH"
           number max_hours "$IN_MAX_HOURS"
           number extra_repeat "$IN_EXTRA_REPEAT"
-          case "$IN_EXTRA_DATASET" in
-            *[!A-Za-z0-9._-]*) echo "::error::extra_dataset may only hold letters, digits, dot, underscore and dash."; exit 1 ;;
+          number fine_tune_epochs "$IN_FINE_TUNE_EPOCHS"
+          case "$IN_FINE_TUNE_COUNT" in
+            ''|*[!0-9]*) echo "::error::fine_tune_count must be a whole number, got '$IN_FINE_TUNE_COUNT'"; exit 1 ;;
+          esac
+          for dataset in "$IN_EXTRA_DATASET" "$IN_FINE_TUNE_DATASET"; do
+            case "$dataset" in
+              *[!A-Za-z0-9._-]*) echo "::error::a dataset name may only hold letters, digits, dot, underscore and dash."; exit 1 ;;
+            esac
+          done
+          case "$IN_DECK" in
+            both|french|german) ;;
+            *) echo "::error::deck must be both, french or german - got '$IN_DECK'."; exit 1 ;;
           esac
           case "$IN_START_RUN" in
             *[!A-Za-z0-9-]*) echo "::error::start_run must be a run id, got '$IN_START_RUN'"; exit 1 ;;
@@ -198,9 +231,12 @@ jobs:
             0.*) ;;
             *) echo "::error::fine_tune_rate must be a decimal below 1"; exit 1 ;;
           esac
-          if [ "$IN_VARIANTS" != c ] && { [ "$IN_WHOLE_CARDS" = true ] || [ "$IN_CAMERA_EFFECTS" = true ] \
-              || [ -n "$IN_EXTRA_DATASET" ]; }; then
-            echo "::error::whole_cards, camera_effects and extra_dataset exist for variant c only"; exit 1
+          if [ "$IN_VARIANTS" != c ] && { [ "$IN_WHOLE_CARDS" = true ] || [ "$IN_CAMERA_COLOURS" = true ] \
+              || [ "$IN_CAMERA_EFFECTS" = true ] || [ -n "$IN_EXTRA_DATASET" ] || [ "$IN_DECK" != both ] || [ "$IN_FINE_TUNE_COUNT" != 0 ]; }; then
+            echo "::error::deck, whole_cards, camera_colours, camera_effects, extra_dataset and the second stage exist for variant c only"; exit 1
+          fi
+          if [ -n "$IN_START_RUN" ] && [ "$IN_FINE_TUNE_COUNT" != 0 ]; then
+            echo "::error::start_run trains on from an earlier run, fine_tune_count from this one - give one of them"; exit 1
           fi
           case "$IN_CLOSE_MOSAIC" in
             ''|*[!0-9]*) echo "::error::close_mosaic must be a whole number, got '$IN_CLOSE_MOSAIC'"; exit 1 ;;
@@ -226,17 +262,23 @@ jobs:
 
           # A single space separated string on purpose: docker/start.sh hands it to
           # src/scripts/run_training.sh unquoted, as a word list.
-          export TRAIN_ARGS="--variant $IN_VARIANTS --size $IN_SIZE \
+          export TRAIN_ARGS="--variant $IN_VARIANTS --deck $IN_DECK --size $IN_SIZE \
             --count $IN_COUNT --seed $IN_SEED \
             --epochs $IN_EPOCHS --imgsz $IN_IMGSZ \
             --batch $IN_BATCH --workers 16 --device 0 --close-mosaic $IN_CLOSE_MOSAIC"
           if [ "$IN_WHOLE_CARDS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --whole-cards"; fi
+          if [ "$IN_CAMERA_COLOURS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --camera-colours"; fi
           if [ "$IN_CAMERA_EFFECTS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --camera-effects"; fi
           if [ -n "$IN_EXTRA_DATASET" ]; then
             TRAIN_ARGS="$TRAIN_ARGS --extra-dataset $IN_EXTRA_DATASET --extra-repeat $IN_EXTRA_REPEAT"
           fi
           if [ -n "$IN_START_RUN" ]; then
             TRAIN_ARGS="$TRAIN_ARGS --start-run $IN_START_RUN --fine-tune-rate $IN_FINE_TUNE_RATE"
+          fi
+          if [ "$IN_FINE_TUNE_COUNT" != 0 ]; then
+            TRAIN_ARGS="$TRAIN_ARGS --fine-tune-count $IN_FINE_TUNE_COUNT --fine-tune-epochs $IN_FINE_TUNE_EPOCHS \
+              --fine-tune-rate $IN_FINE_TUNE_RATE"
+            if [ -n "$IN_FINE_TUNE_DATASET" ]; then TRAIN_ARGS="$TRAIN_ARGS --fine-tune-dataset $IN_FINE_TUNE_DATASET"; fi
           fi
           if [ "$IN_KEEP_EPOCHS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --save-period 1"; fi
           # Arithmetic expansion evaluates what it is given, and an array subscript inside it runs

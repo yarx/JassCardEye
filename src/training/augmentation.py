@@ -4,6 +4,11 @@ Whole cards: the generator labels a card only when it lies completely inside the
 random scaling cut cards afterwards and Ultralytics keeps the label down to a tenth of the box. With
 `whole_cards` a card that lost more than CUT_TOLERANCE of its box becomes background again.
 
+Camera colours: a camera does not only tint the paper, it moves the hues of the print, each in its own
+direction and with the paper still white. HUES_ON_CAMERA is how far, in degrees, against the scans in
+PRINTED_HUES. A model that has only seen the scans' red reads a German ten with an orange banner as another
+card.
+
 Camera effects: blur from motion and focus, a low-resolution readout, sensor noise, exposure and video
 compression, each drawn independently per image. The reflection of a lamp belongs to them: where it washes
 out a patch as large as a pip, the card can no longer be told from its neighbour in rank and becomes
@@ -28,6 +33,9 @@ READOUT_SCALE = (0.4, 0.9)
 NOISE_SIGMA = (2.0, 14.0)
 GAMMA = (0.6, 1.7)
 JPEG_QUALITY = (30, 85)
+PRINTED_HUES = {"red": 4, "yellow": 48, "green": 148, "blue": 200}
+HUES_ON_CAMERA = {"red": (-10, 30), "yellow": (44, 62), "green": (90, 150), "blue": (192, 224)}
+UNPRINTED_HUE = 300
 GLARE_PROBABILITY = 0.15
 GLARE_RADIUS = (0.04, 0.30)
 GLARE_STRENGTH = (0.4, 2.0)
@@ -57,6 +65,28 @@ class WholeCardPerspective(RandomPerspective):
     @staticmethod
     def box_candidates(box1, box2, **_):
         return remains_whole(box1.T, box2.T)
+
+
+def hues_moved_to(hues_on_camera: dict[str, float]) -> np.ndarray:
+    known = [*PRINTED_HUES.values(), UNPRINTED_HUE]
+    moves = [hues_on_camera[ink] - printed for ink, printed in PRINTED_HUES.items()] + [0]
+    degrees = np.arange(180) * 2
+    table = np.zeros(256, np.uint8)
+    table[:180] = np.round((degrees + np.interp(degrees, known, moves, period=360)) / 2) % 180
+    return table
+
+
+def camera_colours(image: np.ndarray, hues_on_camera: dict[str, float]) -> np.ndarray:
+    hue, saturation, value = cv2.split(cv2.cvtColor(image, cv2.COLOR_BGR2HSV))
+    moved = cv2.LUT(hue, hues_moved_to(hues_on_camera))
+    return cv2.cvtColor(cv2.merge((moved, saturation, value)), cv2.COLOR_HSV2BGR)
+
+
+class CameraColours:
+    def __call__(self, labels):
+        drawn = {ink: random.uniform(*seen) for ink, seen in HUES_ON_CAMERA.items()}
+        labels["img"] = camera_colours(labels["img"], drawn)
+        return labels
 
 
 def motion_blur(image: np.ndarray) -> np.ndarray:
@@ -143,6 +173,7 @@ class CameraEffects:
 
 class CardDataset(YOLODataset):
     whole_cards = False
+    camera_colours = False
     camera_effects = False
 
     def build_transforms(self, hyp=None):
@@ -158,19 +189,23 @@ class CardDataset(YOLODataset):
                     geometry[position] = WholeCardPerspective(
                         degrees=hyp.degrees, translate=hyp.translate, scale=hyp.scale, shear=hyp.shear,
                         perspective=hyp.perspective, pre_transform=step.pre_transform)
+        if self.camera_colours:
+            transforms.insert(-1, CameraColours())
         if self.camera_effects:
             transforms.insert(-1, LampGlare())
             transforms.insert(-1, CameraEffects())
         return transforms
 
 
-def card_trainer(whole_cards: bool, camera_effects: bool) -> type[DetectionTrainer]:
+def card_trainer(whole_cards: bool, camera_colours: bool, camera_effects: bool) -> type[DetectionTrainer]:
     class CardTrainer(DetectionTrainer):
         def build_dataset(self, img_path, mode="train", batch=None):
             dataset = super().build_dataset(img_path, mode, batch)
             if mode == "train":
                 dataset.__class__ = CardDataset
-                dataset.whole_cards, dataset.camera_effects = whole_cards, camera_effects
+                dataset.whole_cards = whole_cards
+                dataset.camera_colours = camera_colours
+                dataset.camera_effects = camera_effects
                 dataset.transforms = dataset.build_transforms(hyp=self.args)
             return dataset
 

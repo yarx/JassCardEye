@@ -110,7 +110,30 @@ GRAVITY = 9.81
 SLIDE_SECONDS = 0.055
 LEAD_SECONDS, TAIL_SECONDS = 0.2, 0.4
 
-FAN_SHARE = 0.45
+TAKE_SECONDS = 1.6
+GRASP_SECONDS = 0.48
+REACHING_PACE = 0.7
+RIM_LIFT_BEFORE_GRASP = (0.18, 0.08)
+DRAG_SECONDS = 0.65
+LEAVE_AFTER_GRASP, LEAVE_SECONDS = 0.60, 0.45
+LEAVE_METRES, LEAVE_RISE = 0.36, 0.08
+TAKE_DRAG = (0.02, 0.11)
+TAKE_RISE = (0.0, 0.035)
+TAKE_TURN = 0.5
+TAKE_EXTRA_PITCH = math.radians(8)
+FINGER_ROOM = 0.024
+LOOSE_CARD_BEHIND_GRIP = 0.030
+GRIP_HALF_WIDTH = 0.045
+
+HELD_SHARE = 0.6
+PACKET_SHARE = 0.5
+PACKET_SPREAD = math.radians(0), math.radians(3)
+PACKET_SLIP = 0.002
+PACKET_GRIP_DEPTH = (0.012, 0.032)
+SIDEWAYS_GRIP_DEPTH = (0.012, 0.025)
+PACKET_GRIP_SIDE = 0.010
+PACKET_IN_VIEW = (0.55, 0.9)
+PACKET_HIGHEST_OF_CAMERA_HEIGHT = 0.35
 FAN_CARDS = (1, 9)
 FAN_SPREAD = math.radians(8), math.radians(17)
 FAN_REACH = (0.085, 0.20)
@@ -119,6 +142,7 @@ FAN_TILT = math.radians(-22), math.radians(12)
 FAN_HIGHEST_OF_CAMERA_DISTANCE = 0.5
 FAN_SWAY_METRES, FAN_SWAY_TURN = 0.012, 0.06
 FAN_GRIP_DEPTH = 0.012
+HELD_CARD_STEP = 1.2 * CARD_T
 FOREARM_CLEARANCE = 0.30
 
 
@@ -133,6 +157,7 @@ class Params:
     deck: str = "french"
     played: int = 8                # cards already on the pile when the sequence starts
     laid: int = 1                  # cards laid onto it during the sequence
+    taken: int = 0
     table: str = "random"
     light: str = "random"
     hand: bool = True
@@ -148,6 +173,8 @@ class Params:
             raise ValueError(f"deck must be one of {', '.join(DECKS)}")
         if self.played < 0 or self.laid < 0 or self.played + self.laid > 36:
             raise ValueError("played + laid must stay within the 36 cards of a deck")
+        if self.taken and (self.laid or not self.hand or not 0 < self.taken <= self.played):
+            raise ValueError("taken needs a hand, no laid card and at least as many cards on the pile")
         for value, allowed, name in ((self.table, TABLES, "table"), (self.light, LIGHTS, "light"),
                                      (self.camera, CAMERA_PATHS, "camera"), (self.framing, FRAMINGS, "framing")):
             if value != "random" and value not in allowed:
@@ -190,7 +217,7 @@ def resolve(params: Params) -> dict:
         camera["tilt"] = math.radians(motion.uniform(53, 59))
         camera["roll"] = motion.uniform(-0.14, 0.14)
         camera["distance"] = motion.uniform(3.3, 4.0) * CARD_H
-    duration = LEAD_SECONDS + p.laid * LAY_SECONDS + TAIL_SECONDS
+    duration = LEAD_SECONDS + p.laid * LAY_SECONDS + (TAKE_SECONDS if p.taken else 0) + TAIL_SECONDS
 
     laid = []
     side = motion.choice((-1.38, 1.38)) if p.framing == "room" else motion.uniform(-1.45, 1.45)
@@ -221,8 +248,9 @@ def resolve(params: Params) -> dict:
             "z": CARD_T * (p.played + j + 0.5),
         })
 
+    take = _take(p, camera, pile) if p.taken else None
     table = _table(p, rng)
-    room = _room(p, camera, table, laid)
+    room = _room(p, camera, table, [take] if take else laid)
     finish = _finish(rng)
     light = _light(p, rng, camera, top_rest(pile, laid), duration)
     return {
@@ -231,12 +259,13 @@ def resolve(params: Params) -> dict:
         "frames": round(duration * p.fps),
         "pile": pile,
         "laid": laid,
+        "take": take,
         "table": table,
         "room": room,
         "finish": finish,
         "light": light,
         "hand": _hand(rng) if p.hand else None,
-        "fan": _fan(p, camera, labels[p.played + p.laid:]) if p.held_fan else None,
+        "fan": _fan(p, camera, duration, labels[p.played + p.laid:]) if p.held_fan else None,
         "camera": camera,
     }
 
@@ -297,7 +326,7 @@ def _table(p: Params, rng: random.Random) -> dict:
     return table
 
 
-def _room(p: Params, camera: dict, table: dict, laid: list[dict]) -> dict:
+def _room(p: Params, camera: dict, table: dict, plays: list[dict]) -> dict:
     """The long edge runs along local Y. Positive X points into the table from the player's seat."""
     rng = random.Random(f"room/{p.seed}")
     # Replaying the resolved framing from render3d.jsonl must give the same furniture.
@@ -315,8 +344,8 @@ def _room(p: Params, camera: dict, table: dict, laid: list[dict]) -> dict:
     # Intersect the plane through the lens and a line in the image with the tabletop.
     # This keeps the edge in view across the range of roll, tilt and field of view.
     side = rng.choice((-1, 1))
-    if laid:
-        entry = laid[0]["entry"]
+    if plays:
+        entry = plays[0]["entry"]
         side = 1 if math.cos(entry) * right[0] + math.sin(entry) * right[1] > 0 else -1
     slope = rng.uniform(-0.20, 0.20)
     span = rng.uniform(0.27, 0.42) * 2 * math.tan(camera["fov"] / 2)
@@ -485,26 +514,113 @@ def _hand(rng: random.Random) -> dict:
             "left": rng.random() >= 0.5, "curl": rng.uniform(0.78, 1.12)}
 
 
-def _fan(p: Params, camera: dict, undealt: list[str]) -> dict | None:
+def _fan(p: Params, camera: dict, duration: float, undealt: list[str]) -> dict | None:
     rng = random.Random(f"fan/{p.seed}")
-    if rng.random() >= FAN_SHARE or not undealt:
+    if rng.random() >= HELD_SHARE or not undealt:
         return None
     count = min(rng.randint(*FAN_CARDS), len(undealt))
     side = rng.uniform(0, 2 * math.pi)
     reach = rng.uniform(*FAN_REACH)
     tilt = rng.uniform(*FAN_TILT)
     height = rng.uniform(*FAN_HEIGHT) + FOREARM_CLEARANCE * max(0.0, math.sin(-tilt))
-    spread = rng.uniform(*FAN_SPREAD)
+    packet = rng.random() < PACKET_SHARE
+    spread = rng.uniform(*(PACKET_SPREAD if packet else FAN_SPREAD))
+    slip = PACKET_SLIP if packet else 0.0
+    z = min(height, FAN_HIGHEST_OF_CAMERA_DISTANCE * camera["distance"])
+    x, y = reach * math.cos(side), reach * math.sin(side)
+    sideways = packet and rng.random() < 0.5
+    depths = SIDEWAYS_GRIP_DEPTH if sideways else PACKET_GRIP_DEPTH
+    grip_depth = rng.uniform(*depths) if packet else FAN_GRIP_DEPTH
+    if packet:
+        eye, target = camera_pose(camera, duration / 2, duration)
+        z = min(z, PACKET_HIGHEST_OF_CAMERA_HEIGHT * eye[2])
+        x, y = _in_view(rng, camera, eye, target, z)
+        side = math.atan2(y, x)
+    heading = side + math.pi + rng.uniform(-0.9, 0.9)
+    hand = _hand(rng)
+    away_from_fingers = 1 if hand["left"] else -1
+    if packet:
+        length = CARD_W if sideways else CARD_H
+        x -= (length / 2 - grip_depth) * math.cos(heading)
+        y -= (length / 2 - grip_depth) * math.sin(heading)
     return {
-        "hand": _hand(rng),
-        "x": reach * math.cos(side), "y": reach * math.sin(side),
-        "z": min(height, FAN_HIGHEST_OF_CAMERA_DISTANCE * camera["distance"]),
-        "heading": side + math.pi + rng.uniform(-0.9, 0.9), "tilt": tilt,
+        "style": "packet" if packet else "fan",
+        "hand": hand,
+        "x": x, "y": y, "z": z, "heading": heading, "tilt": tilt,
         "sway": [(rng.uniform(-1, 1) * FAN_SWAY_METRES, rng.uniform(-1, 1) * FAN_SWAY_METRES,
                   rng.uniform(-1, 1) * FAN_SWAY_TURN) for _ in range(3)],
+        "sideways": sideways,
+        "grip_depth": grip_depth,
+        "grip_side": away_from_fingers * rng.uniform(0 if sideways else -1, 1) * PACKET_GRIP_SIDE if packet else 0.0,
+        "thickness": count * HELD_CARD_STEP,
         "cards": [{"label": label, "turn": (i - (count - 1) / 2) * spread + rng.uniform(-0.03, 0.03),
-                   "upside_down": rng.random() < 0.5, "depth": (count - 1 - i) * -1.2 * CARD_T}
+                   "slip": (rng.uniform(-1, 1) * slip, rng.uniform(-1, 1) * slip),
+                   "upside_down": rng.random() < 0.5, "depth": -(count - 1 - i) * HELD_CARD_STEP}
                   for i, label in enumerate(undealt[:count])],
+    }
+
+
+def _in_view(rng: random.Random, camera: dict, eye, target, z: float) -> tuple[float, float]:
+    right, up, back = camera_axes(eye, target, camera["roll"], camera["azimuth"])
+    tangent = math.tan(camera["fov"] / 2)
+    while True:
+        u, v = (rng.uniform(-PACKET_IN_VIEW[1], PACKET_IN_VIEW[1]) for _ in range(2))
+        ray = _sub(_add(_scale(right, u * tangent), _scale(up, v * tangent)), back)
+        if max(abs(u), abs(v)) >= PACKET_IN_VIEW[0] and ray[2] < 0:
+            return _add(eye, _scale(ray, (z - eye[2]) / ray[2]))[:2]
+
+
+def _outline(card: dict) -> list[tuple[float, float]]:
+    c, s = math.cos(card["rotation"]), math.sin(card["rotation"])
+    steps = [i / 8 - 0.5 for i in range(9)]
+    rim = [(u * CARD_W, v * CARD_H) for u in steps for v in steps if abs(u) == 0.5 or abs(v) == 0.5]
+    return [(card["x"] + x * c - y * s, card["y"] + x * s + y * c) for x, y in rim]
+
+
+def _rim_reach(towards: float) -> float:
+    return 0.5 / max(abs(math.cos(towards)) / CARD_W, abs(math.sin(towards)) / CARD_H)
+
+
+def _take(p: Params, camera: dict, pile: list[dict]) -> dict:
+    rng = random.Random(f"take/{p.seed}")
+    top = pile[-1]
+    wished = camera["azimuth"] + rng.uniform(-1.45, 1.45)
+    slant = rng.uniform(-0.18, 0.18)
+    edges = sorted((top["rotation"] + k * math.pi / 2 for k in range(4)), key=lambda edge: -math.cos(edge - wished))
+
+    def spans(edge: float, count: int) -> tuple[float, float]:
+        heading = edge + slant + math.pi
+        reach = _rim_reach(heading + math.pi - top["rotation"])
+        behind = ahead = 0.0
+        for card in pile[-count:]:
+            for x, y in _outline(card):
+                dx, dy = x - top["x"], y - top["y"]
+                along = dx * math.cos(heading) + dy * math.sin(heading)
+                across = dy * math.cos(heading) - dx * math.sin(heading)
+                ahead = max(ahead, along)
+                if abs(across) < GRIP_HALF_WIDTH:
+                    behind = max(behind, -along - reach)
+        return behind, ahead
+
+    count, edge = next((n, e) for n in range(p.taken, 0, -1) for e in edges[:2]
+                       if spans(e, n)[0] <= LOOSE_CARD_BEHIND_GRIP)
+    heading = edge + slant + math.pi
+    reach = _rim_reach(heading + math.pi - top["rotation"])
+    ahead = spans(edge, count)[1]
+    return {
+        "count": count,
+        "start": LEAD_SECONDS,
+        "grasp": LEAD_SECONDS + GRASP_SECONDS,
+        "entry": heading + math.pi,
+        "heading": heading,
+        "centre": (top["x"], top["y"], CARD_T * (len(pile) - 0.5)),
+        "reach": reach,
+        "ahead": ahead,
+        "pitch": math.asin(FINGER_ROOM / (ahead + reach)) + rng.uniform(0, TAKE_EXTRA_PITCH),
+        "drag": rng.uniform(*TAKE_DRAG),
+        "rise": rng.uniform(*TAKE_RISE),
+        "turn": rng.uniform(-TAKE_TURN, TAKE_TURN),
+        "wrist_turn": rng.uniform(-0.45, 0.45),
     }
 
 
@@ -616,21 +732,77 @@ def hand_pose(card: dict, t: float) -> tuple[tuple[float, float, float], float, 
     if t < card["start"] or t > card["start"] + LAY_SECONDS:
         return None
     release = card["start"] + RELEASE * LAY_SECONDS
-    (x, y, z), (pitch, _, yaw) = laid_card_pose(card, min(t, release))
+    centre, (pitch, _, yaw) = laid_card_pose(card, min(t, release))
     heading = grip_heading(card, yaw)
-    towards = heading + math.pi - yaw
-    reach = 0.5 / max(abs(math.cos(towards)) / CARD_W, abs(math.sin(towards)) / CARD_H)
-    horizontal = reach * math.cos(pitch)
-    grip = (x - horizontal * math.cos(heading), y - horizontal * math.sin(heading), z + reach * math.sin(pitch))
+    grip = _rim_point(centre, heading, pitch, _rim_reach(heading + math.pi - yaw))
     if t <= release:
         return grip, heading, pitch
+    away, pitch = _withdrawn(grip, card["entry"], pitch, t - release)
+    return away, heading, pitch
+
+
+def _rim_point(centre, heading: float, pitch: float, reach: float) -> tuple[float, float, float]:
+    horizontal = reach * math.cos(pitch)
+    return (centre[0] - horizontal * math.cos(heading), centre[1] - horizontal * math.sin(heading),
+            centre[2] + reach * math.sin(pitch))
+
+
+def _withdrawn(grip, entry: float, pitch: float, elapsed: float) -> tuple[tuple[float, float, float], float]:
     # Withdraw the supporting fingers before lifting the wrist.
-    u = (t - release) / 0.31
+    u = elapsed / 0.31
     s = smoothstep(u)
-    retreat = 0.035 * smoothstep((t - release) / 0.055) + 0.305 * s
-    away = (grip[0] + retreat * math.cos(card["entry"]), grip[1] + retreat * math.sin(card["entry"]),
+    retreat = 0.035 * smoothstep(elapsed / 0.055) + 0.305 * s
+    away = (grip[0] + retreat * math.cos(entry), grip[1] + retreat * math.sin(entry),
             grip[2] + 0.09 * smoothstep(u - 0.18))
-    return away, heading, pitch * (1 - s)
+    return away, pitch * (1 - s)
+
+
+def take_phase(take: dict, t: float) -> str:
+    if t < take["grasp"] - RIM_LIFT_BEFORE_GRASP[0]:
+        return "resting"
+    return "held" if t >= take["grasp"] else "loosening"
+
+
+def gone_time(take: dict) -> float:
+    return take["grasp"] + LEAVE_AFTER_GRASP + LEAVE_SECONDS
+
+
+def taken_pose(take: dict, t: float) -> tuple[tuple[float, float, float], float, float]:
+    elapsed = t - take["grasp"]
+    begins, ends = RIM_LIFT_BEFORE_GRASP
+    pitch = take["pitch"] * smoothstep((elapsed + begins) / (begins - ends))
+    dragged = smoothstep(elapsed / DRAG_SECONDS)
+    leaving = smoothstep((elapsed - LEAVE_AFTER_GRASP) / LEAVE_SECONDS)
+    distance = take["drag"] * dragged + LEAVE_METRES * leaving
+    x, y, z = take["centre"]
+    centre = (x + distance * math.cos(take["entry"]), y + distance * math.sin(take["entry"]),
+              z + take["ahead"] * math.sin(pitch) + take["rise"] * dragged + LEAVE_RISE * leaving)
+    return centre, pitch, take["turn"] * dragged
+
+
+def taking_hand_pose(take: dict, t: float) -> tuple[tuple[float, float, float], float, float]:
+    centre, pitch, turn = taken_pose(take, max(t, take["grasp"]))
+    heading = take["heading"] + turn
+    grip = _rim_point(centre, heading, pitch, take["reach"])
+    if t >= take["grasp"]:
+        return grip, heading, pitch
+    away, pitch = _withdrawn(grip, take["entry"], pitch, (take["grasp"] - t) * REACHING_PACE)
+    return away, heading, pitch
+
+
+def taking_joint_angles(hand: dict, take: dict, t: float) -> dict:
+    placement = {"start": 0.0, "approach": DRAG_SECONDS, "toss": False, "carry_turn": take["wrist_turn"]}
+    return joint_angles(hand, placement, RELEASE * LAY_SECONDS + (take["grasp"] - t) * REACHING_PACE)
+
+
+def playing_hand(scene: dict, t: float) -> tuple[tuple[tuple[float, float, float], float, float], dict]:
+    if scene["take"]:
+        return taking_hand_pose(scene["take"], t), taking_joint_angles(scene["hand"], scene["take"], t)
+    # Park the hand off to the side between plays. Moving it below the
+    # table in one frame would put a streak across the pile at the cut.
+    card = scene["laid"][min(len(scene["laid"]) - 1, max(0, int((t - LEAD_SECONDS) / LAY_SECONDS)))]
+    held_time = max(card["start"], min(t, card["start"] + LAY_SECONDS))
+    return hand_pose(card, held_time), joint_angles(scene["hand"], card, held_time)
 
 
 def camera_pose(camera: dict, t: float, duration: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:

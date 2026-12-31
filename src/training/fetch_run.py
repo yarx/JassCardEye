@@ -6,8 +6,10 @@ way back: list what has been trained, pull one run down, and hand its weights to
     python src/training/fetch_run.py --list
     python src/training/fetch_run.py --run-id <run-id>
     python src/training/fetch_run.py --run-id <run-id> --variant c --export
-    src/training/.venv-export-android/bin/python src/training/fetch_run.py \
-        --run-id <run-id> --variant c --weights-only --export --format litert
+    src/training/.venv-export/bin/python src/training/fetch_run.py --approved
+    src/training/.venv-export-android/bin/python src/training/fetch_run.py --approved --format litert
+
+`--approved` brings the models a release ships, one per deck: the runs `src/app/model_runs.json` names.
 
 Downloads land in `output/runs/<run id>/`, which mirrors the folder in the container exactly, so
 anything that reads a run folder works on a fetched run unchanged.
@@ -49,12 +51,18 @@ import runstore  # noqa: E402
 # Safe at the top, in any environment: export.py imports ultralytics (and with it coremltools or the
 # LiteRT converter) only inside export_one, so --list and --help need none of that. What it gives here is
 # the one table of formats, so the choices, the default folder and the --half rule cannot drift apart.
+from decks import EVERY_DECK  # noqa: E402
 from export import DEFAULT_FORMAT, FORMATS, check_options, export_one, format_help, half_help  # noqa: E402
+from release_models import RELEASE_VARIANT, approved_runs, model_name  # noqa: E402
 
 # The default is the project's own account, so `--list` works with no environment at all.
 os.environ.setdefault("AZURE_STORAGE_ACCOUNT", "jasscardeye")
 ACCOUNT = runstore.account()
 CONTAINER = runstore.CONTAINER
+
+
+def deck_of(manifest: dict) -> str:
+    return manifest.get("config", {}).get("deck", EVERY_DECK)
 
 
 def show(path: Path) -> str:
@@ -80,11 +88,13 @@ def list_runs(auth: list[str], limit: int) -> int:
             continue
         # The manifest already names the number that matters for each variant - which one that is
         # depends on the head, and that decision belongs where the record is written.
-        headlines = [r.get("headline") for r in manifest.get("variants", {}).values()]
-        best = next((h for h in headlines if h), "-")
         config = manifest.get("config", {})
+        records = manifest.get("variants", {})
+        headlines = [records.get(variant, {}).get("headline") for variant in config.get("variants", [])]
+        best = next((h for h in headlines if h), "-")
+        names = [model_name(variant, deck_of(manifest)) for variant in config.get("variants", [])]
         print(f"{run_id:28} {manifest.get('state', '?'):9} "
-              f"{','.join(config.get('variants', [])):14} "
+              f"{','.join(names):14} "
               f"{manifest.get('dataset', {}).get('count', '-'):>7}  {best}")
     print()
     return 0
@@ -140,8 +150,9 @@ def record_provenance(run_id: str, manifest: dict, exported: list[str], models_d
     record.setdefault("models", {})
     for variant in exported:
         source = manifest.get("variants", {}).get(variant, {})
-        record["models"][variant] = {
+        record["models"][model_name(variant, deck_of(manifest))] = {
             "run_id": run_id,
+            "deck": deck_of(manifest),
             "git_sha": manifest.get("git_sha"),
             "dataset_count": manifest.get("dataset", {}).get("count"),
             "dataset_seed": manifest.get("dataset", {}).get("seed"),
@@ -154,12 +165,51 @@ def record_provenance(run_id: str, manifest: dict, exported: list[str], models_d
     print(f"   provenance written to {show(path)}")
 
 
+def read_manifest(run_id: str) -> dict:
+    manifest = runstore.read_json(run_id)
+    if manifest is None:
+        raise SystemExit(f"No manifest for {run_id} - is the run id right? Try --list.")
+    return manifest
+
+
+def export_run(run_id: str, manifest: dict, run: Path, variants: list[str], args) -> list[str]:
+    models_dir = args.out if args.out else FORMATS[args.format].out
+    exported = []
+    for variant in variants:
+        weights = run / variant / "weights" / "best.pt"
+        if not weights.exists():
+            print(f"!  {variant}: no best.pt in this run - skipped")
+            continue
+        export_one(variant, weights, args.imgsz, args.half, models_dir, fmt=args.format, deck=deck_of(manifest))
+        exported.append(variant)
+    if exported:
+        record_provenance(run_id, manifest, exported, models_dir)
+    return exported
+
+
+def export_approved(args) -> int:
+    runs = approved_runs()
+    auth = runstore.az_auth(announce=True)
+    for deck, run_id in runs.items():
+        manifest = read_manifest(run_id)
+        if manifest.get("state") != "finished" or deck_of(manifest) != deck:
+            raise SystemExit(f"{run_id} is approved for {deck}, but it is a {manifest.get('state')} run for "
+                             f"{deck_of(manifest)}")
+        run = download(run_id, [RELEASE_VARIANT], auth, weights_only=True)
+        if not export_run(run_id, manifest, run, [RELEASE_VARIANT], args):
+            raise SystemExit(f"{run_id} holds no weights for the deck {deck}")
+    print("\n" + FORMATS[args.format].next_steps)
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--list", action="store_true", help="show the runs in the container")
     p.add_argument("--limit", type=int, default=20, help="how many runs to list")
     p.add_argument("--run-id", help="the run to fetch")
+    p.add_argument("--approved", action="store_true",
+                   help="fetch and export the models a release ships, from the runs in src/app/model_runs.json")
     p.add_argument("--variant", nargs="+", help="only these variants (default: the whole run)")
     p.add_argument("--export", action="store_true",
                    help="also export into the app's model folder for --format (needs the export environment, see src/training/README.md)")
@@ -173,19 +223,19 @@ def main() -> int:
     p.add_argument("--half", action="store_true", help=half_help())
     args = p.parse_args()
 
-    if not args.list and not args.run_id:
-        p.error("nothing to do - pass --list or --run-id")
+    if not args.list and not args.run_id and not args.approved:
+        p.error("nothing to do - pass --list, --run-id or --approved")
     # Before authenticating and downloading, so a combination the exporter would refuse fails at once.
-    if args.export:
+    if args.export or args.approved:
         check_options(args.format, args.half)
+    if args.approved:
+        return export_approved(args)
 
     auth = runstore.az_auth(announce=True)
     if args.list:
         return list_runs(auth, args.limit)
 
-    manifest = runstore.read_json(args.run_id)
-    if manifest is None:
-        raise SystemExit(f"No manifest for {args.run_id} - is the run id right? Try --list.")
+    manifest = read_manifest(args.run_id)
     if manifest.get("state") == "running":
         print(f"!  {args.run_id} is still running - what you get is a snapshot.")
 
@@ -197,18 +247,7 @@ def main() -> int:
               f"{show(out / '<variant>' / 'weights' / 'best.pt')}")
         return 0
 
-    models_dir = args.out if args.out else FORMATS[args.format].out
-    exported = []
-    for variant in (args.variant or sorted(manifest.get("variants", {}))):
-        weights = out / variant / "weights" / "best.pt"
-        if not weights.exists():
-            print(f"!  {variant}: no best.pt in this run - skipped")
-            continue
-        export_one(variant, weights, args.imgsz, args.half, models_dir, fmt=args.format)
-        exported.append(variant)
-
-    if exported:
-        record_provenance(args.run_id, manifest, exported, models_dir)
+    if export_run(args.run_id, manifest, out, args.variant or manifest["config"]["variants"], args):
         print("\n" + FORMATS[args.format].next_steps)
     return 0
 

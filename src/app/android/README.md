@@ -98,18 +98,21 @@ one step. The Kotlin sources are in `app/src/main/java/ch/yarx/jasscardeye/`, th
 
 ## Recognition
 
-- **The model** comes from the same `best.pt` as the iOS one. `src/training/export.py --format litert`
-  writes `JassCardEye-<variant>.tflite` and `JassCardEye-<variant>.labels.txt` (the class names in ID
-  order) into `app/src/main/assets/models/`; `src/training/fetch_run.py --export --format litert` does
-  the same for the weights of a training run and also writes `models.json`, which names the run they
-  came from - a plain `export.py` leaves `models.json` as it was. FP32 in the file; the GPU delegate
+- **One model per deck**, each from the same `best.pt` as its iOS counterpart and knowing the cards of its
+  deck only. The deck chosen in the start sheet decides which one is loaded; only one is in memory at a
+  time, and a change of deck closes it, with its GPU part, before the other is loaded. A card of the other
+  deck gets no warning; with the wrong deck chosen, the model may take it for a card of its own and count
+  that. `src/training/fetch_run.py --approved --format litert` writes
+  `JassCardEye-c-<deck>.tflite` and `JassCardEye-c-<deck>.labels.txt` (the class names in ID order) into
+  `app/src/main/assets/models/`, and `models.json`, which names the run of each. A plain `export.py`
+  exports local weights and leaves `models.json` as it was. FP32 in the file; the GPU delegate
   computes in FP16, the CPU fallback in FP32 - while the iOS detector is stored in FP16 (see
   `context/architecture/recognition.md`). The files are generated and not versioned; without them the app still builds, and a count says
   *Kein Modell in der App - src/training/export.py --format litert ausführen.*
 - **Variant C only.** After the thesis only the detector is pursued. A (one classifier over the whole
   square) and B (a locator, then a classifier on the rectified crop) stay in the code and remain
   trainable, and the app offers whatever is bundled - a debug build with their models shows
-  *Erkennungsmodell* in the settings. A release bundles exactly one variant, `c`.
+  *Erkennungsmodell* in the settings. A release bundles only `c`.
 - **No NMS in the graph.** The Core ML export bakes NMS into the box heads, the LiteRT export does not,
   so `TensorDecoding.kt` decodes the raw tensor the way Core ML's NMS stage does with the export's
   defaults, which iOS never overrides: candidates from 0.25, suppression **per class** at IoU 0.7, at
@@ -191,7 +194,7 @@ The four Play screenshots - *Start* with a last count, *Neue Zählung*, *Zählen
 taken on the emulator at 1080 × 2160, with the test video as the camera. What Play shows has to be the
 app a buyer gets, so build and app are set up for that first:
 
-- only `JassCardEye-c.*` in `app/src/main/assets/models/` - with more variants the settings show
+- only `JassCardEye-c-<deck>.*` in `app/src/main/assets/models/` - with more variants the settings show
   *Erkennungsmodell*, which the released app does not have;
 - a debug build with `-Pjasscardeye.screenshots=true`, which leaves out the viewfinder's "Emulator:
   Testvideo statt Kamera" note and keeps the guide from opening by itself;
@@ -272,9 +275,9 @@ lapsing. There is no automated counterpart of iOS's `StoreTests.swift`.
 | `gradle/libs.versions.toml` | every dependency version, the plugins and the NDK in one place |
 | `app/src/main/AndroidManifest.xml` | permissions, the camera feature, portrait lock, backup off, the large-screen opt-out |
 | `app/src/main/java/ch/yarx/jasscardeye/` | the sources - see "Where the sources meet" |
-| `app/src/main/assets/models/` | `JassCardEye-<variant>.tflite` + `.labels.txt` + `models.json` (generated, not versioned) |
+| `app/src/main/assets/models/` | `JassCardEye-c-<deck>.tflite` + `.labels.txt` for each deck + `models.json` (generated, not versioned) |
 | `app/src/main/res/` | suit marks, the tick sound, the launcher icon, the dark window theme - the strings are generated, see "Texts" |
-| `app/src/test/` | `JassScoringTest`, `PileTrackerTest`, `TensorDecodingTest`, `SuitMarkTest`, `SessionRecorderTest`, `SessionInfoTest`, `SessionArchiveTest` - plain JVM tests |
+| `app/src/test/` | `JassScoringTest`, `PileTrackerTest`, `TensorDecodingTest`, `SuitMarkTest`, `SessionRecorderTest`, `SessionInfoTest`, `SessionArchiveTest`, `RecognitionVariantTest` - plain JVM tests |
 | `app/proguard-rules.pro` | no rules of our own: LiteRT's AARs bring the ones its native code needs |
 | `store/` | Play Store icon, feature graphic, screenshots, and `listing.md` - what is entered in the Play Console |
 | `local.properties`, `keystore.properties` | the SDK path and the upload key of one machine, never committed |
@@ -282,13 +285,12 @@ lapsing. There is no automated counterpart of iOS's `StoreTests.swift`.
 ## Build
 
 ```bash
-# 1. Export the model - its own pinned environment, see src/training/requirements-export-android.txt
+# 1. The models - an export environment of their own, see src/training/requirements-export-android.txt
 python3.13 -m venv src/training/.venv-export-android
 src/training/.venv-export-android/bin/pip install -r src/training/requirements-export-android.txt
-src/training/.venv-export-android/bin/python src/training/export.py --format litert --variant c
-# or the weights of a training run, with models.json naming the run:
-# src/training/.venv-export-android/bin/python src/training/fetch_run.py \
-#     --run-id <run-id> --variant c --weights-only --export --format litert
+src/training/.venv-export-android/bin/python src/training/fetch_run.py --approved --format litert
+# or weights from a local training run, one deck at a time:
+# src/training/.venv-export-android/bin/python src/training/export.py --format litert --variant c --deck french
 
 # 2. Build and install. Gradle needs JDK 17 or newer; Android Studio's own will do.
 cd src/app/android
@@ -389,16 +391,15 @@ the storage permission Android 8.1 still demands. It is no measure of a current 
 
 ## Releasing to Google Play
 
-`src/scripts/release_android.sh` is the release up to a signed bundle: it checks that exactly one model
-variant is bundled, runs the unit tests, builds the App Bundle with R8, has AGP write the native symbol
+`src/scripts/release_android.sh` is the release up to a signed bundle: it checks that the approved model
+of each deck and nothing else is bundled, runs the unit tests, builds the App Bundle with R8, has AGP write the native symbol
 tables, and checks the bundle's certificate against the upload key. The Android job of the `Release`
 workflow runs the same script and then uploads to Play, so a failure can be reproduced on the desk.
 
 ```bash
-# 1. The model that ships: variant c, from a named training run. The script refuses more than one variant.
-src/training/.venv-export-android/bin/python src/training/fetch_run.py \
-    --run-id <run-id> --variant c --weights-only --export --format litert
-rm -f src/app/android/app/src/main/assets/models/JassCardEye-{a,b1,b2}.*
+# 1. The models that ship: one per deck, from the runs in src/app/model_runs.json. The script refuses
+#    anything else.
+src/training/.venv-export-android/bin/python src/training/fetch_run.py --approved --format litert
 
 # 2. Test, build and sign. A rehearsal takes any versionCode and builds without the upload key.
 src/scripts/release_android.sh --rehearsal
@@ -416,17 +417,15 @@ service account with release rights. Started by hand, it takes:
 | Input | Default | What it does |
 |---|---|---|
 | `platforms` | `both` | `ios` or `android` builds one app on its own |
-| `run_id` | blank: the newest finished training run | the run whose weights ship - name it |
-| `variant` | `c` | the one variant bundled; a release ships `c` |
 | `version` | blank: `MARKETING_VERSION` in `src/app/ios/project.yml` | the version both apps ship under |
 | `track` | `internal` | `alpha`, `beta`, `production`, or `none` to build and sign without uploading |
 | `status` | `completed` | `draft` leaves the release unpublished in the Play Console |
 
 A GitHub release tagged `v<MAJOR.MINOR.PATCH>` starts the same workflow for both apps with these
-defaults - including the newest finished training run, whatever it is. The run that ships is therefore
-pinned by starting the workflow by hand with `run_id`, naming the run the builds before it were tested
-with. `models.json` travels into the bundle and names the run. Every run with the default track puts the build in front of
-the internal testers at once; wider tracks are reached by promoting it in the Play Console.
+defaults. Which models ship is part of the commit: `src/app/model_runs.json` names one training run per
+deck, and `models.json` travels into the bundle and names the same runs
+([pipeline.md](../../training/pipeline.md#how-a-release-takes-its-models)). Every run with the default
+track puts the build in front of the internal testers at once; wider tracks are reached by promoting it in the Play Console.
 
 **The numbers.** One app on two platforms carries one version and one build number, both worked out in
 `src/scripts/lib/release.sh`, which the iOS release sources as well. `versionName` is the

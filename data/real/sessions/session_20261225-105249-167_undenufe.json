@@ -1,0 +1,480 @@
+{
+ "session": "session_20261225-105249-167_undenufe",
+ "info": {
+  "app_build": "1202",
+  "app_version": "1.0.2",
+  "camera_lens": "ultraWide",
+  "compute": "Core ML, all compute units",
+  "confidence_threshold": 0.6,
+  "deck": "french",
+  "device": "iPhone18,2",
+  "discipline": "Undenufe",
+  "model_run": "20261223-0413-914822c",
+  "model_variant": "c",
+  "platform": "iOS",
+  "stability_frames": 5,
+  "stability_rule": "majority",
+  "started_at": "2026-12-25T09:52:49.171Z",
+  "system": "27.3.0"
+ },
+ "frames": 1006,
+ "segments": [
+  {
+   "first_frame": 0,
+   "end_frame": 1006,
+   "laid": [
+    {
+     "card": "hearts_8",
+     "frame": 28
+    },
+    {
+     "card": "spades_9",
+     "frame": 49
+    },
+    {
+     "card": "hearts_king",
+     "frame": 71
+    },
+    {
+     "card": "diamonds_7",
+     "frame": 84
+    },
+    {
+     "card": "diamonds_9",
+     "frame": 101
+    },
+    {
+     "card": "diamonds_6",
+     "frame": 116
+    },
+    {
+     "card": "clubs_10",
+     "frame": 135
+    },
+    {
+     "card": "spades_ace",
+     "frame": 367
+    },
+    {
+     "card": "hearts_9",
+     "frame": 388
+    },
+    {
+     "card": "clubs_8",
+     "frame": 407
+    },
+    {
+     "card": "spades_7",
+     "frame": 422
+    },
+    {
+     "card": "spades_jack",
+     "frame": 442
+    },
+    {
+     "card": "clubs_7",
+     "frame": 460
+    },
+    {
+     "card": "spades_8",
+     "frame": 475
+    },
+    {
+     "card": "hearts_10",
+     "frame": 495
+    },
+    {
+     "card": "clubs_king",
+     "frame": 511
+    },
+    {
+     "card": "clubs_jack",
+     "frame": 530
+    },
+    {
+     "card": "spades_king",
+     "frame": 544
+    },
+    {
+     "card": "clubs_ace",
+     "frame": 562
+    },
+    {
+     "card": "spades_10",
+     "frame": 579
+    },
+    {
+     "card": "hearts_6",
+     "frame": 599
+    },
+    {
+     "card": "clubs_6",
+     "frame": 616
+    },
+    {
+     "card": "hearts_jack",
+     "frame": 636
+    },
+    {
+     "card": "hearts_queen",
+     "frame": 652
+    },
+    {
+     "card": "diamonds_king",
+     "frame": 668
+    },
+    {
+     "card": "spades_queen",
+     "frame": 687
+    },
+    {
+     "card": "diamonds_jack",
+     "frame": 710
+    },
+    {
+     "card": "spades_6",
+     "frame": 727
+    },
+    {
+     "card": "hearts_ace",
+     "frame": 755
+    },
+    {
+     "card": "hearts_7",
+     "frame": 778
+    },
+    {
+     "card": "diamonds_10",
+     "frame": 799
+    },
+    {
+     "card": "diamonds_ace",
+     "frame": 823
+    },
+    {
+     "card": "clubs_queen",
+     "frame": 847
+    },
+    {
+     "card": "diamonds_queen",
+     "frame": 871
+    },
+    {
+     "card": "diamonds_8",
+     "frame": 894
+    },
+    {
+     "card": "clubs_9",
+     "frame": 919
+    }
+   ]
+  }
+ ],
+ "pile_events": [
+  {
+   "kind": "laid",
+   "card": "hearts_8",
+   "frame": 28,
+   "t_s": 0.91,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_9",
+   "frame": 49,
+   "t_s": 1.6,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_king",
+   "frame": 71,
+   "t_s": 2.35,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_7",
+   "frame": 84,
+   "t_s": 2.78,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_9",
+   "frame": 101,
+   "t_s": 3.35,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_6",
+   "frame": 116,
+   "t_s": 3.85,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_10",
+   "frame": 135,
+   "t_s": 4.48,
+   "certainty": "sure"
+  },
+  {
+   "kind": "removed",
+   "card": "clubs_10",
+   "frame": 230,
+   "t_s": 7.65,
+   "certainty": "sure",
+   "note": "The card came to rest beside the pile, touching its edge; the hand takes it away and lays it onto the pile again."
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_10",
+   "frame": 302,
+   "t_s": 10.05,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_ace",
+   "frame": 367,
+   "t_s": 12.22,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_9",
+   "frame": 388,
+   "t_s": 12.91,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_8",
+   "frame": 407,
+   "t_s": 13.55,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_7",
+   "frame": 422,
+   "t_s": 14.05,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_jack",
+   "frame": 442,
+   "t_s": 14.71,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_7",
+   "frame": 460,
+   "t_s": 15.31,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_8",
+   "frame": 475,
+   "t_s": 15.81,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_10",
+   "frame": 495,
+   "t_s": 16.48,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_king",
+   "frame": 511,
+   "t_s": 17.01,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_jack",
+   "frame": 530,
+   "t_s": 17.65,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_king",
+   "frame": 544,
+   "t_s": 18.11,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_ace",
+   "frame": 562,
+   "t_s": 18.72,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_10",
+   "frame": 579,
+   "t_s": 19.28,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_6",
+   "frame": 599,
+   "t_s": 19.95,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_6",
+   "frame": 616,
+   "t_s": 20.52,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_jack",
+   "frame": 636,
+   "t_s": 21.18,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_queen",
+   "frame": 652,
+   "t_s": 21.72,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_king",
+   "frame": 668,
+   "t_s": 22.25,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_queen",
+   "frame": 687,
+   "t_s": 22.88,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_jack",
+   "frame": 710,
+   "t_s": 23.65,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "spades_6",
+   "frame": 727,
+   "t_s": 24.21,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_ace",
+   "frame": 755,
+   "t_s": 25.14,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "hearts_7",
+   "frame": 778,
+   "t_s": 25.91,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_10",
+   "frame": 799,
+   "t_s": 26.61,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_ace",
+   "frame": 823,
+   "t_s": 27.41,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_queen",
+   "frame": 847,
+   "t_s": 28.21,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_queen",
+   "frame": 871,
+   "t_s": 29.02,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "diamonds_8",
+   "frame": 894,
+   "t_s": 29.78,
+   "certainty": "sure"
+  },
+  {
+   "kind": "laid",
+   "card": "clubs_9",
+   "frame": 919,
+   "t_s": 30.61,
+   "certainty": "sure"
+  }
+ ],
+ "off_pile_cards": [
+  {
+   "card": null,
+   "t0_s": 0.64,
+   "t1_s": 30.58,
+   "where": "in_flight",
+   "note": "Every card enters from the lower left as a motion-blurred card in flight for 2-6 frames before it lands."
+  }
+ ],
+ "conditions": [
+  {
+   "t0_s": 0.0,
+   "t1_s": 6.92,
+   "glare": "none",
+   "glare_on_cards": false,
+   "camera_motion": "some",
+   "hands_in_view": false,
+   "lighting": "daylight on an oak table; a dark fleece jacket comes into view from f150"
+  },
+  {
+   "t0_s": 6.92,
+   "t1_s": 10.12,
+   "glare": "none",
+   "glare_on_cards": false,
+   "camera_motion": "some",
+   "hands_in_view": true,
+   "lighting": "daylight on an oak table"
+  },
+  {
+   "t0_s": 10.12,
+   "t1_s": 33.48,
+   "glare": "none",
+   "glare_on_cards": false,
+   "camera_motion": "some",
+   "hands_in_view": false,
+   "lighting": "daylight on an oak table, a dark fleece jacket at the right edge"
+  }
+ ]
+}

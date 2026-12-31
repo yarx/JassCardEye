@@ -3,6 +3,7 @@
     src/training/.venv/bin/python src/training/evaluate_sessions.py output/training/c/weights/best.pt
     src/training/.venv/bin/python src/training/evaluate_sessions.py a/best.pt b/best.pt --device mps --json sessions.json
     src/training/.venv/bin/python src/training/evaluate_sessions.py best.pt --rule majority --frames 3 -v
+    src/training/.venv/bin/python src/training/evaluate_sessions.py french.pt --deck french --conditions all
 
 Every frame of every session video is run through the model, the apps' frame loop decides the top card, and a
 port of src/app/ios/Sources/PileTracker.swift decides what is counted, at the threshold, rule and frames each
@@ -12,22 +13,28 @@ counted as missed - the definitions and the ground truth are in context/architec
 session test set". The videos are not in the repository: unzip the session ZIPs from the YARX Dropbox into
 output/sessions, or point --videos at the unzipped folders.
 
-Detections are cached per weights file, device and session under <videos>/_detections/, so a model is run over
-a video once and later replays take seconds. Prints a table per session and in total, false counts first; with
---json, writes every number and every counted card.
+A model of one deck is asked with --deck: only the sessions played with that deck are counted. --conditions
+asks the same sessions again under the harder pictures of conditions.py, each as a table of its own.
+
+Detections are cached per weights file, device, condition and session under <videos>/_detections/, so a model is
+run over a video once and later replays take seconds. Prints a table per session and in total, false counts
+first; with --json, writes every number and every counted card.
 """
 from __future__ import annotations
 
 import argparse
 import functools
 import hashlib
+import itertools
 import json
 from pathlib import Path
+
+from conditions import AS_RECORDED, CONDITIONS, under
+from decks import cards_of, deck_ids
 
 ROOT = Path(__file__).resolve().parents[2]
 GROUND_TRUTH = ROOT / "data" / "real" / "sessions"
 DEFAULT_VIDEOS = ROOT / "output" / "sessions"
-SUITS = {"french": {"clubs", "diamonds", "hearts", "spades"}, "german": {"acorns", "roses", "bells", "shields"}}
 RULES = ("run", "majority")
 
 DETECTION_FLOOR = 0.1
@@ -103,8 +110,8 @@ class PileTracker:
         return not any(card != label and card not in self.cards and seen > 1 for card, seen in tally.items())
 
 
-def top_card(detections: list[dict], deck: str, threshold: float) -> str | None:
-    own = [d for d in detections if d["label"].split("_", 1)[0] in SUITS[deck]]
+def top_card(detections: list[dict], cards: set[str], threshold: float) -> str | None:
+    own = [d for d in detections if d["label"] in cards]
     best = max(own, key=lambda d: d["conf"], default=None)
     return best["label"] if best is not None and best["conf"] >= threshold else None
 
@@ -140,7 +147,8 @@ def score_session(truth: dict, frames: list[list[dict]], threshold: float | None
     threshold = info["confidence_threshold"] if threshold is None else threshold
     rule = rule or info["stability_rule"]
     votes = votes or info["stability_frames"]
-    labels = [top_card(detections, info["deck"], threshold) for detections in frames]
+    cards = cards_of(info["deck"])
+    labels = [top_card(detections, cards, threshold) for detections in frames]
     verdicts = []
     for segment in truth["segments"]:
         first, end = segment["first_frame"], segment["end_frame"]
@@ -201,44 +209,56 @@ def ultralytics_detector(weights: Path, device: str | None):
     return detect
 
 
-def detections(weights: Path, truths: list[dict], videos: Path, device: str | None) -> dict[str, list[list[dict]]]:
+def detected(video: Path, conditions: list[str], detect) -> dict[str, list[list[dict]]]:
+    found: dict[str, list[list[dict]]] = {condition: [] for condition in conditions}
+    frames = enumerate(decoded_frames(video))
+    while batch := list(itertools.islice(frames, BATCH)):
+        for condition in conditions:
+            found[condition] += detect([under(condition, frame, number) for number, frame in batch])
+    return found
+
+
+def store(path: Path, frames: list[list[dict]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".partial")
+    partial.write_text("".join(json.dumps(f) + "\n" for f in frames))
+    partial.rename(path)
+
+
+def detections(weights: Path, truths: list[dict], videos: Path, device: str | None,
+               conditions: list[str]) -> dict[str, dict[str, list[list[dict]]]]:
     cache = videos / "_detections" / cache_key(weights, device)
-    cache.mkdir(parents=True, exist_ok=True)
+    folders = {c: cache if c == AS_RECORDED else cache / c for c in conditions}
     detect = None
-    found = {}
+    found: dict[str, dict[str, list[list[dict]]]] = {condition: {} for condition in conditions}
     for truth in truths:
         session = truth["session"]
-        stored = cache / f"{session}.jsonl"
-        if stored.exists():
-            frames = [json.loads(line) for line in stored.read_text().splitlines()]
-        else:
+        missing = [c for c in conditions if not (folders[c] / f"{session}.jsonl").exists()]
+        if missing:
             video = find_video(videos, session)
-            if detect is None:
-                detect = ultralytics_detector(weights, device)
-            frames, batch = [], []
-            for bgr in decoded_frames(video):
-                batch.append(bgr)
-                if len(batch) == BATCH:
-                    frames += detect(batch)
-                    batch = []
-            if batch:
-                frames += detect(batch)
-            partial = stored.with_suffix(".partial")
-            partial.write_text("".join(json.dumps(f) + "\n" for f in frames))
-            partial.rename(stored)
-            print(f"  detected {len(frames)} frames of {session}", flush=True)
-        if len(frames) != truth["frames"]:
-            raise SystemExit(f"{session}: {len(frames)} frames decoded, the ground truth expects {truth['frames']}.")
-        found[session] = frames
+            detect = detect or ultralytics_detector(weights, device)
+            for condition, frames in detected(video, missing, detect).items():
+                store(folders[condition] / f"{session}.jsonl", frames)
+                print(f"  detected {len(frames)} frames of {session}, {condition}", flush=True)
+        for condition in conditions:
+            frames = [json.loads(line) for line in (folders[condition] / f"{session}.jsonl").read_text().splitlines()]
+            if len(frames) != truth["frames"]:
+                raise SystemExit(f"{session}: {len(frames)} frames decoded, the ground truth expects {truth['frames']}.")
+            found[condition][session] = frames
     return found
 
 
 def evaluate(weights: Path, truths: list[dict], videos: Path, device: str | None, threshold: float | None,
-             rule: str | None, votes: int | None) -> dict:
-    frames = detections(weights, truths, videos, device)
-    sessions = [score_session(truth, frames[truth["session"]], threshold, rule, votes) for truth in truths]
-    total = {key: sum(s[key] for s in sessions) for key in ("laid", *OUTCOMES)}
-    return {"weights": str(weights), "total": total, "sessions": sessions}
+             rule: str | None, votes: int | None, conditions: list[str]) -> list[dict]:
+    results = []
+    for condition, frames in detections(weights, truths, videos, device, conditions).items():
+        sessions = [score_session(truth, frames[truth["session"]], threshold, rule, votes) for truth in truths]
+        results.append({"weights": str(weights), "condition": condition, "total": summed(sessions), "sessions": sessions})
+    return results
+
+
+def summed(scores: list[dict]) -> dict[str, int]:
+    return {key: sum(s[key] for s in scores) for key in ("laid", *OUTCOMES)}
 
 
 def model_name(weights: str) -> str:
@@ -248,7 +268,7 @@ def model_name(weights: str) -> str:
 
 def print_result(result: dict, verbose: bool) -> None:
     header = f"{'session':<34}{'deck':<8}{'rule':<12}{'laid':>5}" + "".join(f"{o:>10}" for o in OUTCOMES)
-    print(f"\n{model_name(result['weights'])}  ({result['weights']})")
+    print(f"\n{model_name(result['weights'])}, {result['condition']}  ({result['weights']})")
     print(header)
     for s in result["sessions"]:
         rule = f"{s['rule']} {s['frames']}"
@@ -261,8 +281,18 @@ def print_result(result: dict, verbose: bool) -> None:
             missed = [v["card"] for v in s["counted"] if v["outcome"] == "missed"]
             if missed:
                 print(f"{'':<8}missed     {' '.join(missed)}")
-    t = result["total"]
-    print(f"{'total':<54}{t['laid']:>5}" + "".join(f"{t[o]:>10}" for o in OUTCOMES))
+    print_total("total", result["total"])
+
+
+def print_total(name: str, total: dict[str, int]) -> None:
+    print(f"{name:<54}{total['laid']:>5}" + "".join(f"{total[o]:>10}" for o in OUTCOMES))
+
+
+def print_conditions(results: list[dict]) -> None:
+    print(f"\n{model_name(results[0]['weights'])}, every condition  ({results[0]['weights']})")
+    for result in results:
+        print_total(result["condition"], result["total"])
+    print_total("total", summed([result["total"] for result in results]))
 
 
 def main() -> int:
@@ -270,6 +300,9 @@ def main() -> int:
     parser.add_argument("weights", type=Path, nargs="+", help="best.pt of each model to compare")
     parser.add_argument("--videos", type=Path, default=DEFAULT_VIDEOS, help="folder holding the session folders")
     parser.add_argument("--truth", type=Path, default=GROUND_TRUTH, help="folder of the ground-truth JSON files")
+    parser.add_argument("--deck", choices=deck_ids(), default=None, help="only the sessions played with this deck")
+    parser.add_argument("--conditions", nargs="+", choices=(*CONDITIONS, "all"), default=[AS_RECORDED],
+                        help=f"pictures to ask, {AS_RECORDED} by default; 'all' for every one of them")
     parser.add_argument("--sessions", nargs="*", default=None, help="only sessions whose name contains one of these")
     parser.add_argument("--threshold", type=float, default=None, help="instead of each session's recorded threshold")
     parser.add_argument("--rule", choices=RULES, default=None, help="instead of each session's recorded rule")
@@ -283,20 +316,25 @@ def main() -> int:
         parser.error(f"--threshold below {DETECTION_FLOOR}, the score the detection cache starts at")
     if args.frames is not None and args.frames < 1:
         parser.error("--frames must be at least 1")
-    truths = load_truth(args.truth)
+    conditions = [c for c in CONDITIONS if "all" in args.conditions or c in args.conditions]
+    truths = [t for t in load_truth(args.truth) if args.deck in (None, t["info"]["deck"])]
     if args.sessions:
         truths = [t for t in truths if any(key in t["session"] for key in args.sessions)]
     if not truths:
-        parser.error(f"no ground truth in {args.truth}")
+        parser.error(f"no session to count in {args.truth}")
 
-    results = [evaluate(w, truths, args.videos, args.device, args.threshold, args.rule, args.frames) for w in args.weights]
-    for result in results:
-        print_result(result, args.verbose)
+    models = [evaluate(w, truths, args.videos, args.device, args.threshold, args.rule, args.frames, conditions)
+              for w in args.weights]
+    for results in models:
+        for result in results:
+            print_result(result, args.verbose)
+        if len(results) > 1:
+            print_conditions(results)
     print(f"\n{len(truths)} sessions. false and premature are wrong numbers on the slate; early leaves it right;"
           f" correct counts from {LANDING_TOLERANCE_FRAMES} frames (0.5 s) before a card landed, early from"
           f" {EARLY_WINDOW_FRAMES} frames (2 s) before.")
     if args.json:
-        args.json.write_text(json.dumps(results, indent=1))
+        args.json.write_text(json.dumps([result for results in models for result in results], indent=1))
     return 0
 
 

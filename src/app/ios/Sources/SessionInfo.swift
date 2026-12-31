@@ -64,13 +64,14 @@ struct SessionInfo: Encodable {
         return formatter.string(from: date)
     }
 
-    /// The training run a bundled model came from, out of the `models.json` the export writes beside it.
-    static func modelRun(variant: String) -> String? {
+    /// The training run a bundled model came from, by the model's base name ("c-french"), out of the
+    /// `models.json` the export writes beside it.
+    static func modelRun(of name: String) -> String? {
         guard let url = Bundle.main.url(forResource: "models", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let models = root["models"] as? [String: Any],
-              let model = models[variant] as? [String: Any] else { return nil }
+              let model = models[name] as? [String: Any] else { return nil }
         return model["run_id"] as? String
     }
 }

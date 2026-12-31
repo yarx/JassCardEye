@@ -158,7 +158,7 @@
   "about.licence_link": "Testo della licenza (AGPL-3.0)",
   "about.source": "Codice sorgente",
   "about.recognition": "Riconoscimento",
-  "about.model_text": "Il modello di riconoscimento è stato addestrato con Ultralytics YOLO11 (AGPL-3.0), su un mazzo da Jass francese e uno svizzero tedesco.",
+  "about.model_text": "I due modelli di riconoscimento, uno per il mazzo da Jass francese e uno per quello svizzero tedesco, sono stati addestrati con Ultralytics YOLO11 (AGPL-3.0).",
   "about.credits": "Crediti delle immagini",
   "about.credits_licence": "Licenza CC BY-SA 4.0",
   "about.credits_note": "I simboli dei semi provengono da Wikimedia Commons e sono ripresi senza modifiche.",

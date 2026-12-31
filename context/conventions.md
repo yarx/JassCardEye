@@ -137,10 +137,11 @@ them in the same change. The working rules for AI agents are in the root `CLAUDE
 - `MARKETING_VERSION` in `src/app/ios/project.yml` is the version of both apps. The build number is
   the Release workflow's run number + 1200 for both stores - raise the offset if a store ever refuses a
   number as too low, never lower or remove it.
-- A release bundles exactly one recognition variant, C. After the thesis only C is pursued; A and B
-  stay in the code and remain trainable.
+- A release bundles only recognition variant C, one model per deck, from the runs named in
+  `src/app/model_runs.json`. After the thesis only C is pursued; A and B stay in the code and remain
+  trainable.
 - The release scripts in `src/scripts` are exactly what the workflow runs, so a failure can be
-  reproduced on a desk. Pin `run_id` when the shipped model must be a specific training run.
+  reproduced on a desk.
 
 ## GitHub workflows
 

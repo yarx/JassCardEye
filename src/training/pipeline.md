@@ -20,7 +20,7 @@ RunPod pod              docker/start.sh: clone the commit → check the upload �
 
 Locally, `src/training/fetch_run.py` is the way back: list the runs, pull one down, and export it -
 Core ML for the iOS app, LiteRT for the Android app - with a record of where it came from. Releases
-take their model from a run the same way.
+take their models, one per deck, the same way.
 
 For scale: a run of variant c with 200 000 images and 20 epochs on an NVIDIA H100 80GB HBM3
 generates its dataset in about 24 minutes and trains in about two and a half hours; the A100 pod that
@@ -40,8 +40,8 @@ This document says how the pipeline works and how to operate it.
   read any manifest, and releases cannot fetch a model - see step 3 of the setup.
 - **The half-hourly sweep costs Actions minutes whether or not anything trains:** about 1 440 a
   month, which matters where the repository is private and has a monthly allowance.
-- **A release with a blank `run_id` ships the newest finished run**, whatever that run was for - see
-  "How a release takes its model".
+- **A release ships the runs named in `src/app/model_runs.json`, one per deck**, and stops as long as one
+  of them is missing there - see "How a release takes its models".
 
 ## The one thing to understand
 
@@ -70,17 +70,22 @@ it breaks in a script that also runs on the desk.
 |---|---|---|
 | `--variant` | `c` | comma separated, or `all` for `c,b1,b2,a`, trained in that order |
 | `--size` | `n` | model size |
-| `--count` | `200000` | synthetic images, half from each deck |
+| `--deck` | `both` | variant c: `french` or `german` trains a model that knows this deck's cards only |
+| `--count` | `200000` | synthetic images; with `--deck both` half from each deck |
 | `--seed` | `1` | dataset seed |
 | `--epochs` | `20` | |
 | `--imgsz` | `640` | rendered and trained image size |
 | `--batch` | `64` | |
 | `--workers`, `--close-mosaic`, `--warmup-epochs` | Ultralytics' own | handed to `train.py` only when given |
 | `--start-run` | none | train on from the best weights of this earlier run instead of the pretrained model |
-| `--fine-tune-rate` | `0.002` | the learning rate with `--start-run` |
+| `--fine-tune-rate` | `0.002` | the learning rate with `--start-run` and in the second stage |
+| `--fine-tune-count` | `0` | variant c: images of a [second stage](#a-model-for-one-deck) that trains on from this run's own model; 0 means none |
+| `--fine-tune-seed`, `--fine-tune-dataset` | `5`, none | the second stage's dataset seed, and its second dataset by its name in the run store |
+| `--fine-tune-epochs`, `--fine-tune-batch`, `--fine-tune-close-mosaic` | `4`, `32`, `1` | the second stage's own values |
 | `--extra-dataset` | none | variant c: a second dataset, by its name in the run store |
 | `--extra-repeat` | `1` | how often an epoch sees the second dataset |
 | `--whole-cards` | off | variant c: a card cut off by mosaic or scaling loses its label |
+| `--camera-colours` | off | variant c: the hues of the print vary as far as they do on [real cameras](README.md#the-colours-of-a-camera) |
 | `--camera-effects` | off | variant c: blur, noise, exposure, compression and a lamp's reflection on the training images |
 | `--save-period` | off | keep the weights of every n-th epoch |
 | `--device` | `auto` | CUDA, else Apple MPS, else CPU |
@@ -127,6 +132,7 @@ commit the branch pointed at when the run was dispatched.
 | Input | Default | Accepted |
 |---|---|---|
 | `variants` | `c` | `all`, or a comma separated list of `a`, `b1`, `b2`, `c` |
+| `deck` | `both` | `both`, `french`, `german`; one deck is for variant c only |
 | `size` | `n` | `n`, `s`, `m` |
 | `count` | `200000` | a whole number above zero |
 | `seed` | `1` | a whole number above zero |
@@ -135,10 +141,14 @@ commit the branch pointed at when the run was dispatched.
 | `batch` | `64` | a whole number above zero |
 | `close_mosaic` | `10` | a whole number: the last epochs, which train without mosaic |
 | `whole_cards`, `camera_effects` | off | variant c only; see [Fine-tuning](README.md#fine-tuning-for-fewer-wrong-counts) |
+| `camera_colours` | off | variant c only; see [The colours of a camera](README.md#the-colours-of-a-camera) |
 | `extra_dataset` | blank, meaning none | variant c only: the name of a dataset in the run store |
 | `extra_repeat` | `1` | a whole number above zero |
 | `start_run` | blank, meaning the pretrained model | the id of a run that holds the same variants |
-| `fine_tune_rate` | `0.002` | a decimal below 1; used with `start_run` only |
+| `fine_tune_rate` | `0.002` | a decimal below 1; used with `start_run` and in the second stage |
+| `fine_tune_count` | `0`, meaning no second stage | a whole number; variant c only, not together with `start_run` |
+| `fine_tune_dataset` | blank, meaning none | the second stage's second dataset, by its name in the run store |
+| `fine_tune_epochs` | `4` | a whole number above zero |
 | `keep_epochs` | off | keeps the weights of every epoch, not only the best and the last |
 | `max_hours` | `20` | a whole number above zero: the ceiling at which the pod stops the training |
 | `image_tag` | blank, meaning `latest` | letters, digits, dot, underscore and dash; a commit of `main` runs the image built from it |
@@ -167,6 +177,35 @@ the image, the clone and the Azure credentials at once. That holds only when Azu
 without an account the wait passes immediately and proves nothing. The job has a second reason to
 stay: the pod clones with the job's own `GITHUB_TOKEN`, which expires when the job ends.
 
+### A model for one deck
+
+The apps ship one detector per deck. Each is trained in one run with two stages:
+
+```bash
+gh workflow run train.yml --ref <branch> \
+    -f variants=c -f deck=french -f count=200000 -f seed=1 -f epochs=20 -f batch=64 -f close_mosaic=3 \
+    -f whole_cards=true -f camera_effects=true \
+    -f fine_tune_count=10000 -f fine_tune_dataset=table3d-20k -f fine_tune_epochs=4 \
+    -f keep_epochs=true -f max_hours=8
+```
+
+1. **The base training** starts from the pretrained model, on images of this deck. Its results are in
+   `c-base/`.
+2. **The fine-tuning** trains on from the best weights of the first stage, on newly generated images and
+   the 3D sequences of this deck, with the values of the recipe below. Its results are in `c/`, where a
+   run without a second stage has its model too, so everything that fetches a model finds it there.
+
+Both stages keep their weights in the run store. `start_run` trains on from those of `c/`; it does not
+offer those of `c-base/`. The run counts as finished when both stages are complete.
+
+**What a model of one deck gets to see.** Datasets keep the class IDs over all decks;
+`src/training/decks.py` narrows them when the training starts. An image of the other deck is left out, not
+used as a counter-example, whether it has a label or not. The label names the deck, and without one the
+`look.csv` of the generated dataset, the file name of the real frames, or the 3D sequence does. Photos
+without any card count for every deck. The remaining classes are numbered from 0 in the order of
+`classes.txt` and keep their names. The same goes for the validation frames, so the figures of two decks are
+not comparable with each other or with those of a model of both.
+
 ### The fine-tuning recipe
 
 Run `20261223-0413-914822c` trained on from the shipped model for four epochs, on 20 000 generated images
@@ -184,8 +223,9 @@ and how the model counts is in [Fine-tuning](README.md#fine-tuning-for-fewer-wro
 
 **`table3d-20k`** holds 20 000 images from about 15 000 sequences, 15 885 of them with a labelled card. It
 is four renders of 5000 images, `make_dataset.py --count 5000` with the seeds 101 to 104, put into one
-folder. Side by side on an M4 Max with EEVEE they took a little over four hours. A replacement can be
-rendered in one go:
+folder. Side by side on an M4 Max with EEVEE they took a little over four hours. The renderer has since
+learnt held packets and cards being taken away, so the same seeds now give other scenes. A new dataset can
+be rendered in one go:
 
 ```bash
 python3 src/tools/render3d/make_dataset.py --count 20000 --seed 101 --out output/dataset3d
@@ -240,6 +280,7 @@ it. The disk is sized for the dataset: the generator writes every variant, about
         results.csv  args.yaml  weights/best.pt  weights/last.pt
         results.png  confusion_matrix.png  PR_curve.png  …   (the box heads c and b1 only)
     b1/ …
+    c-base/                the first stage, in a run with two
 ```
 
 Beside the runs lies `00-datasets/`, with the datasets a run can fetch. Everything that lists runs skips
@@ -273,7 +314,9 @@ whole on every write, so a reader never sees half a file. Its `state` is what a 
 `starting`, `generating`, `running`, then `finished` when every variant finished, or `failed` when
 one did not or the run stopped early, its own ceiling included. `running` or `generating` with an
 `updated_at` that stopped moving is a run that died. It is also the heartbeat the watchdog reads,
-which is why the training loop keeps it moving rather than only the shell around it.
+which is why the training loop keeps it moving rather than only the shell around it. While the dataset is
+rendered, which can take more than an hour on a pod with few processor cores, the run script reports every
+ten minutes, but only when new images have appeared since the last time.
 
 **A variant is finished when its results are there,** whatever its process exited with. Three things
 must be present: `weights/best.pt`, metrics in `run.json` that could be ranked, and every configured
@@ -290,9 +333,11 @@ holds it to account in CI.
 ```
 run_id  state  started_at  updated_at  finished_at  git_sha
 dataset          count, seed, generate_seconds, reproduce
-config           variants (in training order), model_size, epochs, imgsz, batch
+config           variants (in training order), deck, model_size, epochs, imgsz, batch
 recipe           start_run, fine_tune_rate, extra_dataset, extra_repeat, whole_cards,
-                 camera_effects, close_mosaic
+                 camera_colours, camera_effects, close_mosaic
+fine_tune        the second stage: count, seed, extra_dataset, epochs, batch, fine_tune_rate,
+                 close_mosaic; null in a run without one
 current_variant  the variant training now
 progress         its epoch, the number of epochs, and the fitness so far
 machine          host, gpu, pod_id, github_run_id, max_run_seconds
@@ -301,7 +346,8 @@ variants         per variant: state (pending, finished, failed, unreadable), exi
                  headline ("mAP@50 …" or "top-1 …"), metrics
 ```
 
-Runs before the end of December 2026 have no `recipe`. For those the inputs are in the log of the launch
+Runs before the end of December 2026 have no `recipe`, `deck` or `fine_tune`; they cover both decks in one
+stage. For those the inputs are in the log of the launch
 job, whose id is `machine.github_run_id`.
 
 `max_run_seconds` is there so the watchdog can judge a run by the ceiling it was actually given. The
@@ -530,11 +576,11 @@ Above it, `manifest.json` says the same for the run as a whole, and `src/trainin
 trained, and it needs no second copy kept in step by hand.
 
 Below it, `models.json` beside the bundled models - in `src/app/ios/Models/` and in
-`src/app/android/app/src/main/assets/models/` - closes the last gap: for each variant the run id, the
-commit, the dataset count and seed, the metrics and the time of the export. Only `fetch_run.py
---export` writes it; `export.py` on local weights does not. The file is not versioned, it travels
-into the build, and the release scripts warn when it is missing. Without it a tester's report cannot
-be tied to a model, and the app ships a file whose origin nobody can name.
+`src/app/android/app/src/main/assets/models/` - closes the last gap: for each model the run id, the
+deck, the commit, the dataset count and seed, the metrics and the time of the export. Only `fetch_run.py`
+writes it, with `--approved` or `--export`; `export.py` on local weights does not. The file is not
+versioned, it travels into the build, and a release refuses to build without it. Without it a tester's
+report cannot be tied to a model, and the app ships a file whose origin nobody can name.
 
 Without that chain a figure in the thesis cannot be traced back to the code and data that produced
 it.
@@ -546,13 +592,18 @@ it.
 python3 src/training/fetch_run.py --list
 # the whole run into output/runs/<id>/
 python3 src/training/fetch_run.py --run-id <id>
-# Core ML into src/app/ios/Models
+# the models that ship, one per deck, as Core ML into src/app/ios/Models
+src/training/.venv-export/bin/python src/training/fetch_run.py --approved
+# the same as LiteRT into src/app/android/app/src/main/assets/models
+src/training/.venv-export-android/bin/python src/training/fetch_run.py --approved --format litert
+# the model of any other run, to try it
 src/training/.venv-export/bin/python src/training/fetch_run.py \
     --run-id <id> --variant c --weights-only --export
-# LiteRT into src/app/android/app/src/main/assets/models
-src/training/.venv-export-android/bin/python src/training/fetch_run.py \
-    --run-id <id> --variant c --weights-only --export --format litert
 ```
+
+The file name of a model follows from its run: variant c trained for one deck becomes
+`JassCardEye-c-<deck>`, and that is the name the apps load it by. A run over both decks becomes
+`JassCardEye-c`, which no app looks for any more; it is there to be compared, not to be counted with.
 
 Listing and fetching need Python and the Azure CLI; exporting needs the export environment of the
 format, which [src/training/README.md](README.md) sets up. The account defaults to
@@ -565,22 +616,33 @@ that needs no setup: owning a subscription lets you read the account key, while 
 to the *data* in a container - a distinction that otherwise produces a baffling permission error on
 the first attempt.
 
-## How a release takes its model
+## How a release takes its models
 
-The model is not in the repository. Both platform jobs of `release.yml` run
-`.github/actions/fetch-model`, which sets up the pinned export environment of its format, downloads
-`best.pt` of one variant of one training run, and exports it into the app's model folder together
-with `models.json`. So the build in TestFlight and the one in Play carry the same weights, and both
-name the run they came from.
+The models are not in the repository, but which ones ship is: `src/app/model_runs.json` holds one training
+run per deck.
 
-The workflow's `run_id` input decides which run. A release meant for the stores names its run there,
-with variant `c`.
+```json
+{
+  "french": "<run id>",
+  "german": "<run id>"
+}
+```
 
-**A blank `run_id` is a release risk worth knowing.** It takes the newest run whose manifest says
-`finished` among the 20 newest in the container, whatever that run was for: a small rehearsal that
-finished yesterday would ship. If that run lacks the requested variant, nothing is exported and the
-release fails. A release started by creating a GitHub release always takes this path, because such a
-run has no inputs.
+A run id goes in there once its model has held against the one before it, on the recorded sessions and on
+the real frames ([README, "Holding a new model against the old one"](README.md#holding-a-new-model-against-the-old-one)).
+Changing a shipped model is therefore a commit like any other, and a build made from a commit always
+carries the same weights.
+
+Both platform jobs of `release.yml` run `.github/actions/fetch-model`, which sets up the pinned export
+environment of its format and calls `fetch_run.py --approved`. It downloads `best.pt` of variant c of each
+named run and exports it into the app's model folder together with `models.json`, so the build in TestFlight
+and the one in Play carry the same weights and both name the runs they came from. It refuses a run that is
+not finished, and one that was trained for another deck than the one it is named for.
+
+`src/scripts/release_models.py` then holds the folder against the file, on the runner as on a desk. The
+release stops when a deck has no run, when a model is missing, when `models.json` names another run than
+the file, and when the folder holds any model beyond those - a left-over from a test would travel into the
+build unseen.
 
 ## Files
 
@@ -588,6 +650,8 @@ run has no inputs.
 |---|---|
 | `src/scripts/run_training.sh` | the entire run; works on a laptop and in the pod |
 | `src/training/train.py` | trains one variant with Ultralytics |
+| `src/training/decks.py` | narrows a dataset to the cards of one deck |
+| `src/tools/test_decks.py` | checks that in CI, with an invented deck |
 | `src/training/augmentation.py` | the detector's own augmentation: whole cards, camera effects, a lamp's reflection |
 | `src/scripts/report_epoch.sh` | the one thing the training loop knows about the pipeline |
 | `src/scripts/write_run_json.py` | what one variant achieved |
@@ -607,13 +671,16 @@ run has no inputs.
 | `src/tools/test_manifest.py` | holds the manifest's verdict to account in CI: when a variant and a run count as finished, and what it records of the recipe |
 | `src/tools/test_augmentation.py` | checks which cards keep their label in a training image; needs the training environment |
 | `src/tools/check_dataset.py` | the consistency check the run applies to both datasets before training |
-| `src/training/fetch_run.py` | the way back: list runs, fetch one, export it with its provenance |
+| `src/training/fetch_run.py` | the way back: list runs, fetch one or the approved ones, export them with their provenance |
+| `src/app/model_runs.json` | the training run whose model ships, for each deck |
+| `src/scripts/release_models.py` | holds the bundled models against it before a release builds |
+| `src/tools/test_release_models.py` | checks in CI what a release accepts and what it refuses |
 | `src/training/export.py` | Core ML and LiteRT export, also used by `fetch_run.py` |
 | `docker/` | the toolchain image (PyTorch with CUDA, .NET SDK, Ultralytics, azcopy) and `start.sh`, the pod's whole life |
 | `.github/workflows/train.yml` | create the pod and confirm it started - minutes, not hours |
 | `.github/workflows/image.yml` | build the image when a change to `docker/` or the workflow reaches `main` |
 | `.github/workflows/cleanup.yml` | `cleanup-orphan-pods`: the sweep, every half hour |
-| `.github/actions/fetch-model/action.yml` | how a release takes its model from a run |
+| `.github/actions/fetch-model/action.yml` | how a release takes its models from their runs |
 
 Deciding whether to *destroy* a pod is the most expensive judgement in the project in both directions, so
 it lives in a script with a test and not in the workflow. It also has to run on a laptop, which rules out

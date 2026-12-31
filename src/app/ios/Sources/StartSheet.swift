@@ -10,7 +10,7 @@ import SwiftUI
 /// Four facts, none of which a pile of cards can reveal:
 ///
 /// 1. **Which deck.** A property of the evening, so the last answer is kept and usually just
-///    confirmed. It decides which 36 of the model's 72 classes count as cards at all.
+///    confirmed. It decides which model reads the cards.
 /// 2. **What was played.** The discipline decides what every card is worth.
 /// 3. **The last trick.** Its five points belong to a party, and no arrangement of cards shows
 ///    which - including the case where the table does not award them at all.

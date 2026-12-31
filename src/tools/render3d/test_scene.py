@@ -5,7 +5,9 @@
 What a seed means is decided in scene.py, so the promises the 3D frames rest on can be held to account
 here, on any runner: the same seed gives the same scene, a pile never mixes the decks or repeats a card,
 the laid card ends up lying flat on top of the pile at the right height, the hand holds it by its edge
-and has left it when it lies still, and the camera stays in the range the 2D generator draws from.
+and has left it when it lies still, cards taken away move as one stack in the hand and never through the
+pile, held cards stay in the picture and off the table, and the camera stays in the range the 2D generator
+draws from.
 Exits non-zero after listing the broken promises.
 """
 from __future__ import annotations
@@ -268,8 +270,47 @@ def check_framing() -> None:
     check(seen == {"centre", "edge"}, "random views should cover the centre and edge")
 
 
+def lowest_point(take: dict, t: float) -> float:
+    (_, _, z), pitch, _ = S.taken_pose(take, t)
+    return z - take["ahead"] * math.sin(pitch)
+
+
+def check_taken_cards() -> None:
+    counts = set()
+    for seed in range(200):
+        played = 1 + seed % 30
+        params = S.Params(deck=("french", "german")[seed % 2], played=played, laid=0, taken=min(played, 1 + seed % 4), seed=seed)
+        scene = S.resolve(params)
+        take, top, end = scene["take"], scene["pile"][-1], scene["duration"]
+        counts.add(take["count"])
+        check(1 <= take["count"] <= params.taken, f"seed {seed}: {take['count']} cards taken of {params.taken} asked for")
+        check(S.taken_pose(take, take["start"]) == (take["centre"], 0.0, 0.0) and S.take_phase(take, take["start"]) == "resting",
+              f"seed {seed}: the cards move before the hand is there")
+        check(take["centre"][:2] == (top["x"], top["y"]), f"seed {seed}: the stack does not turn about its top card")
+        check(S.take_phase(take, take["grasp"] - 0.05) == "loosening" and S.take_phase(take, take["grasp"]) == "held",
+              f"seed {seed}: the cards are not in the hand once it has closed")
+        steps = [i / 240 for i in range(int(end * 240) + 1)]
+        check(all(lowest_point(take, t) >= take["centre"][2] - 1e-9 for t in steps), f"seed {seed}: the stack goes through the pile")
+        for step, limit, name in ((S.taken_pose, 0.012, "stack"), (S.taking_hand_pose, 0.016, "hand")):
+            places = [step(take, t)[0] for t in steps]
+            check(all(math.dist(a, b) < limit for a, b in zip(places, places[1:])), f"seed {seed}: the {name} jumps")
+        grip, _, _ = S.taking_hand_pose(take, take["grasp"])
+        check(grip[2] - take["centre"][2] >= S.FINGER_ROOM - 1e-9, f"seed {seed}: no room for the finger under the cards")
+        for t in (take["grasp"], take["grasp"] + 0.3, S.gone_time(take)):
+            grip, heading, pitch = S.taking_hand_pose(take, t)
+            centre, tilt, _ = S.taken_pose(take, t)
+            check(abs(math.dist(grip, centre) - take["reach"]) < 1e-9 and pitch == tilt, f"seed {seed}: the hand lets go of the stack")
+        gone, _, _ = S.taken_pose(take, S.gone_time(take))
+        check(S.gone_time(take) < end and math.dist(gone[:2], take["centre"][:2]) >= S.LEAVE_METRES, f"seed {seed}: the cards stay")
+        start, close = (S.taking_joint_angles(scene["hand"], take, t)["index"] for t in (take["start"], take["grasp"]))
+        check(start != close and not any(map(any, close)), f"seed {seed}: the hand does not close around the cards")
+        without = S.resolve(S.Params(**{**scene["params"], "taken": 0}))
+        check(all(scene[k] == without[k] for k in ("pile", "finish")), f"seed {seed}: taking cards changes the pile")
+    check(counts == {1, 2, 3, 4}, f"stacks of {sorted(counts)} cards are taken")
+
+
 def check_held_fan() -> None:
-    held = 0
+    held = packets = 0
     for seed in range(300):
         params = S.Params(deck=("french", "german")[seed % 2], played=seed % 35, laid=1, seed=seed)
         scene = S.resolve(params)
@@ -280,6 +321,19 @@ def check_held_fan() -> None:
         if fan is None:
             continue
         held += 1
+        packet = fan["style"] == "packet"
+        packets += packet
+        turned = [card["turn"] for card in fan["cards"]]
+        if packet:
+            check(max(turned) - min(turned) <= S.FAN_CARDS[1] * S.PACKET_SPREAD[1] + 0.06, f"seed {seed}: a packet as wide as a fan")
+            eye, target = S.camera_pose(scene["camera"], scene["duration"] / 2, scene["duration"])
+            right, up, back = S.camera_axes(eye, target, scene["camera"]["roll"], scene["camera"]["azimuth"])
+            into = (S.CARD_W if fan["sideways"] else S.CARD_H) / 2 - fan["grip_depth"]
+            card = (fan["x"] + into * math.cos(fan["heading"]), fan["y"] + into * math.sin(fan["heading"]), fan["z"])
+            ray = S._sub(card, eye)
+            reach = -S._dot(ray, back) * math.tan(scene["camera"]["fov"] / 2)
+            offset = max(abs(S._dot(ray, right)), abs(S._dot(ray, up))) / reach
+            check(within(offset, S.PACKET_IN_VIEW), f"seed {seed}: a packet held at {offset:.2f} of the picture")
         on_table = {card["label"] for card in scene["pile"] + scene["laid"]}
         in_hand = [card["label"] for card in fan["cards"]]
         check(1 <= len(in_hand) == len(set(in_hand)) and not on_table & set(in_hand),
@@ -291,7 +345,8 @@ def check_held_fan() -> None:
               f"seed {seed}: the fan is in the table or in front of the phone")
         check(all(math.dist(a, b) < 0.002 and abs(turn - other) < 0.01
                   for (a, turn), (b, other) in zip(poses, poses[1:])), f"seed {seed}: the fan jumps")
-    check(0.35 < held / 300 < 0.55, f"{held} of 300 scenes show a held fan")
+    check(abs(held / 300 - S.HELD_SHARE) < 0.1, f"{held} of 300 scenes show held cards")
+    check(abs(packets / held - S.PACKET_SHARE) < 0.1, f"{packets} of {held} held cards are a packet")
 
 
 def main() -> int:
@@ -338,7 +393,8 @@ def main() -> int:
                 p0 = p1
 
     for bad in (S.Params(deck="spanish"), S.Params(played=36, laid=1), S.Params(table="marble"), S.Params(light="neon"),
-                S.Params(framing="unknown")):
+                S.Params(framing="unknown"), S.Params(played=5, laid=1, taken=1), S.Params(played=2, laid=0, taken=3),
+                S.Params(played=5, laid=0, taken=1, hand=False)):
         try:
             bad.validated()
             failures.append(f"{bad} was accepted")
@@ -350,6 +406,7 @@ def main() -> int:
 
     check_framing()
     check_held_fan()
+    check_taken_cards()
     check_light_and_material()
     check_aimed_glare()
     check_tone()

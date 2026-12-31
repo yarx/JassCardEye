@@ -213,7 +213,7 @@ The score row has three columns of a third each: own points, what is counted, th
 | `about.licence_link` | Link to the licence text. |
 | `about.source` | Link to the source code. |
 | `about.recognition` | Section heading. |
-| `about.model_text` | The paragraph about the recognition model. |
+| `about.model_text` | The paragraph about the recognition models, one per deck. |
 | `about.credits` | Section heading over the eight suit marks and their authors. |
 | `about.credits_licence` | Link to the licence of seven of the marks. |
 | `about.credits_note` | Under the marks: where they come from. |
