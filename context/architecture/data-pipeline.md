@@ -737,6 +737,13 @@ The wrist bends during approach while the fingers stay on the rim. At release, t
 lifts and the fingers open in turn. Extra keys between frames capture the separation of
 the fingers and the card during the open shutter. The phone casts a shadow from behind the lens.
 
+**Cards in a hand** are what a model counts wrongly once it reads them well, so the scenes show them
+often. In 60 % of them another player holds one to nine cards near the pile, half the time as an open
+fan and half the time as a closed packet whose top card shows almost its whole face under the thumb.
+In a fifth of a dataset's sequences the hand lays nothing but takes one to four cards off the pile, or a
+whole trick, as one stack. None of these cards carries a label. The shares are estimates; the
+situations are taken from session `20261009-203218`.
+
 **The table and camera.** A dining table with a rounded edge stands in a furnished room. Its
 surface is cloth (felt, solid, speckle, checker, tartan, 55 % together), varnished wood (30 %)
 or laminate (15 %). The varnish mirrors the lamp and wood pores break up the reflection.
@@ -781,7 +788,8 @@ bells into beige, and both squeeze the card white's B/R into 0.94-1.03, so they 
 warm evening casts under which the shipped model reads German cards as bells.
 
 **The label** is decided from geometry, with the 2D generator's thresholds. The top card is the one
-resting on the pile; a laid card becomes it once it has settled. Its corners are projected; how much
+resting on the pile; a laid card becomes it once it has settled, and a card taken away stops being it
+as soon as its rim rises. While the hand closes around it, 0.18 s, a frame is ambiguous. Its corners are projected; how much
 of its face is visible is measured by casting rays from the camera to points on it, at the start,
 middle and end of the open shutter, because a hand smearing across the card hides it too; its smear
 is how far the corners move while the shutter is open. A frame is a positive when the card lies 3 px

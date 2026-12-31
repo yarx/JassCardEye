@@ -2,13 +2,14 @@
 
     python3 src/tools/render3d/make_dataset.py --count 3000 --engine eevee --out output/dataset3d
 
-Each sequence is one card laid onto a pile, drawn from the seed: the deck (half the sequences French,
-half German, like the 2D generator's run), how many cards lie on the pile, table, light, whether a hand
-lays the card, and how the camera moves. One or two frames of each sequence go into the dataset, chosen
-from the seed as well; frames in the ambiguous band are neither rendered nor written. The result is
-`images/`, `detect/labels/`, `locate/labels/` and `classes.txt`, plus `render3d.jsonl` with what every
-frame was and how long it took; `rebuild` then derives the rest, exactly as for a generated dataset, so
-`src/training/train.py --train-data output/dataset3d` trains on it unchanged.
+Each sequence is one card laid onto a pile or, in a fifth of them, one to four cards taken off it, drawn
+from the seed: the deck (half the sequences French, half German, like the 2D generator's run), how many
+cards lie on the pile, table, light, whether a hand lays the card, and how the camera moves. One or two
+frames of each sequence go into the dataset, chosen from the seed as well; frames in the ambiguous band
+are neither rendered nor written. The result is `images/`, `detect/labels/`, `locate/labels/` and
+`classes.txt`, plus `render3d.jsonl` with what every frame was and how long it took; `rebuild` then
+derives the rest, exactly as for a generated dataset, so `src/training/train.py --train-data
+output/dataset3d` trains on it unchanged.
 
 Same seed, same scenes in the same order - but not the same pixels on another machine, since CPU and
 GPU render differently, and not always the same labels: the glare check and the exposure are measured
@@ -30,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -38,6 +40,9 @@ import scene as S  # noqa: E402
 
 BATCH = 20   # sequences per Blender process: one start-up, a fresh scene for each
 KEPT_SHARE = 0.85
+TAKE_SHARE = 0.2
+TRICK_SHARE = 0.5
+MOST_TAKEN = 4
 
 
 def find_blender(explicit: str | None) -> str:
@@ -61,8 +66,15 @@ def sequence_params(seed: int, index: int, frames_per_sequence: int, framing: st
         seed=rng.randrange(1 << 30),
         framing=framing,
     )
-    total = S.resolve(params)["frames"]
-    frames = sorted(rng.sample(range(total), min(rng.randint(1, frames_per_sequence), total)))
+    if rng.random() < TAKE_SHARE:
+        taken = rng.randint(1, MOST_TAKEN)
+        played = taken if rng.random() < TRICK_SHARE else rng.randint(taken, 34)
+        params = replace(params, played=played, laid=0, taken=taken, hand=True)
+    scene = S.resolve(params)
+    shown = range(scene["frames"])
+    if scene["take"]:
+        shown = range(round(S.LEAD_SECONDS * params.fps), round(S.gone_time(scene["take"]) * params.fps))
+    frames = sorted(rng.sample(shown, min(rng.randint(1, frames_per_sequence), len(shown))))
     return {"params": params.__dict__, "frames": frames, "stem": f"s{index:06d}"}
 
 

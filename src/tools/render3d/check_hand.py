@@ -53,23 +53,64 @@ def check_pose(mesh, world, card, holding, description):
             assert not set(faces[i]).isdisjoint(faces[j]), f"{description} intersects itself ({i}, {j})"
 
 
+CARDS = Path(__file__).resolve().parents[3] / "data/cards"
+
+
+def skins(scene):
+    return [obj for obj in scene.objects if obj.type == "MESH" and obj.parent and obj.parent.type == "ARMATURE"]
+
+
+def posed(skin, scene, seconds):
+    frame = seconds * scene.render.fps
+    scene.frame_set(int(frame), subframe=frame % 1)
+    return skin.evaluated_get(bpy.context.evaluated_depsgraph_get())
+
+
+def check_taking():
+    count = 0
+    for seed, played, taken in ((3, 3, 3), (4, 12, 1), (9, 4, 4), (12, 20, 2)):
+        data = S.resolve(S.Params(deck="german", played=played, laid=0, taken=taken, held_fan=False, seed=seed))
+        data["hand"].update(left=seed % 2 == 0, curl=1.12 if seed % 2 else 0.78, size=0.89 if seed % 2 else 1.09)
+        built = renderer.build(data, CARDS, "eevee", 4)
+        skin, = skins(built["scene"])
+        for dt in (-0.3, -0.08, -0.04, 0, 0.2, 0.5, 0.9):
+            hand = posed(skin, built["scene"], data["take"]["grasp"] + dt)
+            check_pose(hand.data, hand.matrix_world, built["pile"][-1], dt >= 0, f"seed {seed}, grasp {dt:+.2f} s")
+            count += 1
+    return count
+
+
+def check_packets():
+    seeds = (seed for seed in range(1000) if (S.resolve(S.Params(played=0, laid=0, seed=seed))["fan"] or {}).get("style") == "packet")
+    count = 0
+    for _, seed in zip(range(12), seeds):
+        data = S.resolve(S.Params(played=0, laid=0, seed=seed))
+        built = renderer.build(data, CARDS, "eevee", 4)
+        skin, = skins(built["scene"])
+        check_skin(skin)
+        top = bpy.data.objects[data["fan"]["cards"][-1]["label"]]
+        hand = posed(skin, built["scene"], data["duration"] / 2)
+        check_pose(hand.data, hand.matrix_world, top, False, f"seed {seed}, held packet")
+        count += 1
+    return count
+
+
 def main():
     if not bpy.app.background:
         raise RuntimeError("Run in a fresh background Blender session")
-    count = 0
+    count = check_taking() + check_packets()
     for seed, left, curl in ((14, False, 0.78), (1, True, 1.12), (28, True, 1.12), (1, False, 0.78)):
         data = S.resolve(S.Params(deck="german", played=5, table="wood", light="ceiling", framing="edge", seed=seed))
         data["hand"].update(left=left, curl=curl, size=1.09 if left else 0.89)
-        built = renderer.build(data, Path(__file__).resolve().parents[3] / "data/cards", "eevee", 4)
+        data["fan"] = None
+        built = renderer.build(data, CARDS, "eevee", 4)
         scene = built["scene"]
-        skin = next(obj for obj in scene.objects if obj.type == "MESH" and obj.parent and obj.parent.type == "ARMATURE")
+        skin, = skins(scene)
         check_skin(skin)
         assert skin.modifiers[-1].levels == skin.modifiers[-1].render_levels
         release = data["laid"][0]["start"] + S.RELEASE * S.LAY_SECONDS
         for dt in (-0.12, -0.028, 0, 0.006, 0.016, 0.025, 0.042, 0.060, 0.1, 0.15, 0.21):
-            frame = (release + dt) * scene.render.fps
-            scene.frame_set(int(frame), subframe=frame % 1)
-            deformed = skin.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            deformed = posed(skin, scene, release + dt)
             check_pose(deformed.data, deformed.matrix_world, built["laid"][0], dt <= 0,
                        f"seed {seed}, left {left}, release {dt:+.3f} s")
             count += 1

@@ -1,4 +1,4 @@
-"""Renders counting sequences in Blender: a hand lays cards onto a pile while a phone films it.
+"""Renders counting sequences in Blender: a hand lays cards onto a pile, or takes some away, and a phone films it.
 
 Runs inside Blender, without a window:
 
@@ -37,7 +37,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scene as S  # noqa: E402
-from hand import build_hand, pose_hand  # noqa: E402
+from hand import CRADLE, build_hand, pose_hand  # noqa: E402
 from interior import build_interior  # noqa: E402
 from materials import principled  # noqa: E402
 
@@ -353,12 +353,14 @@ def build_fan(scene: bpy.types.Scene, fan: dict, frames: int, card_object) -> bp
     grip = bpy.data.objects.new("held fan", None)
     grip.rotation_mode = "QUATERNION"
     scene.collection.objects.link(grip)
-    build_hand(scene, fan["hand"]).parent = grip
-    lengthwise = Matrix.Rotation(-math.pi / 2, 4, "Z")
+    build_hand(scene, fan["hand"], CRADLE, fan["thickness"] * 1000).parent = grip
+    lengthwise = Matrix.Rotation(0 if fan["sideways"] else -math.pi / 2, 4, "Z")
+    half_length = (S.CARD_W if fan["sideways"] else S.CARD_H) / 2
     for card in fan["cards"]:
         obj = card_object(card["label"])
         obj.parent = grip
-        along = Matrix.Translation((S.CARD_H / 2 - S.FAN_GRIP_DEPTH, 0, card["depth"]))
+        slip = card["slip"]
+        along = Matrix.Translation((half_length - fan["grip_depth"] + slip[0], fan["grip_side"] + slip[1], card["depth"]))
         flip = Matrix.Rotation(math.pi if card["upside_down"] else 0, 4, "Z")
         location, rotation, _ = (Matrix.Rotation(card["turn"], 4, "Z") @ along @ lengthwise @ flip).decompose()
         obj.location, obj.rotation_quaternion = location, rotation
@@ -407,9 +409,12 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
         obj.matrix_world = pose_matrix((card["x"], card["y"], S.CARD_T * (i + 0.5)), card["rotation"], 0, 0)
         pile.append(obj)
     laid = [card_object(card["label"]) for card in scene_data["laid"]]
+    take = scene_data["take"]
+    taken = pile[-take["count"]:] if take else []
+    at_rest = [obj.matrix_world.copy() for obj in taken]
 
     hand = None
-    if scene_data["hand"] is not None and laid:
+    if scene_data["hand"] is not None and (laid or take):
         hand = build_hand(scene, scene_data["hand"])
     fan = build_fan(scene, scene_data["fan"], frames, card_object) if scene_data["fan"] is not None else None
 
@@ -440,6 +445,8 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
     for card in scene_data["laid"]:
         release = card["start"] + S.RELEASE * S.LAY_SECONDS
         samples_at.update(round((release + dt) * fps, 5) for dt in (0, 0.008, 0.018, 0.030, 0.045, 0.065))
+    if take:
+        samples_at.update(round((take["grasp"] - dt) * fps, 5) for dt in (0, 0.012, 0.026, 0.043, 0.064, 0.080))
     for f in sorted(samples_at):
         t = f / fps
         position, target = S.camera_pose(scene_data["camera"], t, scene_data["duration"])
@@ -453,18 +460,17 @@ def build(scene_data: dict, cards_root: Path, engine: str, samples: int) -> dict
             heading = S.grip_heading(card, yaw)
             previous[obj.name] = key(obj, pose_matrix((x, y, z), yaw, pitch, heading), f, previous.get(obj.name))
 
+        for obj, rest in zip(taken, at_rest):
+            centre, pitch, turn = S.taken_pose(take, t)
+            moved = pose_matrix(centre, turn, pitch, take["heading"] + turn) @ Matrix.Translation(take["centre"]).inverted()
+            previous[obj.name] = key(obj, moved @ rest, f, previous.get(obj.name))
+
         if hand is not None:
-            # Park the hand off to the side between plays. Moving it below the
-            # table in one frame would put a streak across the pile at the cut.
-            index = min(len(laid) - 1, max(0, int((t - S.LEAD_SECONDS) / S.LAY_SECONDS)))
-            card = scene_data["laid"][index]
-            held_time = max(card["start"], min(t, card["start"] + S.LAY_SECONDS))
-            grip, heading, pitch = S.hand_pose(card, held_time)
-            angles = S.joint_angles(scene_data["hand"], card, held_time)
+            (grip, heading, pitch), angles = S.playing_hand(scene_data, t)
             matrix = pose_matrix(grip, heading, pitch, heading) @ pose_hand(hand, scene_data["hand"], angles, f)
             previous["hand"] = key(hand, matrix, f, previous.get("hand"))
 
-    for obj in [camera, *laid, *([hand] if hand else []), *([fan] if fan else [])]:
+    for obj in [camera, *laid, *taken, *([hand] if hand else []), *([fan] if fan else [])]:
         if obj.animation_data and obj.animation_data.action:
             for curve in fcurves(obj.animation_data):
                 for point in curve.keyframe_points:
@@ -632,8 +638,10 @@ def device_name(scene: bpy.types.Scene) -> str:
 # --- Labels ----------------------------------------------------------------------------------------
 
 def top_card(scene_data: dict, built: dict, t: float) -> bpy.types.Object | None:
-    """The card lying on top of the pile at time t - a laid card counts once it has settled."""
-    top = built["pile"][-1] if built["pile"] else None
+    """The card lying on top of the pile at time t - a laid card counts once it has settled, a taken one no longer."""
+    take = scene_data["take"]
+    lying = built["pile"][:-take["count"]] if take and S.take_phase(take, t) != "resting" else built["pile"]
+    top = lying[-1] if lying else None
     for card, obj in zip(scene_data["laid"], built["laid"]):
         if S.laid_card_resting(card, t):
             top = obj
@@ -771,7 +779,13 @@ def label_frame(scene_data: dict, built: dict, f: int) -> dict:
 
     flying = any(not S.laid_card_resting(card, t) and card["start"] <= t for card in scene_data["laid"])
     obj = top_card(scene_data, built, t)
-    record = {"frame": f, "time": round(t, 4), "flying_card": flying}
+    take = scene_data["take"]
+    phase = S.take_phase(take, t) if take else None
+    record = {"frame": f, "time": round(t, 4), "flying_card": flying, "taking": phase}
+    if phase == "loosening":
+        scene.frame_set(f)
+        record.update(kind="difficult", reason="being picked up", card=None)
+        return record
     if obj is None:
         scene.frame_set(f)
         record.update(kind="negative", reason="no card on the table", card=None)
@@ -902,7 +916,7 @@ def main() -> int:
         summary = render_sequence(job, sequence)
         if log is not None:
             slim = {k: summary[k] for k in ("stem", "device", "engine", "samples", "build_seconds", "render_seconds")}
-            slim["frames"] = [{k: r.get(k) for k in ("frame", "kind", "reason", "card", "corners", "visibility", "travel", "motion", "glare", "image")}
+            slim["frames"] = [{k: r.get(k) for k in ("frame", "kind", "reason", "card", "corners", "visibility", "travel", "motion", "glare", "image", "taking")}
                               for r in summary["frames"]]
             slim["light"] = {k: summary["scene"]["light"].get(k) for k in ("kind", "aimed", "aim_seen", "temperature",
                                                                         "white_balance", "paper_level")}
@@ -910,6 +924,8 @@ def main() -> int:
             slim["finish"] = summary["scene"]["finish"]["kind"]
             slim["table"] = summary["scene"]["table"]["kind"]
             slim["framing"] = summary["scene"]["room"]["framing"]
+            slim["taken"] = summary["scene"]["take"]["count"] if summary["scene"]["take"] else 0
+            slim["held"] = summary["scene"]["fan"]["style"] if summary["scene"]["fan"] else None
             with log.open("a") as handle:
                 handle.write(json.dumps(slim) + "\n")
         print(f"render3d: {summary['stem']}: {len(summary['render_seconds'])} frames on {summary['device']}, "
