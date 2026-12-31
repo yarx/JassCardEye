@@ -55,6 +55,7 @@ FINE_TUNE_DATASET=""
 FINE_TUNE_EPOCHS=4
 FINE_TUNE_BATCH=32
 FINE_TUNE_CLOSE_MOSAIC=1
+CAMERA_COLOURS=""
 CAMERA_EFFECTS=""
 DEVICE=auto
 OUT="$REPO/artifacts"
@@ -68,7 +69,7 @@ usage() {
     echo "Options: --variant (comma separated, or 'all') --size --count --seed --epochs --imgsz"
     echo "         --deck (both, or one deck of data/cards for a detector that knows its cards only)"
     echo "         --batch --workers --close-mosaic --warmup-epochs --device --out --run-id --python"
-    echo "         --whole-cards --camera-effects --save-period (variant c, see train.py --help)"
+    echo "         --whole-cards --camera-colours --camera-effects --save-period (variant c, see train.py --help)"
     echo "         --extra-dataset (a name in the run store, see fetch_dataset.py) --extra-repeat"
     echo "         --start-run (an earlier run whose best weights are trained on) --fine-tune-rate"
     echo "         --fine-tune-count (images of the second stage, 0 for none) --fine-tune-dataset"
@@ -102,6 +103,7 @@ while [ $# -gt 0 ]; do
         --fine-tune-epochs) FINE_TUNE_EPOCHS=$2; shift 2 ;;
         --fine-tune-batch) FINE_TUNE_BATCH=$2; shift 2 ;;
         --fine-tune-close-mosaic) FINE_TUNE_CLOSE_MOSAIC=$2; shift 2 ;;
+        --camera-colours) CAMERA_COLOURS=1; shift ;;
         --camera-effects) CAMERA_EFFECTS=1; shift ;;
         --device)        DEVICE=$2; shift 2 ;;
         --out)           OUT=$2; shift 2 ;;
@@ -231,6 +233,7 @@ fi
     ${START_RUN:+--start-run "$START_RUN"} \
     ${EXTRA_DATASET:+--extra-dataset "$EXTRA_DATASET" --extra-repeat "$EXTRA_REPEAT"} \
     ${WHOLE_CARDS:+--whole-cards} \
+    ${CAMERA_COLOURS:+--camera-colours} \
     ${CAMERA_EFFECTS:+--camera-effects} \
     ${CLOSE_MOSAIC:+--close-mosaic "$CLOSE_MOSAIC"} \
     --fine-tune-count "$FINE_TUNE_COUNT" --fine-tune-seed "$FINE_TUNE_SEED" \
@@ -335,6 +338,7 @@ train() {  # <variant> <folder of its results> <epochs> <batch> [more options fo
         ${WORKERS:+--workers "$WORKERS"} \
         ${SAVE_PERIOD:+--save-period "$SAVE_PERIOD"} \
         ${WHOLE_CARDS:+--whole-cards} \
+        ${CAMERA_COLOURS:+--camera-colours} \
         ${CAMERA_EFFECTS:+--camera-effects} \
         "$@"
     TRAIN_EXIT=$?

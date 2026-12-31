@@ -46,6 +46,10 @@ on:
         description: 'Variant c: a card cut off by mosaic or scaling loses its label'
         type: boolean
         default: false
+      camera_colours:
+        description: "Variant c: the hues of the print vary as far as they do on real cameras"
+        type: boolean
+        default: false
       camera_effects:
         description: "Variant c: motion blur, defocus, noise, exposure, compression and a lamp's reflection"
         type: boolean
@@ -173,6 +177,7 @@ jobs:
           IN_BATCH: ${{ inputs.batch }}
           IN_CLOSE_MOSAIC: ${{ inputs.close_mosaic }}
           IN_WHOLE_CARDS: ${{ inputs.whole_cards }}
+          IN_CAMERA_COLOURS: ${{ inputs.camera_colours }}
           IN_CAMERA_EFFECTS: ${{ inputs.camera_effects }}
           IN_KEEP_EPOCHS: ${{ inputs.keep_epochs }}
           IN_EXTRA_DATASET: ${{ inputs.extra_dataset }}
@@ -226,9 +231,9 @@ jobs:
             0.*) ;;
             *) echo "::error::fine_tune_rate must be a decimal below 1"; exit 1 ;;
           esac
-          if [ "$IN_VARIANTS" != c ] && { [ "$IN_WHOLE_CARDS" = true ] || [ "$IN_CAMERA_EFFECTS" = true ] \
-              || [ -n "$IN_EXTRA_DATASET" ] || [ "$IN_DECK" != both ] || [ "$IN_FINE_TUNE_COUNT" != 0 ]; }; then
-            echo "::error::deck, whole_cards, camera_effects, extra_dataset and the second stage exist for variant c only"; exit 1
+          if [ "$IN_VARIANTS" != c ] && { [ "$IN_WHOLE_CARDS" = true ] || [ "$IN_CAMERA_COLOURS" = true ] \
+              || [ "$IN_CAMERA_EFFECTS" = true ] || [ -n "$IN_EXTRA_DATASET" ] || [ "$IN_DECK" != both ] || [ "$IN_FINE_TUNE_COUNT" != 0 ]; }; then
+            echo "::error::deck, whole_cards, camera_colours, camera_effects, extra_dataset and the second stage exist for variant c only"; exit 1
           fi
           if [ -n "$IN_START_RUN" ] && [ "$IN_FINE_TUNE_COUNT" != 0 ]; then
             echo "::error::start_run trains on from an earlier run, fine_tune_count from this one - give one of them"; exit 1
@@ -262,6 +267,7 @@ jobs:
             --epochs $IN_EPOCHS --imgsz $IN_IMGSZ \
             --batch $IN_BATCH --workers 16 --device 0 --close-mosaic $IN_CLOSE_MOSAIC"
           if [ "$IN_WHOLE_CARDS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --whole-cards"; fi
+          if [ "$IN_CAMERA_COLOURS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --camera-colours"; fi
           if [ "$IN_CAMERA_EFFECTS" = true ]; then TRAIN_ARGS="$TRAIN_ARGS --camera-effects"; fi
           if [ -n "$IN_EXTRA_DATASET" ]; then
             TRAIN_ARGS="$TRAIN_ARGS --extra-dataset $IN_EXTRA_DATASET --extra-repeat $IN_EXTRA_REPEAT"

@@ -244,6 +244,8 @@ def main() -> int:
                    help="with --model: start at this low learning rate instead of the rate for a fresh training")
     p.add_argument("--whole-cards", action="store_true",
                    help="variant c: drop the label of a card that mosaic or scaling has cut off")
+    p.add_argument("--camera-colours", action="store_true",
+                   help="variant c: move the hues of the print as far as real cameras do")
     p.add_argument("--camera-effects", action="store_true",
                    help="variant c: motion blur, defocus, noise, exposure and compression on training images")
     p.add_argument("--save-period", type=int, default=-1,
@@ -302,12 +304,12 @@ def main() -> int:
         extra.update(optimizer="SGD", momentum=0.9, lr0=args.fine_tune_rate, lrf=0.1,
                      warmup_epochs=0.2, warmup_bias_lr=args.fine_tune_rate)
 
-    if args.whole_cards or args.camera_effects:
+    if args.whole_cards or args.camera_colours or args.camera_effects:
         if args.variant != "c":
-            raise SystemExit("--whole-cards and --camera-effects exist for variant c only")
+            raise SystemExit("--whole-cards, --camera-colours and --camera-effects exist for variant c only")
         from augmentation import card_trainer
 
-        extra["trainer"] = card_trainer(args.whole_cards, args.camera_effects)
+        extra["trainer"] = card_trainer(args.whole_cards, args.camera_colours, args.camera_effects)
 
     model = YOLO(weights)
     if args.run_id and args.artifacts:

@@ -147,6 +147,7 @@ def recipe(args) -> dict:
         "extra_dataset": args.extra_dataset,
         "extra_repeat": args.extra_repeat,
         "whole_cards": args.whole_cards,
+        "camera_colours": args.camera_colours,
         "camera_effects": args.camera_effects,
         "close_mosaic": args.close_mosaic,
     }
@@ -216,6 +217,7 @@ def main() -> int:
     first.add_argument("--extra-dataset", help="the second dataset, by its name in the run store")
     first.add_argument("--extra-repeat", type=int)
     first.add_argument("--whole-cards", action="store_true")
+    first.add_argument("--camera-colours", action="store_true")
     first.add_argument("--camera-effects", action="store_true")
     first.add_argument("--close-mosaic", type=int)
     first.add_argument("--fine-tune-count", type=int, default=0, help="images of the second stage")

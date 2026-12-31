@@ -151,11 +151,13 @@ def test_recipe() -> None:
     print("\nwhat a run was trained with:")
     unused = ("--fine-tune-rate", "0.002")
     plain = {"start_run": None, "fine_tune_rate": None, "extra_dataset": None, "extra_repeat": None,
-             "whole_cards": False, "camera_effects": False, "close_mosaic": None}
+             "whole_cards": False, "camera_colours": False, "camera_effects": False, "close_mosaic": None}
     fine_tuned = {"start_run": "20260101-1200-abc1234", "fine_tune_rate": 0.002, "extra_dataset": "table3d",
-                  "extra_repeat": 1, "whole_cards": True, "camera_effects": True, "close_mosaic": 1}
+                  "extra_repeat": 1, "whole_cards": True, "camera_colours": True, "camera_effects": True,
+                  "close_mosaic": 1}
     options = ("--start-run", "20260101-1200-abc1234", "--fine-tune-rate", "0.002", "--extra-dataset",
-               "table3d", "--extra-repeat", "1", "--whole-cards", "--camera-effects", "--close-mosaic", "1")
+               "table3d", "--extra-repeat", "1", "--whole-cards", "--camera-colours", "--camera-effects",
+               "--close-mosaic", "1")
     for what, given, expected in (("a plain run", unused, plain), ("a fine-tuning", options, fine_tuned)):
         with tempfile.TemporaryDirectory() as tmp:
             start(Path(tmp), "c", *given)

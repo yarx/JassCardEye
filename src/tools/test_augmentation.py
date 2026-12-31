@@ -1,4 +1,4 @@
-"""Checks which cards keep their label when the detector's training images are cut, lit and blurred.
+"""Checks which cards keep their label when the detector's training images are cut, lit, coloured and blurred.
 
 A label on half a card teaches the model to guess a rank from half a card, and a label on a card whose
 pips a lamp hides teaches it to guess the pips. `src/training/augmentation.py` takes both away, and this
@@ -100,6 +100,36 @@ def test_lamp_glare() -> None:
         expect(what, stays_readable == readable and lit.max() > image.max() and lit.dtype == np.uint8)
 
 
+def patch_in(hue: float, saturation: int = 200, value: int = 200) -> np.ndarray:
+    patch = np.full((8, 8, 3), (round(hue / 2) % 180, saturation, value), np.uint8)
+    return cv2.cvtColor(patch, cv2.COLOR_HSV2BGR)
+
+
+def hue_of(image: np.ndarray) -> float:
+    return float(cv2.cvtColor(image, cv2.COLOR_BGR2HSV)[0, 0, 0]) * 2
+
+
+def degrees_apart(one: float, other: float) -> float:
+    return abs((one - other + 180) % 360 - 180)
+
+
+def test_camera_colours() -> None:
+    print("\ncamera colours:")
+    rounding = 4
+    for end, extreme in enumerate(("nearest", "farthest")):
+        seen = {ink: hues[end] for ink, hues in augmentation.HUES_ON_CAMERA.items()}
+        for ink, printed in augmentation.PRINTED_HUES.items():
+            shown = hue_of(augmentation.camera_colours(patch_in(printed), seen))
+            expect(f"{ink} reaches the {extreme} hue a camera gave it",
+                   degrees_apart(shown, seen[ink]) <= rounding, f"({shown:.0f} for {seen[ink]})")
+        table = augmentation.hues_moved_to(seen)[:180].astype(int) * 2
+        expect(f"{extreme}: no two hues change places",
+               bool((np.diff(np.unwrap(table, period=360)) >= 0).all()))
+    paper = np.full((8, 8, 3), 230, np.uint8)
+    farthest = {ink: hues[1] for ink, hues in augmentation.HUES_ON_CAMERA.items()}
+    expect("white paper stays white", bool((augmentation.camera_colours(paper, farthest) == paper).all()))
+
+
 def test_camera_effects() -> None:
     print("\ncamera effects:")
     image = np.random.default_rng(1).integers(0, 256, (SIDE, SIDE, 3), np.uint8)
@@ -115,6 +145,7 @@ def main() -> int:
     test_whole_cards()
     test_cut_tolerance()
     test_lamp_glare()
+    test_camera_colours()
     test_camera_effects()
     if FAILURES:
         print("\nFAILED:", *FAILURES, sep="\n  ")

@@ -85,6 +85,7 @@ it breaks in a script that also runs on the desk.
 | `--extra-dataset` | none | variant c: a second dataset, by its name in the run store |
 | `--extra-repeat` | `1` | how often an epoch sees the second dataset |
 | `--whole-cards` | off | variant c: a card cut off by mosaic or scaling loses its label |
+| `--camera-colours` | off | variant c: the hues of the print vary as far as they do on [real cameras](README.md#the-colours-of-a-camera) |
 | `--camera-effects` | off | variant c: blur, noise, exposure, compression and a lamp's reflection on the training images |
 | `--save-period` | off | keep the weights of every n-th epoch |
 | `--device` | `auto` | CUDA, else Apple MPS, else CPU |
@@ -140,6 +141,7 @@ commit the branch pointed at when the run was dispatched.
 | `batch` | `64` | a whole number above zero |
 | `close_mosaic` | `10` | a whole number: the last epochs, which train without mosaic |
 | `whole_cards`, `camera_effects` | off | variant c only; see [Fine-tuning](README.md#fine-tuning-for-fewer-wrong-counts) |
+| `camera_colours` | off | variant c only; see [The colours of a camera](README.md#the-colours-of-a-camera) |
 | `extra_dataset` | blank, meaning none | variant c only: the name of a dataset in the run store |
 | `extra_repeat` | `1` | a whole number above zero |
 | `start_run` | blank, meaning the pretrained model | the id of a run that holds the same variants |
@@ -221,8 +223,9 @@ and how the model counts is in [Fine-tuning](README.md#fine-tuning-for-fewer-wro
 
 **`table3d-20k`** holds 20 000 images from about 15 000 sequences, 15 885 of them with a labelled card. It
 is four renders of 5000 images, `make_dataset.py --count 5000` with the seeds 101 to 104, put into one
-folder. Side by side on an M4 Max with EEVEE they took a little over four hours. A replacement can be
-rendered in one go:
+folder. Side by side on an M4 Max with EEVEE they took a little over four hours. The renderer has since
+learnt held packets and cards being taken away, so the same seeds now give other scenes. A new dataset can
+be rendered in one go:
 
 ```bash
 python3 src/tools/render3d/make_dataset.py --count 20000 --seed 101 --out output/dataset3d
@@ -332,7 +335,7 @@ run_id  state  started_at  updated_at  finished_at  git_sha
 dataset          count, seed, generate_seconds, reproduce
 config           variants (in training order), deck, model_size, epochs, imgsz, batch
 recipe           start_run, fine_tune_rate, extra_dataset, extra_repeat, whole_cards,
-                 camera_effects, close_mosaic
+                 camera_colours, camera_effects, close_mosaic
 fine_tune        the second stage: count, seed, extra_dataset, epochs, batch, fine_tune_rate,
                  close_mosaic; null in a run without one
 current_variant  the variant training now
